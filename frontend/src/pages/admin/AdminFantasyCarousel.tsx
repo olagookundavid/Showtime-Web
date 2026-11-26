@@ -139,6 +139,7 @@ export const AdminFantasyCarousel = () => {
     const requestQuickAdd = () => {
         if (!quick.title.trim()) { toast.error('Give the article a title'); return; }
         if (isRichTextEmpty(quick.content)) { toast.error('Write the article before publishing it'); return; }
+        if (!quick.featured_image) { toast.error('Add a cover image before publishing the article'); return; }
         setPendingAction({ kind: 'quickAdd' });
     };
 
@@ -274,7 +275,7 @@ export const AdminFantasyCarousel = () => {
                         <ConfirmSummary rows={[
                             ['Title', quick.title.trim()],
                             ['Category', quick.category],
-                            ['Featured image', quick.featured_image ? 'Uploaded' : 'None (the Showtime logo is shown)'],
+                            ['Featured image', 'Uploaded'],
                             ['Excerpt', quick.excerpt.trim() || 'None (the start of the article is shown)'],
                         ]} />
                     ),
@@ -434,7 +435,7 @@ export const AdminFantasyCarousel = () => {
                         </Field>
                     </div>
                     <ImageUploadField
-                        label="Featured image"
+                        label="Featured image *"
                         value={quick.featured_image}
                         onChange={(url) => setQ('featured_image', url)}
                         folder="news"

@@ -12,7 +12,7 @@ import { RichTextEditor } from '../richtext';
 import { ImageUploadField } from '../ui/ImageUploadField';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ConfirmSummary } from '../ui/ConfirmSummary';
-import { getApiErrorMessage, isRichTextEmpty } from '../../utils';
+import { getApiErrorMessage, isRichTextEmpty, parseYouTubeId } from '../../utils';
 
 interface TOTWStoryModalProps {
   isOpen: boolean;
@@ -73,6 +73,13 @@ export const TOTWStoryModal: React.FC<TOTWStoryModalProps> = ({
     }
     if (isRichTextEmpty(content)) {
       toast.error('Article story content is required');
+      return;
+    }
+    const hasCover = featuredMediaType === 'image'
+      ? featuredImage.trim() !== ''
+      : parseYouTubeId(featuredYoutubeUrl) !== null;
+    if (!hasCover) {
+      toast.error('Add a cover photo or a YouTube video to the editorial story before saving.');
       return;
     }
     setConfirmingSave(true);
@@ -189,7 +196,7 @@ export const TOTWStoryModal: React.FC<TOTWStoryModalProps> = ({
 
             {featuredMediaType === 'image' ? (
               <ImageUploadField
-                label="Featured Cover Photo"
+                label="Cover photo *"
                 value={featuredImage}
                 onChange={setFeaturedImage}
                 folder="news"

@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import type { News } from '../../types';
 import { parseYouTubeId, youTubeThumbnailUrl } from '../../utils';
 import { LightboxImage } from '../ui';
+import { NewsCoverFallback } from './NewsCoverFallback';
+import { COMMISSIONERS_NOTE_CATEGORY, COMMISSIONERS_NOTE_COVER } from '../../constants';
 import { PlayIcon } from '@heroicons/react/24/solid';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 
@@ -16,8 +18,8 @@ export const NewsCard = ({ article }: NewsCardProps) => {
       : null;
   const featuredImg =
     article.featured_image ||
-    (article.category === "Commissioner's Note"
-      ? '/images/leadership/adebare_adejumo_2.webp'
+    (article.category === COMMISSIONERS_NOTE_CATEGORY
+      ? COMMISSIONERS_NOTE_COVER
       : null);
 
   return (
@@ -45,9 +47,7 @@ export const NewsCard = ({ article }: NewsCardProps) => {
             imgClassName="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-400">
-            No Image
-          </div>
+          <NewsCoverFallback className="w-full h-full" />
         )}
       </div>
 

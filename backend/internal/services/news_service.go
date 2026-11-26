@@ -76,6 +76,10 @@ func generateArticleSlug(title string) string {
 	return slugify(title) + "-" + suffix
 }
 
+// ErrNewsCoverRequired is returned when an article has neither a cover photo nor
+// a YouTube video.
+var ErrNewsCoverRequired = errors.New("a cover is required: add a cover photo or choose a YouTube video")
+
 func validateFeaturedMedia(req *dto.CreateNewsRequest) error {
 	if req.FeaturedMediaType == "" {
 		req.FeaturedMediaType = "image"
@@ -83,8 +87,15 @@ func validateFeaturedMedia(req *dto.CreateNewsRequest) error {
 	if req.FeaturedMediaType != "image" && req.FeaturedMediaType != "youtube" {
 		return errors.New("featured_media_type must be 'image' or 'youtube'")
 	}
-	if req.FeaturedMediaType == "youtube" && req.FeaturedYoutubeURL == "" {
+	if req.FeaturedMediaType == "youtube" && strings.TrimSpace(req.FeaturedYoutubeURL) == "" {
 		return errors.New("featured_youtube_url is required when featured_media_type is 'youtube'")
+	}
+	// Every article needs a cover (a photo or a video), so no news card or page is
+	// ever left showing an empty image box. This is the one place every way of
+	// publishing news goes through: the News form, the Team of the Week story and
+	// the Fantasy quick add.
+	if req.FeaturedMediaType == "image" && strings.TrimSpace(req.FeaturedImage) == "" {
+		return ErrNewsCoverRequired
 	}
 	return nil
 }

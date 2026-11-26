@@ -24,7 +24,7 @@ import type {
   EventDayResponse,
   Competition,
 } from "../../types";
-import { getApiErrorMessage, isRichTextEmpty, gameFormatOf, GAME_FORMATS, getStatsForPosition } from "../../utils";
+import { getApiErrorMessage, isRichTextEmpty, gameFormatOf, GAME_FORMATS, getStatsForPosition, parseYouTubeId } from "../../utils";
 import { ALL_STAT_DEFINITIONS } from "../../constants";
 import type { GameFormatSpec } from "../../utils";
 import {
@@ -1317,8 +1317,20 @@ export const AdminTOTW = () => {
 
     const potwSlot = validSlots.find((s) => s.is_player_of_the_week);
 
+    // An editorial story is optional, but one that is attached needs a cover.
+    const storyAttached = storyTitle.trim() !== "" && !isRichTextEmpty(storyContent);
+    const storyHasCover =
+      storyMediaType === "image"
+        ? storyImage.trim() !== ""
+        : parseYouTubeId(storyYoutubeUrl) !== null;
+    if (storyAttached && !storyHasCover) {
+      toast.error("Add a cover photo or a YouTube video to the editorial story before saving.");
+      setIsStoryExpanded(true);
+      return null;
+    }
+
     const newsArticlePayload: CreateNewsPayload | undefined =
-      storyTitle.trim() && !isRichTextEmpty(storyContent)
+      storyAttached
         ? {
             title: storyTitle.trim(),
             excerpt: storyExcerpt.trim(),
@@ -2555,7 +2567,7 @@ export const AdminTOTW = () => {
 
                   {storyMediaType === "image" ? (
                     <ImageUploadField
-                      label="Featured Cover Photo"
+                      label="Cover photo *"
                       value={storyImage}
                       onChange={setStoryImage}
                       folder="news"

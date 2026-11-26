@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { getNewsBySlug, getNews } from '../../services';
-import { Loader, LightboxImage, RichContent, YouTubeEmbed, CommentSection, BackButton } from '../../components';
+import { Loader, LightboxImage, RichContent, YouTubeEmbed, CommentSection, BackButton, NewsCoverFallback } from '../../components';
 import { parseYouTubeId } from '../../utils';
+import { COMMISSIONERS_NOTE_CATEGORY, COMMISSIONERS_NOTE_COVER } from '../../constants';
 
 export const NewsDetail = () => {
     const { slug } = useParams<{ slug: string }>();
@@ -61,7 +62,7 @@ export const NewsDetail = () => {
                             </div>
                         );
                     }
-                    const heroImg = article.featured_image || (article.category === "Commissioner's Note" ? '/images/leadership/adebare_adejumo_2.webp' : null);
+                    const heroImg = article.featured_image || (article.category === COMMISSIONERS_NOTE_CATEGORY ? COMMISSIONERS_NOTE_COVER : null);
                     return (
                         <div className="relative">
                             {heroImg ? (
@@ -72,7 +73,7 @@ export const NewsDetail = () => {
                                     imgClassName="block h-auto w-full"
                                 />
                             ) : (
-                                <div className="aspect-video w-full bg-gray-200 flex items-center justify-center">No Image</div>
+                                <NewsCoverFallback className="aspect-video w-full" />
                             )}
                         </div>
                     );

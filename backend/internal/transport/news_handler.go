@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"errors"
 	"net/http"
 	"pkg-common/helpers"
 	"showtime-backend/internal/dto"
@@ -43,11 +44,21 @@ func (h *NewsHandler) CreateNews(c *gin.Context) {
 	}
 
 	if err := h.service.CreateNews(c.Request.Context(), req); err != nil {
-		helpers.ServerErrorResponse(c, err)
+		newsWriteError(c, err)
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"message": "News created successfully"})
+}
+
+// newsWriteError answers an article with no cover as the editor's mistake (400,
+// in the service's own words); anything else is a server error.
+func newsWriteError(c *gin.Context, err error) {
+	if errors.Is(err, services.ErrNewsCoverRequired) {
+		helpers.BadResponse(c, err.Error())
+		return
+	}
+	helpers.ServerErrorResponse(c, err)
 }
 
 // GetNews godoc
@@ -165,7 +176,7 @@ func (h *NewsHandler) UpdateNews(c *gin.Context) {
 	}
 
 	if err := h.service.UpdateNews(c.Request.Context(), id, req); err != nil {
-		helpers.ServerErrorResponse(c, err)
+		newsWriteError(c, err)
 		return
 	}
 

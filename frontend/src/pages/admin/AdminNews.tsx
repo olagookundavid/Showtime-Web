@@ -17,7 +17,7 @@ import {
 import type { News, CreateNewsPayload } from '../../types';
 import { Button, Checkbox, Field, ImageUploadField, Input, Modal, Select, Textarea, DataTable, type Column, RowActions, ConfirmDialog, ConfirmSummary, RichTextEditor, DashboardPageHeader, NewsHomepageSettings } from '../../components';
 import { parseYouTubeId, youTubeThumbnailUrl, getApiErrorMessage, isRichTextEmpty } from '../../utils';
-import { FANTASY_NEWS_CATEGORIES, NEWS_CATEGORIES } from '../../constants';
+import { COMMISSIONERS_NOTE_CATEGORY, COMMISSIONERS_NOTE_COVER, FANTASY_NEWS_CATEGORIES, NEWS_CATEGORIES } from '../../constants';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts';
 
@@ -80,6 +80,10 @@ export const AdminNews = () => {
 
     const set = <K extends keyof ArticleForm>(field: K, value: ArticleForm[K]) =>
         setForm(prev => ({ ...prev, [field]: value }));
+    // The photo that will be saved: the one uploaded, else (for a Commissioner's
+    // Note only) the commissioner's banner.
+    const coverImage = form.featured_image
+        || (form.category === COMMISSIONERS_NOTE_CATEGORY ? COMMISSIONERS_NOTE_COVER : '');
     // The author starts as whoever is posting, so every new article says who put it up.
     const openCreate = () => { setEditingId(null); setForm({ ...emptyForm, author: user?.name ?? '' }); setShowModal(true); };
 
@@ -100,6 +104,11 @@ export const AdminNews = () => {
             toast.error('Please enter a valid YouTube link for the featured video.');
             return;
         }
+        // No article goes up without a cover. Commissioner's Notes have their own banner.
+        if (form.featured_media_type === 'image' && !coverImage) {
+            toast.error('Please add a cover photo, or switch to a YouTube video, before publishing.');
+            return;
+        }
         setPendingAction({ kind: 'save' });
     };
 
@@ -113,7 +122,7 @@ export const AdminNews = () => {
                 const payload: CreateNewsPayload = {
                     title: form.title,
                     excerpt: form.excerpt, content: form.content,
-                    featured_image: form.featured_image,
+                    featured_image: coverImage,
                     featured_media_type: form.featured_media_type,
                     featured_youtube_url: form.featured_media_type === 'youtube' ? form.featured_youtube_url : '',
                     author: form.author, category: form.category,
@@ -313,7 +322,7 @@ export const AdminNews = () => {
                                 />
                             </label>
                             <div className="space-y-3">
-                                <span className="block text-sm font-bold text-gray-700 dark:text-gray-300">Featured Media</span>
+                                <span className="block text-sm font-bold text-gray-700 dark:text-gray-300">Cover *</span>
                                 <div className="flex flex-wrap gap-2">
                                     {(['image', 'youtube'] as const).map(t => (
                                         <Button
@@ -328,13 +337,15 @@ export const AdminNews = () => {
                                 </div>
                                 {form.featured_media_type === 'image' ? (
                                     <ImageUploadField
-                                        label="Featured Image"
+                                        label="Cover photo *"
                                         value={form.featured_image}
                                         onChange={(url) => set('featured_image', url)}
                                         folder="news"
                                         maxSizeMB={10}
                                         compression={{ maxSizeMB: 2, maxWidthOrHeight: 2560 }}
-                                        helperText="JPG, PNG or WEBP. Max 10MB (will be compressed)."
+                                        helperText={form.category === COMMISSIONERS_NOTE_CATEGORY
+                                            ? "Optional for a Commissioner's Note: the commissioner's banner is used when you add none."
+                                            : "Required. JPG, PNG or WEBP. Max 10MB (will be compressed)."}
                                         isCommitted={busy}
                                     />
                                 ) : (
