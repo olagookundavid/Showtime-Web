@@ -56,6 +56,17 @@ export const FANTASY_NAV: FantasyNavItem[] = [
     matchPaths: ["/fantasy/leagues/confirm"],
   },
   {
+    to: "/fantasy/leaderboard",
+    label: "Standings",
+    eyebrow: EYEBROW,
+    title: "STANDINGS",
+    subtitle: "See how every manager and league ranks this season.",
+    // Also matches every deep link into a specific league's table (from a
+    // league card, the dashboard, pick-team/points sidebars, weekly report),
+    // so this pill lights up there too.
+    matchPaths: ["/fantasy/leaderboard/:id"],
+  },
+  {
     to: "/fantasy/wallet",
     label: "Prize Wallet",
     eyebrow: EYEBROW,
@@ -75,18 +86,5 @@ export const FANTASY_NAV: FantasyNavItem[] = [
     eyebrow: EYEBROW,
     title: "PLAYER LEADERBOARD",
     subtitle: "Every player ranked by fantasy points, price and ownership.",
-  },
-  // Flow-only: reached via in-page links (Dashboard's "Full Table", a
-  // league's leaderboard link), never navigated to directly, and genuinely
-  // ambiguous which single pill it "belongs to" — resolved for title/subtitle
-  // via matchPaths, but never shown as a pill and never lights up another pill.
-  {
-    to: "/fantasy/leaderboard",
-    pill: false,
-    label: "Leaderboard",
-    eyebrow: EYEBROW,
-    title: "LEADERBOARD",
-    subtitle: "See how every manager and league ranks this season.",
-    matchPaths: ["/fantasy/leaderboard/:id"],
   },
 ];

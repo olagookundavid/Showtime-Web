@@ -656,6 +656,13 @@ function App() {
                           path="/fantasy/trading"
                           element={<Navigate to="/fantasy/transfers" replace />}
                         />
+                        {/* Bare path is the Standings nav pill's landing page —
+                            FantasyLeaderboard already defaults to the Overall
+                            scope and the active season with no :id. */}
+                        <Route
+                          path="/fantasy/leaderboard"
+                          element={<FantasyLeaderboard />}
+                        />
                         <Route
                           path="/fantasy/leaderboard/:id"
                           element={<FantasyLeaderboard />}

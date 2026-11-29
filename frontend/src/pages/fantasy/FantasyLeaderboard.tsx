@@ -12,7 +12,6 @@ import {
   UserGroupIcon,
   ArrowRightStartOnRectangleIcon,
   ExclamationTriangleIcon,
-  ChartBarIcon,
   EyeIcon,
 } from "@heroicons/react/24/outline";
 import {
@@ -21,11 +20,11 @@ import {
   fantasySeasonApi,
   formatKobo,
 } from "../../services";
-import type { LeaderboardEntry } from "../../types";
+import type { LeaderboardEntry, RankMovement } from "../../types";
 import { useAuth } from "../../contexts";
 import { useFantasyLeaderboard, num, rankBadgeClass } from "../../hooks";
 import { OVERALL } from "../../constants";
-import { FantasyTeamModal, BackButton, Button, ButtonLink, IconButton, Select, ConfirmDialog, DataTable, Spinner } from "../../components";
+import { FantasyTeamModal, BackButton, Button, IconButton, Select, ConfirmDialog, DataTable, Spinner, FantasyStandingRow } from "../../components";
 import { formatStatDecimal } from "../../utils";
 
 const pts = (v: number | null | undefined): string =>
@@ -61,7 +60,8 @@ export function FantasyLeaderboard() {
     enabled: !!season?.id,
   });
 
-  // Powers the league filter. Signed-out visitors simply get no leagues.
+  // Powers the Leave League button below (membership/entry-fee details the
+  // dashboard's league rows don't carry). Signed-out visitors get no leagues.
   const { data: myLeagues } = useQuery({
     queryKey: ["myFantasyLeagues", season?.id],
     queryFn: () =>
@@ -70,22 +70,58 @@ export function FantasyLeaderboard() {
     retry: false,
   });
 
-  const leagueOptions = useMemo(() => {
-    const opts = (myLeagues ?? [])
-      .filter((l) => !!l?.id && l.type !== "OVERALL")
-      .map((l) => ({ id: l.id, name: l.name || "Unnamed league" }));
-    // Viewing a league you are not a member of: keep it selectable.
-    if (scope !== OVERALL && !opts.some((o) => o.id === scope)) {
-      opts.unshift({ id: scope, name: "This League" });
-    }
-    return opts;
-  }, [myLeagues, scope]);
-
   const { data: dashboard } = useQuery({
     queryKey: ["fantasyDashboard", seasonId],
     queryFn: () => fantasySeasonApi.getDashboard(seasonId),
     enabled: !!seasonId && !!user?.id,
   });
+
+  // Drives the "Table" switcher below: Overall + every league you're in,
+  // each with your rank/movement so switching tables doubles as an overview
+  // of where you stand everywhere. Sourced from `dashboard` (not `myLeagues`,
+  // which has no rank) so a signed-out visitor — for whom `dashboard` stays
+  // disabled above — degrades to just the Overall row, same as before.
+  const standingRows = useMemo(() => {
+    const rows: {
+      id: string;
+      to: string;
+      name: string;
+      rank: number;
+      movement?: RankMovement;
+      isOverall: boolean;
+    }[] = [
+      {
+        id: OVERALL,
+        to: seasonId ? `/fantasy/leaderboard/${seasonId}?type=overall` : "/fantasy/leaderboard",
+        name: "Overall",
+        rank: num(dashboard?.team?.overall_rank),
+        movement: dashboard?.team?.rank_movement,
+        isOverall: true,
+      },
+      ...(dashboard?.leagues ?? [])
+        .filter((l) => !!l?.league_id && l.type !== "OVERALL")
+        .map((l) => ({
+          id: l.league_id,
+          to: `/fantasy/leaderboard/${l.league_id}`,
+          name: l.name || "Unnamed league",
+          rank: num(l.my_rank),
+          movement: l.rank_movement,
+          isOverall: false,
+        })),
+    ];
+    // Viewing a league you are not a member of: keep it shown as the active
+    // table, just with no rank of your own to report.
+    if (scope !== OVERALL && !rows.some((r) => r.id === scope)) {
+      rows.splice(1, 0, {
+        id: scope,
+        to: `/fantasy/leaderboard/${scope}`,
+        name: "This League",
+        rank: 0,
+        isOverall: false,
+      });
+    }
+    return rows;
+  }, [dashboard, scope, seasonId]);
 
   const isLiveMatchDay = useMemo(() => {
     return (gameweeks ?? []).some(
@@ -196,7 +232,7 @@ export function FantasyLeaderboard() {
   const activeLeagueName =
     scope === OVERALL
       ? null
-      : (leagueOptions.find((o) => o.id === scope)?.name ?? "League");
+      : (standingRows.find((r) => r.id === scope)?.name ?? "League");
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -273,50 +309,41 @@ export function FantasyLeaderboard() {
                 </option>
               ))}
             </Select>
-            <ButtonLink
-              to={`/fantasy/analytics${selectedGWId ? `?gw=${selectedGWId}` : ""}`}
-              size="sm"
-              shape="square"
-              icon={ChartBarIcon}
-            >
-              Weekly Report
-            </ButtonLink>
           </div>
         </div>
       </div>
 
-      {/* League filter */}
+      {/* Your Standings: rank + movement in every table, and the switcher for
+          which one's full standings render below. */}
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-4 md:p-5 shadow-sm">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-1">
           <UserGroupIcon className="w-4 h-4 text-sffl-red" />
           <h2 className="text-xs font-black uppercase tracking-wider text-sffl-navy dark:text-white">
-            Table
+            Your Standings
           </h2>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            shape="square"
-            variant={scope === OVERALL ? "navy" : "secondary"}
-            aria-pressed={scope === OVERALL}
-            onClick={() => selectScope(OVERALL)}
-          >
-            Overall
-          </Button>
-          {leagueOptions.map((o) => (
-            <Button
-              key={o.id}
-              size="sm"
-              shape="square"
-              variant={scope === o.id ? "navy" : "secondary"}
-              aria-pressed={scope === o.id}
-              onClick={() => selectScope(o.id)}
-            >
-              {o.name}
-            </Button>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+          Your position in every table. Pick one to see its full standings below.
+        </p>
+        <div className="divide-y divide-gray-100 dark:divide-gray-700">
+          {standingRows.map((row) => (
+            <FantasyStandingRow
+              key={row.id}
+              to={row.to}
+              name={row.name}
+              rank={row.rank}
+              movement={row.movement}
+              isOverall={row.isOverall}
+              active={row.id === scope}
+              onClick={(e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                selectScope(row.id);
+              }}
+            />
           ))}
         </div>
-        {leagueOptions.length === 0 && (
+        {!standingRows.some((r) => !r.isOverall) && (
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">
             You're not in any mini-leagues yet — the overall table is the one to
             climb.{" "}

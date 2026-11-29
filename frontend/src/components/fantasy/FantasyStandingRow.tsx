@@ -49,16 +49,25 @@ export interface FantasyStandingRowProps {
   movement?: RankMovement;
   /** True for the single "Overall" row (trophy icon); false for a mini-league (group icon). */
   isOverall: boolean;
+  /** Intercept a plain click to switch tables in place instead of navigating
+   *  (the Standings page's in-page switcher); the row stays a real link
+   *  otherwise, so middle-click/cmd-click/new-tab still work. */
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  /** True when this row is the table currently being viewed. */
+  active?: boolean;
 }
 
 /** One standings row: icon, name, rank-movement arrow, rank, chevron — links
  *  straight to that table's full page. Shared by Dashboard's "Standings"
- *  panel and the squad-page sidebar's "My Leagues" card. */
-export function FantasyStandingRow({ to, name, rank, movement, isOverall }: FantasyStandingRowProps) {
+ *  panel, the squad-page sidebar's "My Leagues" card, and the Standings
+ *  page's own switcher (via `onClick`/`active`, which those other two never pass). */
+export function FantasyStandingRow({ to, name, rank, movement, isOverall, onClick, active }: FantasyStandingRowProps) {
   return (
     <Link
       to={to}
-      className="min-h-11 px-3 -mx-3 py-3 flex items-center justify-between gap-3 rounded-xl transition hover:bg-gray-50 dark:hover:bg-gray-700/60 group"
+      onClick={onClick}
+      aria-current={active ? "true" : undefined}
+      className={`min-h-11 px-3 -mx-3 py-3 flex items-center justify-between gap-3 rounded-xl transition hover:bg-gray-50 dark:hover:bg-gray-700/60 group${active ? " bg-gray-50 dark:bg-gray-700/60" : ""}`}
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-sffl-red shrink-0">
