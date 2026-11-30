@@ -2,6 +2,7 @@ import {
   ArrowsRightLeftIcon,
   CalendarDaysIcon,
   ChartBarIcon,
+  ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
@@ -48,6 +49,10 @@ export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): Da
       { name: 'My Contracts', path: '/me/contracts', icon: DocumentTextIcon, description: 'Offers from clubs, to sign or turn down.' },
     ],
   };
+  // Anyone who plays for or manages a club can report its results.
+  if (me?.player?.club_id || me?.managed_club) {
+    mine.links.push({ name: 'Report Results', path: '/me/results', icon: ClipboardDocumentCheckIcon, description: "Send in the score of your club's matches." });
+  }
   sections.push(mine);
 
   if (me?.managed_club) {
@@ -71,7 +76,7 @@ export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): Da
     organiser.links.push({ name: 'Clubs', path: '/admin/clubs', icon: ShieldCheckIcon, description: 'Register clubs and assign managers.' });
     organiser.links.push({ name: 'Players', path: '/admin/players', icon: UserGroupIcon, description: 'Players and their registrations.' });
   }
-  if (can('arena_results')) organiser.links.push({ name: 'Results', path: '/admin/results', icon: ClipboardDocumentListIcon, description: 'Enter scores and player stats.' });
+  if (can('arena_results')) organiser.links.push({ name: 'Results', path: '/admin/results', icon: ClipboardDocumentListIcon, description: 'Enter scores, and confirm the ones clubs report.' });
   if (can('arena_transfers')) organiser.links.push({ name: 'Transfers', path: '/admin/transfers', icon: ArrowsRightLeftIcon, description: 'Every contract and the transfer window.' });
   if (organiser.links.length) sections.push(organiser);
 

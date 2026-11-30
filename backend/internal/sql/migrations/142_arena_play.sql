@@ -128,6 +128,34 @@ CREATE TABLE IF NOT EXISTS arena_match_player_stats (
 CREATE INDEX IF NOT EXISTS idx_arena_stats_player ON arena_match_player_stats (player_id);
 CREATE INDEX IF NOT EXISTS idx_arena_stats_club ON arena_match_player_stats (club_id);
 
+-- A score reported by a player or manager of one of the two clubs. It is a
+-- proposal: nothing counts until an organiser confirms it (which writes the real
+-- result) or enters the result directly. A club has at most one pending report
+-- per match; sending another replaces it.
+CREATE TABLE IF NOT EXISTS arena_result_reports (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_id UUID NOT NULL REFERENCES arena_matches(id) ON DELETE CASCADE,
+    -- The club the reporter plays for or manages.
+    club_id UUID NOT NULL REFERENCES arena_clubs(id) ON DELETE CASCADE,
+    reported_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    home_score INT NOT NULL CHECK (home_score BETWEEN 0 AND 99),
+    away_score INT NOT NULL CHECK (away_score BETWEEN 0 AND 99),
+    penalty_winner TEXT CHECK (penalty_winner IN ('home', 'away')),
+    -- Optional player lines: [{player_id, club_id, started, goals, assists, rating, motm}]
+    stats JSONB NOT NULL DEFAULT '[]'::jsonb,
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected', 'superseded', 'withdrawn')),
+    review_note TEXT NOT NULL DEFAULT '',
+    reviewed_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_arena_reports_pending ON arena_result_reports (match_id, club_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_arena_reports_match ON arena_result_reports (match_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_arena_reports_club ON arena_result_reports (club_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_arena_reports_open ON arena_result_reports (created_at) WHERE status = 'pending';
+
 -- A signed-in user's "my club".
 CREATE TABLE IF NOT EXISTS arena_follows (
     user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -136,6 +164,7 @@ CREATE TABLE IF NOT EXISTS arena_follows (
 );
 
 -- +goose Down
+DROP TABLE IF EXISTS arena_result_reports;
 DROP TABLE IF EXISTS arena_follows;
 DROP TABLE IF EXISTS arena_match_player_stats;
 DROP TABLE IF EXISTS arena_team_sheet_players;

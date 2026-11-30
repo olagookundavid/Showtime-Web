@@ -5,6 +5,7 @@ import {
   ArrowsRightLeftIcon,
   CalendarDaysIcon,
   CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   DocumentTextIcon,
   ExclamationTriangleIcon,
@@ -42,6 +43,7 @@ export const ArenaManageClub = () => {
   const fixturesQ = useQuery({ queryKey: manageKeys.fixtures(), queryFn: () => arenaApi.manageFixtures() });
   const contractsQ = useQuery({ queryKey: manageKeys.contracts, queryFn: () => arenaApi.manageContracts() });
   const tw = useTransferWindow();
+  const resultsQ = useQuery({ queryKey: ['arena', 'my-results'], queryFn: arenaApi.myResults });
 
   const club = clubQ.data?.club ?? me.data?.managed_club ?? null;
   const roster = clubQ.data?.roster ?? NO_PLAYERS;
@@ -136,6 +138,17 @@ export const ArenaManageClub = () => {
       text: `Your team sheet for ${opponent?.name ?? 'your next match'} on ${formatMatchDate(nextMatch.kickoff_at)} hasn't been submitted.`,
       to: `/manage/teamsheets?match=${nextMatch.id}`,
       label: 'Pick your XI',
+    });
+  }
+
+  const toReport = (resultsQ.data?.matches ?? []).filter((m) => m.can_report && !m.report).length;
+  if (toReport > 0) {
+    todos.push({
+      key: 'results',
+      icon: ClipboardDocumentCheckIcon,
+      text: `${toReport} ${toReport === 1 ? 'match has' : 'matches have'} kicked off and still ${toReport === 1 ? 'needs' : 'need'} a result from you.`,
+      to: '/me/results',
+      label: 'Report results',
     });
   }
 

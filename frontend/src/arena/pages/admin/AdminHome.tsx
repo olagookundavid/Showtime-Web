@@ -5,6 +5,7 @@ import {
   ArrowRightIcon,
   ArrowsRightLeftIcon,
   CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   PlusIcon,
   ShieldCheckIcon,
@@ -17,6 +18,7 @@ import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
 import { EmptyState, Panel, StatTile } from '../../components';
+import { useReportQueue } from '../../hooks';
 import { errorMessage } from '../../utils';
 import { SEASON_STATUS, isPlayed, seasonKeys } from './seasonHelpers';
 
@@ -45,7 +47,7 @@ const QUICK_LINKS: { to: string; label: string; description: string; icon: Compo
   { to: '/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
   { to: '/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
   { to: '/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
-  { to: '/admin/results', label: 'Results', description: 'Enter scores and player stats.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
+  { to: '/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
   { to: '/admin/transfers', label: 'Transfers', description: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
 ];
 
@@ -54,6 +56,9 @@ export const ArenaAdminHome = () => {
   const canSeasons = canView('arena_seasons');
   const canClubs = canView('arena_clubs');
   const canTransfers = canView('arena_transfers');
+  const canResults = canView('arena_results');
+  const reports = useReportQueue(canResults);
+  const pendingReports = reports.data?.pending ?? 0;
 
   const seasonsQuery = useQuery({ queryKey: seasonKeys.all, queryFn: arenaApi.adminSeasons, enabled: canSeasons });
   const current = useMemo(() => pickCurrent(seasonsQuery.data ?? []), [seasonsQuery.data]);
@@ -158,6 +163,18 @@ export const ArenaAdminHome = () => {
           ) : null)
         }
       />
+
+      {canResults && pendingReports > 0 && (
+        <div role="status" className="flex flex-col gap-2 border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-sky-500/30 dark:bg-sky-500/10">
+          <p className="flex items-start gap-2 text-sm font-semibold text-sky-900 dark:text-sky-200">
+            <ClipboardDocumentCheckIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            {pendingReports === 1 ? '1 score reported by a club is waiting for you to confirm.' : `${pendingReports} scores reported by clubs are waiting for you to confirm.`}
+          </p>
+          <ButtonLink shape="square" variant="info" size="sm" to="/admin/results">
+            Review reports
+          </ButtonLink>
+        </div>
+      )}
 
       {loading ? (
         <Spinner label="Loading your season" />

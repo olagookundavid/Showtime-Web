@@ -35,73 +35,19 @@ const maxScore = 99
 // RecordResult saves a match's score and player stats in one transaction, and for
 // a knockout match moves the winner into the next round.
 func (s *Service) RecordResult(ctx context.Context, matchID string, in ResultInput) (*domain.Match, error) {
+	return s.RecordResultBy(ctx, "", matchID, in)
+}
+
+// RecordResultBy is RecordResult for a named organiser. Any reports the clubs
+// sent in for the match are settled by it: one with the same score counts as
+// confirmed, the others as replaced.
+func (s *Service) RecordResultBy(ctx context.Context, reviewerID, matchID string, in ResultInput) (*domain.Match, error) {
 	err := s.store.InTx(ctx, func(tx *store.Store) error {
-		if err := tx.LockMatch(ctx, matchID); err != nil {
-			return err
-		}
-		m, err := tx.GetMatch(ctx, matchID)
+		applied, err := s.applyResult(ctx, tx, matchID, in, true)
 		if err != nil {
 			return err
 		}
-		if m.HomeClubID == nil || m.AwayClubID == nil {
-			return badRequest("This match is waiting for its clubs, so it can't have a result yet.")
-		}
-
-		status := domain.MatchCompleted
-		home, away := in.HomeScore, in.AwayScore
-		var penalty *string
-		stats := in.Stats
-
-		switch in.ForfeitWinner {
-		case "":
-			if home < 0 || away < 0 || home > maxScore || away > maxScore {
-				return badRequest("Scores must be between 0 and %d.", maxScore)
-			}
-		case "home":
-			status, home, away, stats = domain.MatchForfeit, 3, 0, nil
-		case "away":
-			status, home, away, stats = domain.MatchForfeit, 0, 3, nil
-		default:
-			return badRequest("The forfeit winner must be home or away.")
-		}
-
-		knockout := m.Stage != domain.StageLeague
-		if in.PenaltyWinner != "" {
-			if in.PenaltyWinner != "home" && in.PenaltyWinner != "away" {
-				return badRequest("The penalty winner must be home or away.")
-			}
-			if !knockout || home != away {
-				return badRequest("A penalty winner only applies to a knockout match that finished level.")
-			}
-			p := in.PenaltyWinner
-			penalty = &p
-		}
-		if knockout && status == domain.MatchCompleted && home == away && penalty == nil {
-			return badRequest("A knockout match can't end level. Say who won on penalties.")
-		}
-
-		// A knockout result can't change once the next round has been played.
-		if m.FeedsMatchID != nil {
-			next, err := tx.GetMatch(ctx, *m.FeedsMatchID)
-			if err != nil {
-				return err
-			}
-			if next.Played() {
-				return conflict("The next round has already been played, so this result is locked.")
-			}
-		}
-
-		lines, err := s.checkStats(ctx, tx, m, stats, home, away)
-		if err != nil {
-			return err
-		}
-		if err := tx.SetResult(ctx, matchID, status, home, away, penalty); err != nil {
-			return err
-		}
-		if err := tx.ReplaceMatchStats(ctx, matchID, lines); err != nil {
-			return err
-		}
-		return s.advanceWinner(ctx, tx, matchID)
+		return tx.SettlePendingReports(ctx, matchID, "", applied.home, applied.away, applied.penalty, reviewerID)
 	})
 	if err != nil {
 		return nil, s.wrap(err, "Match")
@@ -110,8 +56,87 @@ func (s *Service) RecordResult(ctx context.Context, matchID string, in ResultInp
 	return m, s.wrap(err, "Match")
 }
 
-// checkStats validates the player lines against the score and the squads.
-func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Match, in []StatLine, home, away int) ([]domain.PlayerStat, error) {
+// appliedResult is the score a match ended up with.
+type appliedResult struct {
+	home, away int
+	penalty    *string
+}
+
+// applyResult writes a result inside tx. strict demands that player goals add up
+// to the score exactly (an organiser entering the match); otherwise they may fall
+// short, because a reporter only has to give the numbers they know.
+func (s *Service) applyResult(ctx context.Context, tx *store.Store, matchID string, in ResultInput, strict bool) (appliedResult, error) {
+	if err := tx.LockMatch(ctx, matchID); err != nil {
+		return appliedResult{}, err
+	}
+	m, err := tx.GetMatch(ctx, matchID)
+	if err != nil {
+		return appliedResult{}, err
+	}
+	if m.HomeClubID == nil || m.AwayClubID == nil {
+		return appliedResult{}, badRequest("This match is waiting for its clubs, so it can't have a result yet.")
+	}
+
+	status := domain.MatchCompleted
+	home, away := in.HomeScore, in.AwayScore
+	var penalty *string
+	stats := in.Stats
+
+	switch in.ForfeitWinner {
+	case "":
+		if home < 0 || away < 0 || home > maxScore || away > maxScore {
+			return appliedResult{}, badRequest("Scores must be between 0 and %d.", maxScore)
+		}
+	case "home":
+		status, home, away, stats = domain.MatchForfeit, 3, 0, nil
+	case "away":
+		status, home, away, stats = domain.MatchForfeit, 0, 3, nil
+	default:
+		return appliedResult{}, badRequest("The forfeit winner must be home or away.")
+	}
+
+	knockout := m.Stage != domain.StageLeague
+	if in.PenaltyWinner != "" {
+		if in.PenaltyWinner != "home" && in.PenaltyWinner != "away" {
+			return appliedResult{}, badRequest("The penalty winner must be home or away.")
+		}
+		if !knockout || home != away {
+			return appliedResult{}, badRequest("A penalty winner only applies to a knockout match that finished level.")
+		}
+		p := in.PenaltyWinner
+		penalty = &p
+	}
+	if knockout && status == domain.MatchCompleted && home == away && penalty == nil {
+		return appliedResult{}, badRequest("A knockout match can't end level. Say who won on penalties.")
+	}
+
+	// A knockout result can't change once the next round has been played.
+	if m.FeedsMatchID != nil {
+		next, err := tx.GetMatch(ctx, *m.FeedsMatchID)
+		if err != nil {
+			return appliedResult{}, err
+		}
+		if next.Played() {
+			return appliedResult{}, conflict("The next round has already been played, so this result is locked.")
+		}
+	}
+
+	lines, err := s.checkStats(ctx, tx, m, stats, home, away, strict)
+	if err != nil {
+		return appliedResult{}, err
+	}
+	if err := tx.SetResult(ctx, matchID, status, home, away, penalty); err != nil {
+		return appliedResult{}, err
+	}
+	if err := tx.ReplaceMatchStats(ctx, matchID, lines); err != nil {
+		return appliedResult{}, err
+	}
+	return appliedResult{home: home, away: away, penalty: penalty}, s.advanceWinner(ctx, tx, matchID)
+}
+
+// checkStats validates the player lines against the score and the squads. Strict
+// also requires each club's player goals to equal its score.
+func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Match, in []StatLine, home, away int, strict bool) ([]domain.PlayerStat, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
@@ -181,7 +206,10 @@ func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Mat
 		if cid == *m.AwayClubID {
 			name = m.Away.Name
 		}
-		if goals[cid] != score[cid] {
+		if strict && goals[cid] != score[cid] {
+			return nil, badRequest("%s scored %d, but the players' goals add up to %d.", name, score[cid], goals[cid])
+		}
+		if !strict && goals[cid] > score[cid] {
 			return nil, badRequest("%s scored %d, but the players' goals add up to %d.", name, score[cid], goals[cid])
 		}
 		if assists[cid] > score[cid] {
@@ -270,12 +298,29 @@ type ResultForm struct {
 	Match domain.Match   `json:"match"`
 	Home  ResultFormSide `json:"home"`
 	Away  ResultFormSide `json:"away"`
+	// Reports are the scores the clubs have sent in that still wait for an
+	// organiser. Only the organiser's form carries them.
+	Reports []domain.ResultReport `json:"reports"`
 }
 
 // ResultForm builds the result entry screen for a match. Players already in the
 // match's stats come first with their numbers; otherwise the submitted team sheet
 // pre-selects the starters and bench; otherwise the squad is listed unselected.
 func (s *Service) ResultForm(ctx context.Context, matchID string) (*ResultForm, error) {
+	form, err := s.resultForm(ctx, matchID)
+	if err != nil {
+		return nil, err
+	}
+	reports, err := s.store.ListReports(ctx, store.ReportFilter{MatchID: matchID, Status: domain.ReportPending})
+	if err != nil {
+		return nil, s.wrap(err, "reports")
+	}
+	form.Reports = reports
+	return form, nil
+}
+
+// resultForm is the entry grid without the clubs' reports.
+func (s *Service) resultForm(ctx context.Context, matchID string) (*ResultForm, error) {
 	m, err := s.store.GetMatch(ctx, matchID)
 	if err != nil {
 		return nil, s.wrap(err, "Match")
@@ -345,7 +390,7 @@ func (s *Service) ResultForm(ctx context.Context, matchID string) (*ResultForm, 
 		})
 		return side, nil
 	}
-	form := &ResultForm{Match: *m}
+	form := &ResultForm{Match: *m, Reports: []domain.ResultReport{}}
 	if form.Home, err = build(m.Home); err != nil {
 		return nil, s.wrap(err, "squad")
 	}

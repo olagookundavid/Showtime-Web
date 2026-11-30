@@ -370,6 +370,68 @@ export interface ArenaResultForm {
   match: ArenaMatch;
   home: ArenaResultFormSide;
   away: ArenaResultFormSide;
+  /** Scores the clubs sent in that still wait for an organiser. Only the organiser's form carries them. */
+  reports: ArenaResultReport[];
+}
+
+// ---- result reports: scores sent in by players and managers ----------------------
+
+export type ArenaReportStatus = 'pending' | 'accepted' | 'rejected' | 'superseded' | 'withdrawn';
+
+export interface ArenaResultReport {
+  id: string;
+  match_id: string;
+  club_id: string;
+  club: ArenaClubRef;
+  /** The name on the reporter's account. */
+  reported_by: string;
+  home_score: number;
+  away_score: number;
+  penalty_winner: 'home' | 'away' | null;
+  /** Optional player lines; the score is what matters. */
+  stats: ArenaPlayerStat[];
+  note: string;
+  status: ArenaReportStatus;
+  review_note: string;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The report screen: the entry grid, plus the user's club's pending report. */
+export interface ArenaReportForm extends ArenaResultForm {
+  /** The user's own side of the match. */
+  club_id: string;
+  report: ArenaResultReport | null;
+  locked: boolean;
+  lock_reason: string;
+}
+
+/** A match the user's club has no result for yet. */
+export interface ArenaReportableMatch extends ArenaMatch {
+  can_report: boolean;
+  lock_reason: string;
+  /** The club's latest report on this match, while it is pending or after it was turned down. */
+  report: ArenaResultReport | null;
+}
+
+export interface ArenaReportOverview {
+  /** Null when the user neither plays for nor manages a club. */
+  club: ArenaClubRef | null;
+  matches: ArenaReportableMatch[];
+}
+
+/** One match with the reports its clubs sent in. */
+export interface ArenaReportGroup {
+  match: ArenaMatch;
+  reports: ArenaResultReport[];
+  /** True when both clubs reported and gave the same score. */
+  agree: boolean;
+}
+
+export interface ArenaReportQueue {
+  pending: number;
+  groups: ArenaReportGroup[];
 }
 
 // ---- request bodies ----------------------------------------------------------
@@ -439,6 +501,14 @@ export interface ArenaResultInput {
   penalty_winner?: "home" | "away" | "";
   forfeit_winner?: "home" | "away" | "";
   stats: ArenaStatLine[];
+}
+
+export interface ArenaReportInput {
+  home_score: number;
+  away_score: number;
+  penalty_winner?: 'home' | 'away' | '';
+  stats: ArenaStatLine[];
+  note: string;
 }
 
 export interface ArenaOfferInput {

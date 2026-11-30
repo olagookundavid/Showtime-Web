@@ -13,3 +13,5 @@ export { StatTile } from './StatTile';
 export { StatusBadge } from './StatusBadge';
 export { contractTone } from './contractTone';
 export type { StatusTone } from './StatusBadge';
+export { ReportsPanel } from './ReportsPanel';
+export { ResultEntryForm } from './ResultEntryForm';

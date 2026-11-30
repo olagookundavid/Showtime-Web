@@ -262,11 +262,15 @@ func (h *Handler) AdminResultForm(c *gin.Context) {
 }
 
 func (h *Handler) AdminRecordResult(c *gin.Context) {
+	uid, ok := userID(c)
+	if !ok {
+		return
+	}
 	var in service.ResultInput
 	if !bind(c, &in) {
 		return
 	}
-	v, err := h.svc.RecordResult(c.Request.Context(), c.Param("id"), in)
+	v, err := h.svc.RecordResultBy(c.Request.Context(), uid, c.Param("id"), in)
 	reply(c, v, err)
 }
 

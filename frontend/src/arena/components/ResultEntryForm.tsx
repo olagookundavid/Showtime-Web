@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, Input, Select, type Column } from '../../../components';
-import { arenaApi } from '../../../services';
-import type { ArenaClubRef, ArenaResultForm, ArenaResultInput, ArenaStatLine } from '../../../types';
-import { Crest, Panel } from '../../components';
-import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
+import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, Input, Select, Textarea, type Column } from '../../components';
+import { arenaApi } from '../../services';
+import type { ArenaClubRef, ArenaResultForm, ArenaResultInput, ArenaResultReport, ArenaStatLine } from '../../types';
+import { Crest } from './Crest';
+import { Panel } from './Panel';
+import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../utils';
+import { ReportsPanel } from './ReportsPanel';
 
 type Side = 'home' | 'away';
 
@@ -67,6 +69,16 @@ const sideScore = (rows: EntryRow[]) => {
     badRating: played.some((r) => ratingOf(r.rating) === undefined),
     badNumber: played.some((r) => Number.isNaN(countOrZero(r.goals)) || Number.isNaN(countOrZero(r.assists))),
   };
+};
+
+/** The grid rows with only what a club's report says filled in. */
+const rowsFromReport = (players: ArenaResultForm['home']['players'], report: ArenaResultReport): EntryRow[] => {
+  const lines = new Map(report.stats.map((x) => [x.player_id, x]));
+  return toEntryRows(players).map((r) => {
+    const x = lines.get(r.player_id);
+    if (!x) return { ...r, included: false, started: false, goals: '0', assists: '0', rating: '', motm: false };
+    return { ...r, included: true, started: x.started, goals: String(x.goals), assists: String(x.assists), rating: x.rating === null ? '' : String(x.rating), motm: x.motm };
+  });
 };
 
 const cellInput = 'w-20';
@@ -182,13 +194,15 @@ interface SectionProps {
   rows: EntryRow[];
   score: number | null;
   columns: Column<EntryRow>[];
+  /** An organiser's goals must add up to the score; a club's report may give fewer. */
+  strict: boolean;
 }
 
 /** One club's player grid, with live totals against the score. */
-const PlayersSection = ({ club, rows, score, columns }: SectionProps) => {
+const PlayersSection = ({ club, rows, score, columns, strict }: SectionProps) => {
   const t = sideScore(rows);
   const target = score ?? 0;
-  const goalsOk = t.count === 0 || (t.goals === target && !t.badNumber);
+  const goalsOk = t.count === 0 || ((strict ? t.goals === target : t.goals <= target) && !t.badNumber);
   const assistsOk = t.assists <= target;
   return (
     <section className="space-y-3" aria-label={`${club.name} players`}>
@@ -222,26 +236,57 @@ const PlayersSection = ({ club, rows, score, columns }: SectionProps) => {
   );
 };
 
+interface ResultEntryFormProps {
+  form: ArenaResultForm;
+  /** "admin" saves the result itself; "report" sends a proposal for an organiser to confirm. */
+  mode?: 'admin' | 'report';
+  /** In report mode, the club's pending report, which the form starts from. */
+  report?: ArenaResultReport | null;
+  /** In report mode, why reporting isn't open yet (empty when it is). */
+  lockReason?: string;
+}
+
 /**
  * The result entry screen once the form has loaded. Its state starts from the
  * form (earlier entry, or the submitted team sheets), so mount it with a key.
  */
-export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
+export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReason = '' }: ResultEntryFormProps) => {
   const { match } = form;
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const reporting = mode === 'report';
+  const backTo = reporting ? '/me/results' : '/admin/results';
   const played = match.status === 'completed' || match.status === 'forfeit';
   const knockout = match.stage !== 'league';
-  const hadStats = played && [...form.home.players, ...form.away.players].some((p) => p.included);
+  const hadStats = reporting ? !!report && report.stats.length > 0 : played && [...form.home.players, ...form.away.players].some((p) => p.included);
 
-  const [homeScore, setHomeScore] = useState(played && match.status === 'completed' && match.home_score !== null ? String(match.home_score) : '');
-  const [awayScore, setAwayScore] = useState(played && match.status === 'completed' && match.away_score !== null ? String(match.away_score) : '');
+  const [homeScore, setHomeScore] = useState(
+    reporting && report ? String(report.home_score) : !reporting && played && match.status === 'completed' && match.home_score !== null ? String(match.home_score) : '',
+  );
+  const [awayScore, setAwayScore] = useState(
+    reporting && report ? String(report.away_score) : !reporting && played && match.status === 'completed' && match.away_score !== null ? String(match.away_score) : '',
+  );
   const [forfeit, setForfeit] = useState<boolean>(match.status === 'forfeit');
   const [forfeitWinner, setForfeitWinner] = useState<'' | Side>(match.status === 'forfeit' ? ((match.home_score ?? 0) > (match.away_score ?? 0) ? 'home' : 'away') : '');
-  const [penalty, setPenalty] = useState<'' | Side>(match.penalty_winner ?? '');
+  const [penalty, setPenalty] = useState<'' | Side>((reporting ? report?.penalty_winner : match.penalty_winner) ?? '');
+  const [note, setNote] = useState(report?.note ?? '');
   const [withStats, setWithStats] = useState(hadStats);
   const [rows, setRows] = useState<SideRows>(() => ({ home: toEntryRows(form.home.players), away: toEntryRows(form.away.players) }));
   const [clearing, setClearing] = useState(false);
+
+  // An organiser can start from what a club reported, then check it before saving.
+  const fillFromReport = useCallback(
+    (r: ArenaResultReport) => {
+      setForfeit(false);
+      setHomeScore(String(r.home_score));
+      setAwayScore(String(r.away_score));
+      setPenalty(r.penalty_winner ?? '');
+      setWithStats(r.stats.length > 0);
+      if (r.stats.length > 0) setRows({ home: rowsFromReport(form.home.players, r), away: rowsFromReport(form.away.players, r) });
+      toast.success(`Filled in from ${r.club.name}'s report. Check it, then save.`);
+    },
+    [form.home.players, form.away.players],
+  );
 
   const updateRow = useCallback((side: Side) => (id: string, patch: Partial<EntryRow>) => setRows((r) => ({ ...r, [side]: r[side].map((x) => (x.player_id === id ? { ...x, ...patch } : x)) })), []);
   const setMotm = useCallback(
@@ -263,6 +308,7 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
 
   const problems = useMemo(() => {
     const out: string[] = [];
+    if (lockReason) out.push(lockReason);
     if (forfeit) {
       if (!forfeitWinner) out.push('Choose which club won the forfeit.');
       return out;
@@ -275,16 +321,17 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
         if (t.badNumber) out.push(`${club.name}: goals and assists must be whole numbers from 0 to 99.`);
         if (t.badRating) out.push(`${club.name}: ratings run from 0 to 10.`);
         if (t.count > 0 && !t.badNumber) {
-          if (t.goals !== score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
+          if (!reporting && t.goals !== score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
+          if (reporting && t.goals > score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
           if (t.assists > score) out.push(`${club.name} scored ${score}, so they can't have ${t.assists} assists.`);
         }
       });
     }
     return out;
-  }, [forfeit, forfeitWinner, home, away, needsPenalty, penalty, withStats, rows, form.home.club, form.away.club]);
+  }, [forfeit, forfeitWinner, home, away, needsPenalty, penalty, withStats, rows, reporting, lockReason, form.home.club, form.away.club]);
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       let body: ArenaResultInput;
       if (forfeit) {
         body = { home_score: 0, away_score: 0, forfeit_winner: forfeitWinner, stats: [] };
@@ -310,12 +357,16 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
         }
         body = { home_score: home ?? 0, away_score: away ?? 0, penalty_winner: needsPenalty ? penalty : '', stats };
       }
-      return arenaApi.recordResult(match.id, body);
+      if (reporting) {
+        await arenaApi.submitReport(match.id, { home_score: body.home_score, away_score: body.away_score, penalty_winner: body.penalty_winner, stats: body.stats, note });
+        return;
+      }
+      await arenaApi.recordResult(match.id, body);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['arena'] });
-      toast.success('Result saved.');
-      navigate('/admin/results');
+      toast.success(reporting ? 'Report sent. An organiser will confirm it before it counts.' : 'Result saved.');
+      navigate(backTo);
     },
     onError: (err) => toast.error(errorMessage(err)),
   });
@@ -357,16 +408,35 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
     <div className="space-y-6">
       <DashboardPageHeader
         title={fixture}
-        subtitle={`${matchRound(match)}, ${when}. Enter the final score; player stats are optional but feed the leaderboards.`}
-        back={{ to: '/admin/results', label: 'Results' }}
+        subtitle={
+          reporting
+            ? `${matchRound(match)}, ${when}. Enter the final score. Player numbers are optional. An organiser checks every report before it counts.`
+            : `${matchRound(match)}, ${when}. Enter the final score; player stats are optional but feed the leaderboards.`
+        }
+        back={{ to: backTo, label: reporting ? 'Report Results' : 'Results' }}
         actions={
-          played ? (
+          played && !reporting ? (
             <Button shape="square" variant="danger" icon={TrashIcon} onClick={() => setClearing(true)}>
               Clear result
             </Button>
           ) : undefined
         }
       />
+
+      {!reporting && form.reports.length > 0 && <ReportsPanel reports={form.reports} onUse={fillFromReport} />}
+
+      {reporting && lockReason && (
+        <p role="status" className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <InformationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          {lockReason}
+        </p>
+      )}
+      {reporting && report && !lockReason && (
+        <p role="status" className="flex items-start gap-2 border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+          <InformationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          Your club already sent a report for this match. Sending again replaces it.
+        </p>
+      )}
 
       <Panel title="Final score">
         <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-6">
@@ -383,12 +453,25 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
           </p>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2 dark:border-white/10">
-          <div>
-            <Checkbox label="This match was a forfeit" hint="The winner is given a 3-0 win and no player stats are kept." checked={forfeit} onChange={(e) => setForfeit(e.target.checked)} />
-            {forfeit && (
-              <Field label="Who won?" htmlFor="forfeit-winner" className="mt-2">
-                <Select shape="square" id="forfeit-winner" value={forfeitWinner} onChange={(e) => setForfeitWinner(e.target.value as '' | Side)} invalid={!forfeitWinner}>
+        {(!reporting || needsPenalty) && (
+          <div className="mt-5 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2 dark:border-white/10">
+            {!reporting && (
+              <div>
+                <Checkbox label="This match was a forfeit" hint="The winner is given a 3-0 win and no player stats are kept." checked={forfeit} onChange={(e) => setForfeit(e.target.checked)} />
+                {forfeit && (
+                  <Field label="Who won?" htmlFor="forfeit-winner" className="mt-2">
+                    <Select shape="square" id="forfeit-winner" value={forfeitWinner} onChange={(e) => setForfeitWinner(e.target.value as '' | Side)} invalid={!forfeitWinner}>
+                      <option value="">Choose the winner</option>
+                      <option value="home">{form.home.club.name}</option>
+                      <option value="away">{form.away.club.name}</option>
+                    </Select>
+                  </Field>
+                )}
+              </div>
+            )}
+            {needsPenalty && (
+              <Field label="Level after extra time? Who won on penalties?" htmlFor="penalty-winner" hint="A knockout match can't end in a draw.">
+                <Select shape="square" id="penalty-winner" value={penalty} onChange={(e) => setPenalty(e.target.value as '' | Side)} invalid={!penalty}>
                   <option value="">Choose the winner</option>
                   <option value="home">{form.home.club.name}</option>
                   <option value="away">{form.away.club.name}</option>
@@ -396,16 +479,7 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
               </Field>
             )}
           </div>
-          {needsPenalty && (
-            <Field label="Level after extra time? Who won on penalties?" htmlFor="penalty-winner" hint="A knockout match can't end in a draw.">
-              <Select shape="square" id="penalty-winner" value={penalty} onChange={(e) => setPenalty(e.target.value as '' | Side)} invalid={!penalty}>
-                <option value="">Choose the winner</option>
-                <option value="home">{form.home.club.name}</option>
-                <option value="away">{form.away.club.name}</option>
-              </Select>
-            </Field>
-          )}
-        </div>
+        )}
       </Panel>
 
       {forfeit ? (
@@ -417,21 +491,33 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
         <section className="space-y-4">
           <div className="space-y-1">
             <h2 className="text-xl font-extrabold text-sffl-navy dark:text-white">Player stats</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Optional, but they feed the goals, assists and ratings leaderboards. Tick who played, then enter their numbers.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {reporting
+                ? 'Optional. The score is enough. If you know who scored or assisted, add it and it feeds the leaderboards once an organiser confirms.'
+                : 'Optional, but they feed the goals, assists and ratings leaderboards. Tick who played, then enter their numbers.'}
+            </p>
             <Checkbox
-              label="Record player stats for this match"
-              hint={hadStats ? 'Turn this off to remove the stats already saved for this match.' : 'Leave off to save just the score.'}
+              label={reporting ? 'Add player numbers to this report' : 'Record player stats for this match'}
+              hint={reporting ? 'Leave off to report just the score.' : hadStats ? 'Turn this off to remove the stats already saved for this match.' : 'Leave off to save just the score.'}
               checked={withStats}
               onChange={(e) => setWithStats(e.target.checked)}
             />
           </div>
           {withStats && (
             <>
-              <PlayersSection club={form.home.club} rows={rows.home} score={home} columns={homeColumns} />
-              <PlayersSection club={form.away.club} rows={rows.away} score={away} columns={awayColumns} />
+              <PlayersSection club={form.home.club} rows={rows.home} score={home} columns={homeColumns} strict={!reporting} />
+              <PlayersSection club={form.away.club} rows={rows.away} score={away} columns={awayColumns} strict={!reporting} />
             </>
           )}
         </section>
+      )}
+
+      {reporting && (
+        <Panel title="Anything the organiser should know?">
+          <Field label="Note (optional)" htmlFor="report-note" hint="For example, a disconnection or a dispute. 500 characters at most.">
+            <Textarea shape="square" id="report-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </Panel>
       )}
 
       <div className="space-y-3 border-t border-gray-200 pt-4 dark:border-white/10">
@@ -446,11 +532,11 @@ export const ResultEntryForm = ({ form }: { form: ArenaResultForm }) => {
           </div>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button shape="square" variant="secondary" onClick={() => navigate('/admin/results')} disabled={save.isPending}>
+          <Button shape="square" variant="secondary" onClick={() => navigate(backTo)} disabled={save.isPending}>
             Cancel
           </Button>
           <Button shape="square" onClick={() => save.mutate()} loading={save.isPending} disabled={problems.length > 0}>
-            {played ? 'Save changes' : 'Save result'}
+            {reporting ? (report ? 'Update report' : 'Send report') : played ? 'Save changes' : 'Save result'}
           </Button>
         </div>
       </div>

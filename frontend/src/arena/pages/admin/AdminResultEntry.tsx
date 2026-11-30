@@ -3,9 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
 import { ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
-import { EmptyState, Panel } from '../../components';
+import { EmptyState, Panel, ResultEntryForm } from '../../components';
 import { errorMessage } from '../../utils';
-import { ResultEntryForm } from './ResultEntryForm';
 
 export const ArenaAdminResultEntry = () => {
   const { matchId = '' } = useParams();

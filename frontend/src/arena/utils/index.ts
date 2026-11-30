@@ -17,5 +17,6 @@ export {
   formatNaira,
   initialsOf,
   errorMessage,
+  reportScore,
   ordinal,
 } from './utils';

@@ -24,7 +24,12 @@ import type {
   ArenaPlayerStatsView,
   ArenaRescheduleInput,
   ArenaScope,
+  ArenaReportForm,
+  ArenaReportInput,
+  ArenaReportOverview,
+  ArenaReportQueue,
   ArenaResultForm,
+  ArenaResultReport,
   ArenaResultInput,
   ArenaSeason,
   ArenaSeasonInput,
@@ -77,6 +82,11 @@ export const arenaApi = {
   sign: (id: string, signature: string, consent: boolean) =>
     post<ArenaContract>(`/arena/me/contracts/${id}/sign`, { signature, consent }),
   reject: (id: string, reason: string) => post<ArenaContract>(`/arena/me/contracts/${id}/reject`, { reason }),
+  // Players and managers report the score of their club's matches. An organiser confirms them.
+  myResults: () => get<ArenaReportOverview>('/arena/me/results'),
+  myReportForm: (matchId: string) => get<ArenaReportForm>(`/arena/me/results/${matchId}`),
+  submitReport: (matchId: string, body: ArenaReportInput) => put<ArenaResultReport>(`/arena/me/results/${matchId}`, body),
+  withdrawReport: (id: string) => del(`/arena/me/reports/${id}`),
 
   // ---- club managers ----
   manageClub: (clubId?: string) =>
@@ -139,6 +149,9 @@ export const arenaApi = {
   resultForm: (matchId: string) => get<ArenaResultForm>(`/arena/admin/matches/${matchId}/result-form`),
   recordResult: (matchId: string, body: ArenaResultInput) => put<ArenaMatch>(`/arena/admin/matches/${matchId}/result`, body),
   clearResult: async (matchId: string) => (await api.delete<ArenaMatch>(`/arena/admin/matches/${matchId}/result`)).data,
+  reportQueue: () => get<ArenaReportQueue>('/arena/admin/reports'),
+  acceptReport: (id: string) => post<ArenaMatch>(`/arena/admin/reports/${id}/accept`),
+  rejectReport: (id: string, reason: string) => post<ArenaResultReport>(`/arena/admin/reports/${id}/reject`, { reason }),
 
   // ---- staff: transfers (arena_transfers) ----
   adminContracts: (status?: ArenaContractStatus | 'open') => get<ArenaContract[]>('/arena/admin/contracts', { status }),

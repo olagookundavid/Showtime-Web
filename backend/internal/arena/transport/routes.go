@@ -39,6 +39,12 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 		me.GET("/contracts/:id", h.MyContract)
 		me.POST("/contracts/:id/sign", h.SignContract)
 		me.POST("/contracts/:id/reject", h.RejectContract)
+		// Players and managers report the score of their club's matches. Who may
+		// report for which match is decided in the service.
+		me.GET("/results", h.MyResults)
+		me.GET("/results/:matchId", h.MyReportForm)
+		me.PUT("/results/:matchId", h.SubmitMyReport)
+		me.DELETE("/reports/:id", h.WithdrawMyReport)
 	}
 
 	// Club managers: transfers for their own club.
@@ -106,6 +112,9 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 		results.GET("/matches/:id/result-form", h.AdminResultForm)
 		results.PUT("/matches/:id/result", h.AdminRecordResult)
 		results.DELETE("/matches/:id/result", h.AdminClearResult)
+		results.GET("/reports", h.AdminReports)
+		results.POST("/reports/:id/accept", h.AdminAcceptReport)
+		results.POST("/reports/:id/reject", h.AdminRejectReport)
 
 		transfers := admin.Group("", middlewares.FeatureAccessMiddleware(roles, showtime.FeatureArenaTransfers))
 		transfers.GET("/contracts", h.AdminContracts)

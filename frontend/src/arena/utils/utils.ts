@@ -94,3 +94,6 @@ export const ordinal = (n: number): string => {
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
+
+/** A report's score as "2 - 1", home first. */
+export const reportScore = (r: { home_score: number; away_score: number }): string => `${r.home_score} - ${r.away_score}`;

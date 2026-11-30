@@ -18,6 +18,7 @@ import (
 
 	sqlembed "showtime-backend/internal/sql"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -68,7 +69,14 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	_ = migrate.Close()
 
-	pool, err := pgxpool.New(ctx, testURL)
+	// Production runs pgx in simple-protocol mode (cmd/main/main_setup.go), which
+	// encodes some arguments differently, so the tests must too.
+	cfg, err := pgxpool.ParseConfig(testURL)
+	if err != nil {
+		t.Fatalf("pool config: %v", err)
+	}
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}

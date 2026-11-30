@@ -1,17 +1,19 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { CalendarDaysIcon, ClipboardDocumentListIcon, ExclamationTriangleIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ClipboardDocumentCheckIcon, ClipboardDocumentListIcon, ExclamationTriangleIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch } from '../../../types';
 import { Crest, EmptyState, Panel, StatusBadge, type StatusTone } from '../../components';
+import { useReportQueue } from '../../hooks';
 import { useArenaScope } from '../../scope';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
+import { ReportQueue } from './ReportQueue';
 
-type MatchState = 'played' | 'forfeit' | 'overdue' | 'upcoming' | 'postponed' | 'waiting';
-type Filter = 'all' | 'needs' | 'played';
+type MatchState = 'played' | 'forfeit' | 'overdue' | 'reported' | 'upcoming' | 'postponed' | 'waiting';
+type Filter = 'all' | 'needs' | 'reports' | 'played';
 
 /** A match with the extra fields this page shows and searches. */
 interface ResultRowData extends ArenaMatch {
@@ -26,6 +28,7 @@ const STATE_LABEL: Record<MatchState, string> = {
   played: 'Played',
   forfeit: 'Forfeit',
   overdue: 'Needs a result',
+  reported: 'Report to confirm',
   upcoming: 'Upcoming',
   postponed: 'Postponed',
   waiting: 'Waiting for clubs',
@@ -34,17 +37,19 @@ const STATE_TONE: Record<MatchState, StatusTone> = {
   played: 'success',
   forfeit: 'info',
   overdue: 'pending',
+  reported: 'info',
   upcoming: 'neutral',
   postponed: 'neutral',
   waiting: 'neutral',
 };
 
-const toRow = (m: ArenaMatch, now: number): ResultRowData => {
+const toRow = (m: ArenaMatch, now: number, reported: Set<string>): ResultRowData => {
   let state: MatchState;
   if (m.status === 'completed') state = 'played';
   else if (m.status === 'forfeit') state = 'forfeit';
   else if (!m.home || !m.away) state = 'waiting';
   else if (m.status === 'postponed') state = 'postponed';
+  else if (reported.has(m.id)) state = 'reported';
   else if (m.kickoff_at && new Date(m.kickoff_at).getTime() < now) state = 'overdue';
   else state = 'upcoming';
   return { ...m, fixture: `${m.home?.name ?? 'To be decided'} v ${m.away?.name ?? 'To be decided'}`, round: matchRound(m), state };
@@ -58,28 +63,28 @@ export const ArenaAdminResults = () => {
   const [filter, setFilter] = useState<Filter>('all');
   const [clearing, setClearing] = useState<ResultRowData | null>(null);
 
-  const select = useCallback((view: { matches: ArenaMatch[] }) => {
-    const now = Date.now();
-    return view.matches.map((m) => toRow(m, now));
-  }, []);
-
-  const { data, isLoading } = useQuery({
+  const { data, dataUpdatedAt, isLoading } = useQuery({
     queryKey: ['arena', 'admin', 'matches', divisionId],
     queryFn: () => arenaApi.matches(divisionId),
     enabled: !!divisionId,
-    select,
   });
-  const all = data ?? NO_ROWS;
+  const queue = useReportQueue();
+  const pendingReports = queue.data?.pending ?? 0;
+  const all = useMemo(() => {
+    const reported = new Set((queue.data?.groups ?? []).map((g) => g.match.id));
+    // "Kicked off" is judged at the moment the matches were fetched.
+    return data ? data.matches.map((m) => toRow(m, dataUpdatedAt, reported)) : NO_ROWS;
+  }, [data, dataUpdatedAt, queue.data]);
 
   const counts = useMemo(
     () => ({
-      needs: all.filter((m) => m.state === 'overdue').length,
+      needs: all.filter((m) => m.state === 'overdue' || m.state === 'reported').length,
       played: all.filter((m) => m.state === 'played' || m.state === 'forfeit').length,
     }),
     [all],
   );
   const rows = useMemo(() => {
-    if (filter === 'needs') return all.filter((m) => m.state === 'overdue');
+    if (filter === 'needs') return all.filter((m) => m.state === 'overdue' || m.state === 'reported');
     if (filter === 'played') return all.filter((m) => m.state === 'played' || m.state === 'forfeit');
     return all;
   }, [all, filter]);
@@ -176,7 +181,7 @@ export const ArenaAdminResults = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Results" subtitle="Enter the score and player stats for every match. Open a match to start." />
+      <DashboardPageHeader title="Results" subtitle="Enter the score and player stats for every match, and confirm the scores players and managers report." />
 
       <div className="w-full sm:max-w-xs">
         <Field label="Division" htmlFor="results-division">
@@ -190,7 +195,19 @@ export const ArenaAdminResults = () => {
         </Field>
       </div>
 
-      {counts.needs > 0 && filter !== 'needs' && (
+      {pendingReports > 0 && filter !== 'reports' && (
+        <div role="status" className="flex flex-col gap-2 border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-sky-500/30 dark:bg-sky-500/10">
+          <p className="flex items-start gap-2 text-sm font-semibold text-sky-900 dark:text-sky-200">
+            <ClipboardDocumentCheckIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            {pendingReports === 1 ? '1 score reported by a club is waiting for you to confirm.' : `${pendingReports} scores reported by clubs are waiting for you to confirm.`}
+          </p>
+          <Button shape="square" variant="info" size="sm" onClick={() => setFilter('reports')}>
+            Review reports
+          </Button>
+        </div>
+      )}
+
+      {counts.needs > 0 && filter !== 'needs' && filter !== 'reports' && (
         <div role="status" className="flex flex-col gap-2 border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="flex items-start gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
             <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
@@ -209,11 +226,14 @@ export const ArenaAdminResults = () => {
         items={[
           { value: 'all', label: `All (${all.length})` },
           { value: 'needs', label: `Needs a result (${counts.needs})` },
+          { value: 'reports', label: `Reports to confirm (${pendingReports})` },
           { value: 'played', label: `Played (${counts.played})` },
         ]}
       />
 
-      {!isLoading && all.length === 0 ? (
+      {filter === 'reports' ? (
+        <ReportQueue />
+      ) : !isLoading && all.length === 0 ? (
         <Panel title="No fixtures">
           <EmptyState
             icon={CalendarDaysIcon}

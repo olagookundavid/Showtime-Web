@@ -24,6 +24,8 @@ const Tournament = page(() => import('../pages/public/Tournament'), 'ArenaTourna
 
 const MyProfile = page(() => import('../pages/me/MyProfile'), 'ArenaMyProfile');
 const MyContracts = page(() => import('../pages/me/MyContracts'), 'ArenaMyContracts');
+const MyResults = page(() => import('../pages/me/MyResults'), 'ArenaMyResults');
+const MyResultReport = page(() => import('../pages/me/MyResultReport'), 'ArenaMyResultReport');
 
 const ManageClub = page(() => import('../pages/manage/ManageClub'), 'ArenaManageClub');
 const ManageTransfers = page(() => import('../pages/manage/ManageTransfers'), 'ArenaManageTransfers');
@@ -70,6 +72,8 @@ export const ArenaApp = () => (
 
                   <Route path="me" element={<RequireSignIn actionText="see your profile"><MyProfile /></RequireSignIn>} />
                   <Route path="me/contracts" element={<RequireSignIn actionText="see your contract offers"><MyContracts /></RequireSignIn>} />
+                  <Route path="me/results" element={<RequireSignIn actionText="report your results"><MyResults /></RequireSignIn>} />
+                  <Route path="me/results/:matchId" element={<RequireSignIn actionText="report a result"><MyResultReport /></RequireSignIn>} />
 
                   <Route path="manage" element={<RequireManager><ManageClub /></RequireManager>} />
                   <Route path="manage/transfers" element={<RequireManager><ManageTransfers /></RequireManager>} />

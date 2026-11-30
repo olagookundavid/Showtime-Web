@@ -280,3 +280,54 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 	e.expect(200, "POST", "/manage/teamsheets/"+matchID+"/reopen", mgrAToken, nil)
 	_ = mgrBToken
 }
+
+func TestHTTPReportRoutes(t *testing.T) {
+	e := setup(t)
+	_, admin := e.user("admin@example.com", "arena_admin")
+	_, fan := e.user("fan@example.com", "user")
+	_, mgrA := e.user("mgr-a@example.com", "user")
+	e.user("mgr-b@example.com", "user")
+
+	season := e.expect(201, "POST", "/admin/seasons", admin, map[string]any{"number": 1, "name": "Season 01", "ends_on": "2099-12-31"})
+	div := e.expect(201, "POST", "/admin/seasons/"+str(season, "id")+"/divisions", admin, map[string]any{
+		"name": "Premier", "playoff_spots": 2, "kickoff_day": 0, "kickoff_slots": []string{"20:00"},
+	})
+	e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Alpha FC", "short": "AL", "division_id": str(div, "id"), "manager_email": "mgr-a@example.com"})
+	e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Bravo FC", "short": "BR", "division_id": str(div, "id"), "manager_email": "mgr-b@example.com"})
+	e.expect(201, "POST", "/admin/divisions/"+str(div, "id")+"/fixtures", admin, map[string]any{"first_date": "2098-01-05"})
+	e.expect(200, "POST", "/admin/seasons/"+str(season, "id")+"/status", admin, map[string]any{"status": "active"})
+	matches := e.expect(200, "GET", "/matches?division_id="+str(div, "id"), "", nil)
+	list, _ := matches["matches"].([]any)
+	if len(list) == 0 {
+		t.Fatal("no fixtures")
+	}
+	matchID := str(list[0].(map[string]any), "id")
+
+	// Reporting needs a login; the staff queue needs the results feature.
+	e.expect(401, "GET", "/me/results", "", nil)
+	e.expect(401, "PUT", "/me/results/"+matchID, "", map[string]any{"home_score": 1, "away_score": 0})
+	e.expect(403, "GET", "/admin/reports", fan, nil)
+	e.expect(403, "GET", "/admin/reports", mgrA, nil)
+	e.expect(403, "POST", "/admin/reports/00000000-0000-0000-0000-000000000000/accept", mgrA, nil)
+	if q := e.expect(200, "GET", "/admin/reports", admin, nil); q["pending"].(float64) != 0 {
+		t.Fatalf("queue should start empty: %v", q)
+	}
+
+	// A signed-in fan with no club has nothing to report and can't report.
+	if o := e.expect(200, "GET", "/me/results", fan, nil); o["club"] != nil {
+		t.Fatalf("a fan has no club: %v", o)
+	}
+	e.expect(403, "GET", "/me/results/"+matchID, fan, nil)
+	e.expect(403, "PUT", "/me/results/"+matchID, fan, map[string]any{"home_score": 1, "away_score": 0})
+
+	// A manager sees their club's matches, but this one hasn't kicked off yet.
+	o := e.expect(200, "GET", "/me/results", mgrA, nil)
+	if o["club"] == nil {
+		t.Fatalf("a manager has a club: %v", o)
+	}
+	e.expect(409, "PUT", "/me/results/"+matchID, mgrA, map[string]any{"home_score": 1, "away_score": 0})
+	form := e.expect(200, "GET", "/me/results/"+matchID, mgrA, nil)
+	if form["locked"] != true {
+		t.Fatalf("the form should say it is locked: %v", form["lock_reason"])
+	}
+}

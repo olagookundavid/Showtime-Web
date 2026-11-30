@@ -264,3 +264,48 @@ type SheetSlot struct {
 	Position string `json:"position"`
 	PlayerID string `json:"player_id"`
 }
+
+// Result report statuses.
+const (
+	ReportPending    = "pending"
+	ReportAccepted   = "accepted"
+	ReportRejected   = "rejected"
+	ReportSuperseded = "superseded"
+	ReportWithdrawn  = "withdrawn"
+)
+
+// ResultReport is a score (and optional player lines) that a player or manager
+// of one of the two clubs sent in. It is a proposal: the match only counts once
+// an organiser confirms it or enters the result directly.
+type ResultReport struct {
+	ID      string   `json:"id"`
+	MatchID string   `json:"match_id"`
+	ClubID  string   `json:"club_id"`
+	Club    *ClubRef `json:"club"`
+	// ReportedBy is the name on the reporter's account.
+	ReportedBy    string       `json:"reported_by"`
+	HomeScore     int          `json:"home_score"`
+	AwayScore     int          `json:"away_score"`
+	PenaltyWinner *string      `json:"penalty_winner"`
+	Stats         []PlayerStat `json:"stats"`
+	Note          string       `json:"note"`
+	Status        string       `json:"status"`
+	ReviewNote    string       `json:"review_note"`
+	ReviewedAt    *time.Time   `json:"reviewed_at"`
+	CreatedAt     time.Time    `json:"created_at"`
+	UpdatedAt     time.Time    `json:"updated_at"`
+}
+
+// SameScore reports whether two reports give the same final score and shoot-out.
+func (r ResultReport) SameScore(o ResultReport) bool {
+	if r.HomeScore != o.HomeScore || r.AwayScore != o.AwayScore {
+		return false
+	}
+	switch {
+	case r.PenaltyWinner == nil && o.PenaltyWinner == nil:
+		return true
+	case r.PenaltyWinner == nil || o.PenaltyWinner == nil:
+		return false
+	}
+	return *r.PenaltyWinner == *o.PenaltyWinner
+}
