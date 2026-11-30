@@ -46,7 +46,6 @@ export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): Da
     title: 'My Arena',
     links: [
       { name: 'My Profile', path: '/me', icon: UserCircleIcon, end: true, description: 'Your player profile and followed club.' },
-      { name: 'My Contracts', path: '/me/contracts', icon: DocumentTextIcon, description: 'Offers from clubs, to sign or turn down.' },
     ],
   };
   // Anyone who plays for or manages a club can report its results.
@@ -60,7 +59,6 @@ export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): Da
       title: me.managed_club.name,
       links: [
         { name: 'My Club', path: '/manage', icon: Squares2X2Icon, end: true, description: 'Your squad and what needs doing.' },
-        { name: 'Transfers', path: '/manage/transfers', icon: ArrowsRightLeftIcon, description: 'Offer contracts and answer release requests.' },
         { name: 'Team Sheets', path: '/manage/teamsheets', icon: ClipboardDocumentListIcon, description: 'Pick your XI for each match.' },
       ],
     });
@@ -77,8 +75,25 @@ export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): Da
     organiser.links.push({ name: 'Players', path: '/admin/players', icon: UserGroupIcon, description: 'Players and their registrations.' });
   }
   if (can('arena_results')) organiser.links.push({ name: 'Results', path: '/admin/results', icon: ClipboardDocumentListIcon, description: 'Enter scores, and confirm the ones clubs report.' });
-  if (can('arena_transfers')) organiser.links.push({ name: 'Transfers', path: '/admin/transfers', icon: ArrowsRightLeftIcon, description: 'Every contract and the transfer window.' });
   if (organiser.links.length) sections.push(organiser);
+
+  // Transfers are not needed to run the competition (an organiser can register
+  // players directly), so they sit last, apart from everything above.
+  const transfers: DashboardNavSection = {
+    title: 'Transfers (optional)',
+    links: [{ name: 'My Contracts', path: '/me/contracts', icon: DocumentTextIcon, description: 'Offers from clubs, to sign or turn down.' }],
+  };
+  if (me?.managed_club) {
+    transfers.links.push({ name: 'Transfers', path: '/manage/transfers', icon: ArrowsRightLeftIcon, description: 'Offer contracts and answer release requests.' });
+  }
+  sections.push(transfers);
+
+  if (can('arena_transfers')) {
+    sections.push({
+      title: 'Organiser transfers (optional)',
+      links: [{ name: 'Transfers', path: '/admin/transfers', icon: ArrowsRightLeftIcon, description: 'Every contract and the transfer window.' }],
+    });
+  }
 
   return sections;
 };
