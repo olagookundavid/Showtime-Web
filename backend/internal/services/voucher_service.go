@@ -21,12 +21,23 @@ const (
 	voucherMaxSpanDays = 366
 	voucherMaxItems    = 20
 	voucherCodeTries   = 5
+	// voucherMaxRecipients is how many people one "give this voucher" can reach.
+	voucherMaxRecipients = 50
+	// voucherMaxValueKobo caps a price voucher at ₦1,000,000, the same ceiling as a wallet.
+	voucherMaxValueKobo = 100_000_000
+	// DefaultValueVoucherDescription is used when an admin leaves a price voucher's
+	// description empty. The admin form pre-fills the same text so it can be edited.
+	DefaultValueVoucherDescription = "Valid for anything at the Showtime bar."
 )
 
 // Errors a caller can show the user as they are.
 var (
 	ErrVoucherProductInvalid = errors.New("a voucher bundle needs a name, a price above zero and at least one item")
 	ErrVoucherProductGone    = errors.New("that voucher is not on sale")
+	ErrVoucherKind           = errors.New("a voucher is either a bundle or a price voucher")
+	ErrVoucherNoRecipients   = errors.New("add at least one person to give the voucher to")
+	ErrVoucherTooMany        = errors.New("you can give a voucher to at most 50 people at a time")
+	ErrVoucherValueInvalid   = errors.New("a price voucher needs a name and an amount above zero, up to ₦1,000,000")
 	ErrVoucherHolder         = errors.New("say who the voucher is for")
 	ErrVoucherHolderEmail    = errors.New("that email address does not look right")
 	ErrVoucherDates          = errors.New("choose valid dates: the last day cannot be before the first, and the first cannot be in the past")
@@ -39,6 +50,7 @@ var (
 type (
 	voucherUsers interface {
 		GetUserByID(ctx context.Context, id string) (*domain.User, error)
+		GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
 	}
 	voucherUserSearch interface {
 		AdminSearchUsers(ctx context.Context, search string) ([]dto.WalletUser, error)
@@ -59,7 +71,8 @@ type IVoucherService interface {
 	AdminListProducts(ctx context.Context) ([]domain.VoucherProduct, error)
 	AdminCreateProduct(ctx context.Context, req dto.VoucherProductRequest) (*domain.VoucherProduct, error)
 	AdminUpdateProduct(ctx context.Context, id string, req dto.VoucherProductRequest) (*domain.VoucherProduct, error)
-	AdminIssue(ctx context.Context, staffID string, req dto.IssueVoucherRequest) (*dto.AdminVoucherView, error)
+	// AdminIssue gives the same bundle to each recipient, all or nothing.
+	AdminIssue(ctx context.Context, staffID string, req dto.IssueVoucherRequest) ([]dto.AdminVoucherView, error)
 	AdminList(ctx context.Context, f ports.VoucherFilter) (*dto.AdminVoucherList, error)
 	AdminVoid(ctx context.Context, id, staffID string, refund bool) (*dto.AdminVoucherView, error)
 	AdminRedemptions(ctx context.Context) ([]dto.AdminVoucherView, error)
@@ -71,6 +84,7 @@ type VoucherService struct {
 	users  voucherUsers
 	search voucherUserSearch
 	email  ports.EmailService
+	notif  INotificationService
 	now    func() time.Time
 }
 
@@ -81,6 +95,12 @@ func NewVoucherService(repo ports.IVoucherRepository, users voucherUsers, search
 // WithEmail turns on the voucher emails.
 func (s *VoucherService) WithEmail(e ports.EmailService) *VoucherService {
 	s.email = e
+	return s
+}
+
+// WithNotifications turns on the in-app "you got a voucher" notification.
+func (s *VoucherService) WithNotifications(n INotificationService) *VoucherService {
+	s.notif = n
 	return s
 }
 
@@ -157,10 +177,17 @@ func (s *VoucherService) view(v *domain.Voucher) dto.VoucherView {
 	if items == nil {
 		items = []domain.VoucherItem{}
 	}
+	kind := v.Kind
+	if kind == "" {
+		kind = domain.VoucherKindBundle
+	}
 	return dto.VoucherView{
 		ID:             v.ID,
 		Code:           v.Code,
+		Kind:           kind,
 		Name:           v.Name,
+		Description:    v.Description,
+		PriceKobo:      v.PriceKobo,
 		Items:          items,
 		HolderName:     v.HolderName,
 		ValidFrom:      v.ValidFrom.Format(voucherDateLayout),
@@ -179,7 +206,6 @@ func (s *VoucherService) adminView(v *domain.Voucher) dto.AdminVoucherView {
 	return dto.AdminVoucherView{
 		VoucherView:       s.view(v),
 		Source:            v.Source,
-		PriceKobo:         v.PriceKobo,
 		HolderEmail:       v.HolderEmail,
 		HolderUserID:      v.HolderUserID,
 		PurchasedByUserID: v.PurchasedByUserID,
@@ -188,9 +214,23 @@ func (s *VoucherService) adminView(v *domain.Voucher) dto.AdminVoucherView {
 
 // ---- products ----
 
-func cleanProduct(req dto.VoucherProductRequest) (name, description string, items []domain.VoucherItem, err error) {
+// cleanProduct checks a catalogue entry of the given kind. A bundle needs items; a
+// price voucher needs an amount within the cap, has no items, and an empty
+// description gets the default.
+func cleanProduct(kind domain.VoucherKind, req dto.VoucherProductRequest) (name, description string, items []domain.VoucherItem, err error) {
 	name = strings.TrimSpace(req.Name)
 	description = strings.TrimSpace(req.Description)
+
+	if kind == domain.VoucherKindValue {
+		if name == "" || len(name) > 100 || req.PriceKobo <= 0 || req.PriceKobo > voucherMaxValueKobo || len(description) > 300 {
+			return "", "", nil, ErrVoucherValueInvalid
+		}
+		if description == "" {
+			description = DefaultValueVoucherDescription
+		}
+		return name, description, []domain.VoucherItem{}, nil
+	}
+
 	for _, it := range req.Items {
 		n := strings.TrimSpace(it.Name)
 		if n == "" {
@@ -207,6 +247,17 @@ func cleanProduct(req dto.VoucherProductRequest) (name, description string, item
 	return name, description, items, nil
 }
 
+// productKind reads the kind a request asks for. Empty means a bundle.
+func productKind(raw string) (domain.VoucherKind, error) {
+	switch k := domain.VoucherKind(strings.ToUpper(strings.TrimSpace(raw))); k {
+	case "", domain.VoucherKindBundle:
+		return domain.VoucherKindBundle, nil
+	case domain.VoucherKindValue:
+		return k, nil
+	}
+	return "", ErrVoucherKind
+}
+
 func (s *VoucherService) ListProducts(ctx context.Context) ([]domain.VoucherProduct, error) {
 	return s.repo.ListProducts(ctx, true)
 }
@@ -216,11 +267,15 @@ func (s *VoucherService) AdminListProducts(ctx context.Context) ([]domain.Vouche
 }
 
 func (s *VoucherService) AdminCreateProduct(ctx context.Context, req dto.VoucherProductRequest) (*domain.VoucherProduct, error) {
-	name, desc, items, err := cleanProduct(req)
+	kind, err := productKind(req.Kind)
 	if err != nil {
 		return nil, err
 	}
-	p := &domain.VoucherProduct{Name: name, Description: desc, PriceKobo: req.PriceKobo, Items: items, Active: req.Active}
+	name, desc, items, err := cleanProduct(kind, req)
+	if err != nil {
+		return nil, err
+	}
+	p := &domain.VoucherProduct{Kind: kind, Name: name, Description: desc, PriceKobo: req.PriceKobo, Items: items, Active: req.Active}
 	if err := s.repo.CreateProduct(ctx, p); err != nil {
 		return nil, err
 	}
@@ -231,11 +286,19 @@ func (s *VoucherService) AdminUpdateProduct(ctx context.Context, id string, req 
 	if !isUUID(id) {
 		return nil, ErrVoucherProductGone
 	}
-	name, desc, items, err := cleanProduct(req)
+	// A product's kind is fixed when it is created, so check it against what is stored.
+	existing, err := s.repo.GetProduct(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	p := &domain.VoucherProduct{ID: id, Name: name, Description: desc, PriceKobo: req.PriceKobo, Items: items, Active: req.Active}
+	if existing == nil {
+		return nil, ErrVoucherProductGone
+	}
+	name, desc, items, err := cleanProduct(existing.Kind, req)
+	if err != nil {
+		return nil, err
+	}
+	p := &domain.VoucherProduct{ID: id, Kind: existing.Kind, Name: name, Description: desc, PriceKobo: req.PriceKobo, Items: items, Active: req.Active}
 	found, err := s.repo.UpdateProduct(ctx, p)
 	if err != nil {
 		return nil, err
@@ -271,20 +334,31 @@ func snapshot(p *domain.VoucherProduct, h holderInput, from, to time.Time) *doma
 	items := make([]domain.VoucherItem, len(p.Items))
 	copy(items, p.Items)
 	pid := p.ID
+	kind := p.Kind
+	if kind == "" {
+		kind = domain.VoucherKindBundle
+	}
 	v := &domain.Voucher{
-		ProductID:  &pid,
-		Name:       p.Name,
-		Items:      items,
-		PriceKobo:  p.PriceKobo,
-		HolderName: h.name,
-		ValidFrom:  from,
-		ValidTo:    to,
+		ProductID:   &pid,
+		Kind:        kind,
+		Name:        p.Name,
+		Description: p.Description,
+		Items:       items,
+		PriceKobo:   p.PriceKobo,
+		HolderName:  h.name,
+		ValidFrom:   from,
+		ValidTo:     to,
 	}
-	if h.email != "" {
-		e := h.email
-		v.HolderEmail = &e
-	}
+	v.HolderEmail = h.emailPtr()
 	return v
+}
+
+func (h holderInput) emailPtr() *string {
+	if h.email == "" {
+		return nil
+	}
+	e := h.email
+	return &e
 }
 
 // save stores a voucher under a fresh code, trying again if the code is taken.
@@ -307,7 +381,8 @@ func (s *VoucherService) Purchase(ctx context.Context, buyerID string, req dto.P
 	if err != nil {
 		return nil, err
 	}
-	if product == nil || !product.Active {
+	// Price vouchers are for giving away, never for sale.
+	if product == nil || !product.Active || product.Kind == domain.VoucherKindValue {
 		return nil, ErrVoucherProductGone
 	}
 	holder, err := cleanHolder(req.HolderName, req.HolderEmail)
@@ -322,16 +397,23 @@ func (s *VoucherService) Purchase(ctx context.Context, buyerID string, req dto.P
 	v := snapshot(product, holder, from, to)
 	v.Source = domain.VoucherPurchased
 	v.PurchasedByUserID = &buyerID
+	if holder.email != "" {
+		if linked, err := s.users.GetUserByEmail(ctx, holder.email); err == nil && linked != nil {
+			uid := linked.ID
+			v.HolderUserID = &uid
+		}
+	}
 	if err := s.save(ctx, v, s.repo.CreatePurchased); err != nil {
 		return nil, err
 	}
 
 	s.sendEmails(ctx, v)
+	s.notifyReceived(ctx, v, buyerID, s.buyerName(ctx, buyerID))
 	out := s.view(v)
 	return &out, nil
 }
 
-func (s *VoucherService) AdminIssue(ctx context.Context, staffID string, req dto.IssueVoucherRequest) (*dto.AdminVoucherView, error) {
+func (s *VoucherService) AdminIssue(ctx context.Context, staffID string, req dto.IssueVoucherRequest) ([]dto.AdminVoucherView, error) {
 	// An admin may issue a bundle that is no longer on sale, so only existence is checked.
 	if !isUUID(req.ProductID) {
 		return nil, ErrVoucherProductGone
@@ -343,26 +425,63 @@ func (s *VoucherService) AdminIssue(ctx context.Context, staffID string, req dto
 	if product == nil {
 		return nil, ErrVoucherProductGone
 	}
-
-	emailAddr := req.HolderEmail
-	var linked *domain.User
-	if id := strings.TrimSpace(req.HolderUserID); id != "" {
-		if !isUUID(id) {
-			return nil, ErrWalletUserNotFound
-		}
-		linked, err = s.users.GetUserByID(ctx, id)
-		if err != nil || linked == nil {
-			return nil, ErrWalletUserNotFound
-		}
-		if strings.TrimSpace(emailAddr) == "" {
-			emailAddr = linked.Email
-		}
+	switch n := len(req.Recipients); {
+	case n == 0:
+		return nil, ErrVoucherNoRecipients
+	case n > voucherMaxRecipients:
+		return nil, ErrVoucherTooMany
 	}
-	holder, err := cleanHolder(req.HolderName, emailAddr)
+	from, to, err := parseVoucherDates(req.ValidFrom, req.ValidTo, todayLagos(s.now()))
 	if err != nil {
 		return nil, err
 	}
-	from, to, err := parseVoucherDates(req.ValidFrom, req.ValidTo, todayLagos(s.now()))
+
+	// Check every recipient before making any voucher, so one mistake in the list
+	// leaves nothing half done.
+	vouchers := make([]*domain.Voucher, 0, len(req.Recipients))
+	for _, r := range req.Recipients {
+		v, err := s.voucherForRecipient(ctx, product, r, staffID, from, to)
+		if err != nil {
+			return nil, err
+		}
+		vouchers = append(vouchers, v)
+	}
+	if err := s.saveBatch(ctx, vouchers); err != nil {
+		return nil, err
+	}
+
+	out := make([]dto.AdminVoucherView, 0, len(vouchers))
+	for _, v := range vouchers {
+		s.sendEmails(ctx, v)
+		s.notifyReceived(ctx, v, staffID, "Showtime")
+		out = append(out, s.adminView(v))
+	}
+	return out, nil
+}
+
+// voucherForRecipient builds one admin-issued voucher: the holder's name and email,
+// and the account it belongs to when one is linked or matches the email.
+func (s *VoucherService) voucherForRecipient(ctx context.Context, product *domain.VoucherProduct, r dto.IssueRecipient, staffID string, from, to time.Time) (*domain.Voucher, error) {
+	emailAddr := r.HolderEmail
+	var linked *domain.User
+	if id := strings.TrimSpace(r.HolderUserID); id != "" {
+		if !isUUID(id) {
+			return nil, ErrWalletUserNotFound
+		}
+		u, err := s.users.GetUserByID(ctx, id)
+		if err != nil || u == nil {
+			return nil, ErrWalletUserNotFound
+		}
+		linked = u
+		if strings.TrimSpace(emailAddr) == "" {
+			emailAddr = linked.Email
+		}
+	} else if emailAddr = strings.TrimSpace(emailAddr); emailAddr != "" {
+		if found, err := s.users.GetUserByEmail(ctx, emailAddr); err == nil && found != nil {
+			linked = found
+		}
+	}
+	holder, err := cleanHolder(r.HolderName, emailAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -374,13 +493,43 @@ func (s *VoucherService) AdminIssue(ctx context.Context, staffID string, req dto
 		uid := linked.ID
 		v.HolderUserID = &uid
 	}
-	if err := s.save(ctx, v, s.repo.CreateIssued); err != nil {
-		return nil, err
-	}
+	return v, nil
+}
 
-	s.sendEmails(ctx, v)
-	out := s.adminView(v)
-	return &out, nil
+// saveBatch stores the vouchers together under fresh codes, trying again with new
+// codes if any is already taken.
+func (s *VoucherService) saveBatch(ctx context.Context, vs []*domain.Voucher) error {
+	for i := 0; i < voucherCodeTries; i++ {
+		for _, v := range vs {
+			v.Code = generateVoucherCode()
+		}
+		err := s.repo.CreateIssuedBatch(ctx, vs)
+		if !errors.Is(err, ports.ErrVoucherCodeTaken) {
+			return err
+		}
+	}
+	return errors.New("could not make unique voucher codes, please try again")
+}
+
+// buyerName is the name shown to the recipient of a gifted voucher, so they know who
+// sent it. Falls back to "Someone" when the buyer can't be looked up.
+func (s *VoucherService) buyerName(ctx context.Context, buyerID string) string {
+	if u, err := s.users.GetUserByID(ctx, buyerID); err == nil && u != nil {
+		if name := walletUserName(u); name != "" {
+			return name
+		}
+	}
+	return "Someone"
+}
+
+// notifyReceived tells the voucher's linked holder it landed in their account, unless
+// they are the one who just bought or issued it (a self-purchase needs no alert).
+func (s *VoucherService) notifyReceived(ctx context.Context, v *domain.Voucher, actorID, fromLabel string) {
+	if s.notif == nil || v.HolderUserID == nil || *v.HolderUserID == actorID {
+		return
+	}
+	msg := fromLabel + " sent you a " + v.Name + " voucher, valid until " + v.ValidTo.Format("2 Jan 2006") + "."
+	_ = s.notif.Send(ctx, *v.HolderUserID, "VOUCHER_RECEIVED", "New voucher", msg, "voucher", &v.Code)
 }
 
 // ---- reading ----
@@ -495,9 +644,10 @@ func voucherEmailItems(items []domain.VoucherItem) []email.VoucherEmailItem {
 	return out
 }
 
-// sendEmails sends the voucher to the person it is for (when we have their email)
-// and, for a purchase, a copy to the buyer. It runs in the background and a failure
-// to send never undoes the voucher.
+// sendEmails sends the voucher to everyone it concerns, once each: the address
+// given for the person it is for, the email of the account it was linked to (which
+// may be a different address), and, for a purchase, the buyer. It runs in the
+// background and a failure to send never undoes the voucher.
 func (s *VoucherService) sendEmails(ctx context.Context, v *domain.Voucher) {
 	if s.email == nil {
 		return
@@ -507,16 +657,15 @@ func (s *VoucherService) sendEmails(ctx context.Context, v *domain.Voucher) {
 		VoucherName: v.Name,
 		Code:        v.Code,
 		Items:       voucherEmailItems(v.Items),
+		PriceKobo:   v.PriceKobo,
+		IsValue:     v.Kind == domain.VoucherKindValue,
+		Description: v.Description,
 		ValidFrom:   v.ValidFrom.Format("Mon 2 Jan 2006"),
 		ValidTo:     v.ValidTo.Format("Mon 2 Jan 2006"),
 		Free:        v.Source == domain.VoucherAdminIssued,
 	}
 
-	type letter struct{ to, html string }
-	var letters []letter
-
-	var buyerEmail string
-	var buyerName string
+	var buyerEmail, buyerName string
 	if v.PurchasedByUserID != nil && s.users != nil {
 		if u, err := s.users.GetUserByID(ctx, *v.PurchasedByUserID); err == nil && u != nil {
 			buyerEmail = strings.TrimSpace(u.Email)
@@ -527,21 +676,43 @@ func (s *VoucherService) sendEmails(ctx context.Context, v *domain.Voucher) {
 		}
 	}
 
+	type letter struct{ to, html string }
+	var letters []letter
+	sent := map[string]bool{}
+	add := func(to string, d email.VoucherEmailData) {
+		to = strings.TrimSpace(to)
+		key := strings.ToLower(to)
+		if to == "" || sent[key] {
+			return
+		}
+		sent[key] = true
+		letters = append(letters, letter{to: to, html: email.VoucherEmailHTML(d)})
+	}
+
+	// The person it is for, at the address that was given.
 	if v.HolderEmail != nil && *v.HolderEmail != "" {
 		d := data
 		d.Greeting = v.HolderName
 		if !strings.EqualFold(*v.HolderEmail, buyerEmail) {
 			d.GiftedBy = buyerName
 		}
-		letters = append(letters, letter{to: *v.HolderEmail, html: email.VoucherEmailHTML(d)})
+		add(*v.HolderEmail, d)
 	}
-	if buyerEmail != "" && (v.HolderEmail == nil || !strings.EqualFold(*v.HolderEmail, buyerEmail)) {
+	// The account it was linked to, if its email is not the one above.
+	if v.HolderUserID != nil && s.users != nil {
+		if u, err := s.users.GetUserByID(ctx, *v.HolderUserID); err == nil && u != nil {
+			d := data
+			d.Greeting = v.HolderName
+			add(u.Email, d)
+		}
+	}
+	if buyerEmail != "" {
 		d := data
 		d.Greeting = buyerName
 		if d.Greeting == "" {
 			d.Greeting = "there"
 		}
-		letters = append(letters, letter{to: buyerEmail, html: email.VoucherEmailHTML(d)})
+		add(buyerEmail, d)
 	}
 
 	for _, l := range letters {

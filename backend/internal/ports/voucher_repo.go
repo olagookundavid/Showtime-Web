@@ -44,6 +44,9 @@ type IVoucherRepository interface {
 	CreatePurchased(ctx context.Context, v *domain.Voucher) error
 	// CreateIssued saves a free, admin-issued voucher.
 	CreateIssued(ctx context.Context, v *domain.Voucher) error
+	// CreateIssuedBatch saves several free vouchers in one transaction: all are
+	// made or none. ErrVoucherCodeTaken means one code already exists.
+	CreateIssuedBatch(ctx context.Context, vs []*domain.Voucher) error
 
 	// GetByCode and GetByID return nil, nil when there is no such voucher.
 	GetByCode(ctx context.Context, code string) (*domain.Voucher, error)
@@ -72,7 +75,7 @@ func NewVoucherRepository(pool *pgxpool.Pool) IVoucherRepository {
 }
 
 const voucherSelect = `
-	SELECT v.id, v.code, v.product_id, v.name, v.items, v.price_kobo, v.source,
+	SELECT v.id, v.code, v.product_id, v.kind, v.name, v.description, v.items, v.price_kobo, v.source,
 	       v.holder_name, v.holder_email, v.holder_user_id, v.purchased_by_user_id, v.issued_by_user_id,
 	       v.valid_from, v.valid_to, v.status, v.redeemed_at, v.redeemed_by_user_id,
 	       COALESCE(NULLIF(ru.full_name, ''), ''),
@@ -82,7 +85,7 @@ const voucherSelect = `
 
 func scanVoucher(row pgx.Row) (*domain.Voucher, error) {
 	var v domain.Voucher
-	err := row.Scan(&v.ID, &v.Code, &v.ProductID, &v.Name, &v.Items, &v.PriceKobo, &v.Source,
+	err := row.Scan(&v.ID, &v.Code, &v.ProductID, &v.Kind, &v.Name, &v.Description, &v.Items, &v.PriceKobo, &v.Source,
 		&v.HolderName, &v.HolderEmail, &v.HolderUserID, &v.PurchasedByUserID, &v.IssuedByUserID,
 		&v.ValidFrom, &v.ValidTo, &v.Status, &v.RedeemedAt, &v.RedeemedByUserID,
 		&v.RedeemedByName,
@@ -114,11 +117,11 @@ func scanVouchers(rows pgx.Rows) ([]domain.Voucher, error) {
 
 // ---- products ----
 
-const voucherProductColumns = `id, name, description, price_kobo, items, active, created_at, updated_at`
+const voucherProductColumns = `id, kind, name, description, price_kobo, items, active, created_at, updated_at`
 
 func scanVoucherProduct(row pgx.Row) (*domain.VoucherProduct, error) {
 	var p domain.VoucherProduct
-	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.PriceKobo, &p.Items, &p.Active, &p.CreatedAt, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.Kind, &p.Name, &p.Description, &p.PriceKobo, &p.Items, &p.Active, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -137,7 +140,8 @@ func (r *VoucherRepository) ListProducts(ctx context.Context, activeOnly bool) (
 
 	q := `SELECT ` + voucherProductColumns + ` FROM voucher_products`
 	if activeOnly {
-		q += ` WHERE active`
+		// The shop only sells bundles; price vouchers are for giving away.
+		q += ` WHERE active AND kind = 'BUNDLE'`
 	}
 	q += ` ORDER BY active DESC, price_kobo, name`
 	rows, err := r.pool.Query(ctx, q)
@@ -175,11 +179,14 @@ func (r *VoucherRepository) CreateProduct(ctx context.Context, p *domain.Voucher
 	if p.Items == nil {
 		p.Items = []domain.VoucherItem{}
 	}
+	if p.Kind == "" {
+		p.Kind = domain.VoucherKindBundle
+	}
 	return r.pool.QueryRow(ctx, `
-		INSERT INTO voucher_products (name, description, price_kobo, items, active)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO voucher_products (kind, name, description, price_kobo, items, active)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, created_at, updated_at
-	`, p.Name, p.Description, p.PriceKobo, itemsJSON(p.Items), p.Active).Scan(&p.ID, &p.CreatedAt, &p.UpdatedAt)
+	`, p.Kind, p.Name, p.Description, p.PriceKobo, itemsJSON(p.Items), p.Active).Scan(&p.ID, &p.CreatedAt, &p.UpdatedAt)
 }
 
 func (r *VoucherRepository) UpdateProduct(ctx context.Context, p *domain.VoucherProduct) (bool, error) {
@@ -207,18 +214,21 @@ const insertVoucher = `
 	INSERT INTO vouchers
 		(code, product_id, name, items, price_kobo, source,
 		 holder_name, holder_email, holder_user_id, purchased_by_user_id, issued_by_user_id,
-		 valid_from, valid_to)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		 valid_from, valid_to, kind, description)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 	RETURNING id, status, created_at`
 
 func insertVoucherRow(ctx context.Context, tx pgx.Tx, v *domain.Voucher) error {
 	if v.Items == nil {
 		v.Items = []domain.VoucherItem{}
 	}
+	if v.Kind == "" {
+		v.Kind = domain.VoucherKindBundle
+	}
 	err := tx.QueryRow(ctx, insertVoucher,
 		v.Code, v.ProductID, v.Name, itemsJSON(v.Items), v.PriceKobo, v.Source,
 		v.HolderName, v.HolderEmail, v.HolderUserID, v.PurchasedByUserID, v.IssuedByUserID,
-		v.ValidFrom, v.ValidTo,
+		v.ValidFrom, v.ValidTo, v.Kind, v.Description,
 	).Scan(&v.ID, &v.Status, &v.CreatedAt)
 	if isUniqueViolation(err) {
 		return ErrVoucherCodeTaken
@@ -277,6 +287,24 @@ func (r *VoucherRepository) CreateIssued(ctx context.Context, v *domain.Voucher)
 
 	if err := insertVoucherRow(ctx, tx, v); err != nil {
 		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (r *VoucherRepository) CreateIssuedBatch(ctx context.Context, vs []*domain.Voucher) error {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	for _, v := range vs {
+		if err := insertVoucherRow(ctx, tx, v); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }

@@ -110,10 +110,16 @@ export const adminListVouchers = async (
   return res.data;
 };
 
-export const adminIssueVoucher = async (
+/** Gives the same voucher to each recipient and returns the vouchers made, in order. */
+export const adminIssueVouchers = async (
   input: IssueVoucherInput,
-): Promise<AdminVoucher> => {
-  const res = await api.post<{ data: AdminVoucher }>("/admin/vouchers", input);
+  idempotencyKey?: string,
+): Promise<AdminVoucher[]> => {
+  const res = await api.post<{ data: AdminVoucher[] }>(
+    "/admin/vouchers",
+    input,
+    withIdempotencyKey(idempotencyKey),
+  );
   return res.data.data;
 };
 

@@ -138,7 +138,8 @@ func TestWallet_TopupSettlesOnceUnderConcurrentDelivery(t *testing.T) {
 	ctx := context.Background()
 	u := f.user(t, "ZZFIXtopup")
 	ref := fmt.Sprintf("WLT-FIX%d", time.Now().UnixNano()%1000000)
-	if err := f.wallets.CreateTopup(ctx, &domain.Topup{UserID: u, AmountKobo: 250_000, PaystackReference: ref}); err != nil {
+	if err := f.wallets.CreateTopup(ctx, &domain.Topup{UserID: u, AmountKobo: 250_000, PaystackReference: ref},
+		domain.DefaultMaxBalanceKobo, time.Now().Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -164,6 +165,46 @@ func TestWallet_TopupSettlesOnceUnderConcurrentDelivery(t *testing.T) {
 	}
 	if b := f.balance(t, u); b != 250_000 {
 		t.Fatalf("balance = %d, want 250000", b)
+	}
+}
+
+// Top-ups started at the same moment must not, between them, pass the maximum
+// balance: each start sees the others' pending rows because they take turns on
+// the wallet lock.
+func TestWallet_ConcurrentTopupStartsRespectMaxBalance(t *testing.T) {
+	f := newWalletFixture(t)
+	ctx := context.Background()
+	u := f.user(t, "ZZFIXcap")
+	f.credit(t, u, 100_000)
+	const maxBalance = 400_000 // room for exactly three top-ups of 100,000
+	since := time.Now().Add(-time.Hour)
+
+	var ok, refused int32
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			ref := fmt.Sprintf("WLT-CAP%d-%d", time.Now().UnixNano()%1000000, i)
+			err := f.wallets.CreateTopup(ctx, &domain.Topup{UserID: u, AmountKobo: 100_000, PaystackReference: ref}, maxBalance, since)
+			switch {
+			case err == nil:
+				atomic.AddInt32(&ok, 1)
+			case errors.Is(err, ports.ErrTopupOverLimit):
+				atomic.AddInt32(&refused, 1)
+			default:
+				t.Errorf("unexpected error: %v", err)
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	if ok != 3 || refused != 9 {
+		t.Fatalf("started=%d refused=%d, want 3 and 9", ok, refused)
+	}
+	pending, err := f.wallets.PendingTopupsKobo(ctx, u, since)
+	if err != nil || pending != 300_000 {
+		t.Fatalf("pending = %d (%v), want 300000", pending, err)
 	}
 }
 
@@ -419,5 +460,152 @@ func TestVoucher_AdminIssuedListsAndFilters(t *testing.T) {
 	after, _ := f.vouchers.ListProducts(ctx, true)
 	if len(after) != len(active)-1 {
 		t.Fatalf("switching a product off should hide it from the shop: %d -> %d", len(active), len(after))
+	}
+}
+
+// A price voucher is stored with its amount and description, no items and no
+// product, and is redeemed exactly once. The database itself refuses a price
+// voucher with no value, or one that was bought.
+func TestVoucher_PriceVoucherRoundTripAndConstraints(t *testing.T) {
+	f := newWalletFixture(t)
+	ctx := context.Background()
+	staff := f.user(t, "ZZFIXstaff")
+
+	v := &domain.Voucher{
+		Code: "VCH-ZZFIXVALUE1", Kind: domain.VoucherKindValue, Name: "Thank you voucher",
+		Description: "Valid for anything at the Showtime bar.", PriceKobo: 1_000_000,
+		Source: domain.VoucherAdminIssued, HolderName: "ZZFIX Holder", ValidFrom: day(0), ValidTo: day(1),
+	}
+	if err := f.vouchers.CreateIssued(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.vouchers.GetByCode(ctx, v.Code)
+	if err != nil || got == nil {
+		t.Fatalf("lookup: %v %v", got, err)
+	}
+	if got.Kind != domain.VoucherKindValue || got.PriceKobo != 1_000_000 || got.Description != v.Description ||
+		got.ProductID != nil || len(got.Items) != 0 {
+		t.Fatalf("unexpected price voucher: %+v", got)
+	}
+
+	if _, ok, err := f.vouchers.Redeem(ctx, v.Code, staff, day(0)); err != nil || !ok {
+		t.Fatalf("first redeem: ok=%v err=%v", ok, err)
+	}
+	if _, ok, err := f.vouchers.Redeem(ctx, v.Code, staff, day(0)); err != nil || ok {
+		t.Fatalf("second redeem: ok=%v err=%v, want refused", ok, err)
+	}
+
+	worthless := *v
+	worthless.Code, worthless.PriceKobo = "VCH-ZZFIXVALUE2", 0
+	if err := f.vouchers.CreateIssued(ctx, &worthless); err == nil {
+		t.Error("a price voucher worth nothing should be refused by the database")
+	}
+	bought := *v
+	bought.Code, bought.Source = "VCH-ZZFIXVALUE3", domain.VoucherPurchased
+	if err := f.vouchers.CreateIssued(ctx, &bought); err == nil {
+		t.Error("a price voucher that was bought should be refused by the database")
+	}
+
+	// A bundle still defaults to kind BUNDLE and keeps its items.
+	p := f.product(t, 450_000)
+	b := voucherFor(p, "VCH-ZZFIXBUNDLE1", staff, day(0), day(0))
+	b.Source = domain.VoucherAdminIssued
+	if err := f.vouchers.CreateIssued(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	gotB, _ := f.vouchers.GetByCode(ctx, b.Code)
+	if gotB.Kind != domain.VoucherKindBundle || len(gotB.Items) != 2 {
+		t.Fatalf("bundle after the change: %+v", gotB)
+	}
+}
+
+// A price voucher is saved in the catalogue like a bundle but is never in the shop
+// list, and the database refuses one with no amount or with items.
+func TestVoucher_PriceVoucherProductStaysOutOfTheShop(t *testing.T) {
+	f := newWalletFixture(t)
+	ctx := context.Background()
+
+	price := &domain.VoucherProduct{Kind: domain.VoucherKindValue, Name: "ZZFIX thank you", Description: "Anything at the bar.", PriceKobo: 1_000_000, Active: true}
+	if err := f.vouchers.CreateProduct(ctx, price); err != nil {
+		t.Fatal(err)
+	}
+	f.product(t, 450_000) // a bundle on sale, for comparison
+
+	has := func(list []domain.VoucherProduct, id string) bool {
+		for _, p := range list {
+			if p.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	shop, err := f.vouchers.ListProducts(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := f.vouchers.ListProducts(ctx, false)
+	if has(shop, price.ID) {
+		t.Error("a price voucher is in the shop list")
+	}
+	if !has(all, price.ID) {
+		t.Error("the admin list should include the price voucher")
+	}
+	got, _ := f.vouchers.GetProduct(ctx, price.ID)
+	if got.Kind != domain.VoucherKindValue || len(got.Items) != 0 || got.Description != "Anything at the bar." {
+		t.Errorf("stored product: %+v", got)
+	}
+
+	worthless := &domain.VoucherProduct{Kind: domain.VoucherKindValue, Name: "ZZFIX worthless", PriceKobo: 0, Active: true}
+	if err := f.vouchers.CreateProduct(ctx, worthless); err == nil {
+		t.Error("a price voucher worth nothing should be refused by the database")
+	}
+	withItems := &domain.VoucherProduct{
+		Kind: domain.VoucherKindValue, Name: "ZZFIX items", PriceKobo: 100, Active: true,
+		Items: []domain.VoucherItem{{Name: "Burger", Qty: 1}},
+	}
+	if err := f.vouchers.CreateProduct(ctx, withItems); err == nil {
+		t.Error("a price voucher with items should be refused by the database")
+	}
+}
+
+// Giving a bundle to several people is one transaction: if any voucher in the batch
+// cannot be saved, none is.
+func TestVoucher_BatchIssueIsAllOrNothing(t *testing.T) {
+	f := newWalletFixture(t)
+	ctx := context.Background()
+	staff := f.user(t, "ZZFIXbatchstaff")
+	p := f.product(t, 450_000)
+
+	make3 := func(prefix string) []*domain.Voucher {
+		vs := make([]*domain.Voucher, 3)
+		for i := range vs {
+			v := voucherFor(p, fmt.Sprintf("VCH-ZZFIX%s%d", prefix, i), staff, day(0), day(1))
+			v.Source = domain.VoucherAdminIssued
+			v.HolderName = fmt.Sprintf("ZZFIX Person %d", i)
+			vs[i] = v
+		}
+		return vs
+	}
+
+	good := make3("OK")
+	if err := f.vouchers.CreateIssuedBatch(ctx, good); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range good {
+		if got, _ := f.vouchers.GetByCode(ctx, v.Code); got == nil || got.ID == "" {
+			t.Fatalf("voucher %s was not saved", v.Code)
+		}
+	}
+
+	// The last voucher reuses a code that exists, so the first two must be rolled back.
+	bad := make3("NO")
+	bad[2].Code = good[0].Code
+	if err := f.vouchers.CreateIssuedBatch(ctx, bad); !errors.Is(err, ports.ErrVoucherCodeTaken) {
+		t.Fatalf("got %v, want ErrVoucherCodeTaken", err)
+	}
+	for _, v := range bad[:2] {
+		if got, _ := f.vouchers.GetByCode(ctx, v.Code); got != nil {
+			t.Errorf("voucher %s was kept although its batch failed", v.Code)
+		}
 	}
 }

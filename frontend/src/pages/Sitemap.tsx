@@ -39,6 +39,7 @@ const GROUPS: SitemapGroup[] = [
       { name: "Join the Community", path: "/join" },
       { name: "Store", path: "/store" },
       { name: "Fantasy Player Stats", path: "/fantasy/players" },
+      { name: "Fantasy Standings", path: "/fantasy/leaderboard" },
     ],
   },
   {

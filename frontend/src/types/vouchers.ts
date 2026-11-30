@@ -1,5 +1,6 @@
-// Vouchers: a fixed bundle of items given to a named person for a date or date
-// range, shown at the bar by code or QR and used once. Prices are integer kobo
+// Vouchers: given to a named person for a date or date range, shown at the bar by
+// code or QR and used once. A voucher is either a fixed bundle of items or a price
+// voucher, a set amount of money taken off the bill. Prices are integer kobo
 // (₦1 = 100 kobo). Dates are Lagos calendar dates written YYYY-MM-DD.
 
 export interface VoucherItem {
@@ -7,9 +8,10 @@ export interface VoucherItem {
   qty: number;
 }
 
-/** A bundle on sale. */
+/** A bundle on sale, or a price voucher kept to give away (kind "VALUE": price_kobo is its amount, no items). */
 export interface VoucherProduct {
   id: string;
+  kind: VoucherKind;
   name: string;
   description: string;
   price_kobo: number;
@@ -20,12 +22,17 @@ export interface VoucherProduct {
 }
 
 export interface VoucherProductInput {
+  /** Fixed when the product is made; leave it out when editing. */
+  kind?: VoucherKind;
   name: string;
   description: string;
   price_kobo: number;
   items: VoucherItem[];
   active: boolean;
 }
+
+/** A BUNDLE covers a list of items. A VALUE voucher is an amount of money (price_kobo). */
+export type VoucherKind = "BUNDLE" | "VALUE";
 
 export type VoucherStatus = "ISSUED" | "REDEEMED" | "VOID";
 
@@ -41,8 +48,13 @@ export type VoucherState =
 export interface Voucher {
   id: string;
   code: string;
+  kind: VoucherKind;
   name: string;
+  /** What it can be used for, in words. */
+  description: string;
   items: VoucherItem[];
+  /** The bundle's price, or the amount of a price voucher. */
+  price_kobo: number;
   holder_name: string;
   valid_from: string;
   valid_to: string;
@@ -60,7 +72,6 @@ export type VoucherSource = "PURCHASED" | "ADMIN_ISSUED";
 /** A voucher as staff see it, with who it was for and how it came about. */
 export interface AdminVoucher extends Voucher {
   source: VoucherSource;
-  price_kobo: number;
   holder_email?: string;
   holder_user_id?: string;
   purchased_by_user_id?: string;
@@ -81,8 +92,22 @@ export interface PurchaseVoucherInput {
   valid_to: string;
 }
 
-export interface IssueVoucherInput extends PurchaseVoucherInput {
+/** One person a voucher is given to. holder_user_id links their account. */
+export interface IssueRecipient {
+  holder_name: string;
+  holder_email?: string;
   holder_user_id?: string;
+}
+
+/**
+ * Giving the same bundle (or price voucher) to one or more people, all valid on the
+ * same dates. Each person gets a voucher of their own, and it is all or nothing.
+ */
+export interface IssueVoucherInput {
+  product_id: string;
+  recipients: IssueRecipient[];
+  valid_from: string;
+  valid_to: string;
 }
 
 export interface RedeemResult {
