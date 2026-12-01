@@ -28,6 +28,11 @@ const (
 	SettingLeagueDigestEnabled      = "contract_league_digest_enabled"
 	SettingLeagueDigestRecipients   = "contract_digest_recipients"
 
+	// SettingNewsDefaultCategory is the category the homepage news section shows
+	// until a visitor picks another. Empty means "All news".
+	SettingNewsDefaultCategory = "news_default_category"
+	maxNewsCategoryLen         = 60
+
 	maxDigestRecipients = 20
 	// maxWalletBalanceKobo is the ceiling an admin may set for the largest wallet
 	// balance: ₦100,000,000. It stops a slipped zero turning the cap into no cap.
@@ -53,6 +58,7 @@ type NotificationSettings struct {
 type IAppSettingService interface {
 	GetSettings(ctx context.Context) (*dto.AppSettingsResponse, error)
 	UpdateAppFont(ctx context.Context, fontID string) (*dto.AppSettingsResponse, error)
+	UpdateNewsDefaultCategory(ctx context.Context, category string) (*dto.AppSettingsResponse, error)
 
 	// ContractSettings and NotificationSettings never fail: a setting that is unset,
 	// malformed or unreadable falls back to its default, so a bad value can't stop a
@@ -85,10 +91,30 @@ func (s *AppSettingService) GetSettings(ctx context.Context) (*dto.AppSettingsRe
 	if fontID == "" {
 		fontID = DefaultAppFontID
 	}
+	newsCategory, err := s.repo.Get(ctx, SettingNewsDefaultCategory)
+	if err != nil {
+		return nil, err
+	}
 	return &dto.AppSettingsResponse{
 		AppFontID:             fontID,
 		DefaultContractLength: s.ContractSettings(ctx).DefaultLength,
+		NewsDefaultCategory:   strings.TrimSpace(newsCategory),
 	}, nil
+}
+
+// UpdateNewsDefaultCategory stores the category the homepage news section opens
+// on. Empty clears it, so the homepage shows all news again. The category list
+// lives in the frontend (like fonts), so only the shape is checked here: an
+// unknown name just shows no articles until an editor fixes it.
+func (s *AppSettingService) UpdateNewsDefaultCategory(ctx context.Context, category string) (*dto.AppSettingsResponse, error) {
+	category = strings.TrimSpace(category)
+	if len([]rune(category)) > maxNewsCategoryLen {
+		return nil, fmt.Errorf("the category name is too long")
+	}
+	if err := s.repo.Set(ctx, SettingNewsDefaultCategory, category); err != nil {
+		return nil, err
+	}
+	return s.GetSettings(ctx)
 }
 
 func (s *AppSettingService) UpdateAppFont(ctx context.Context, fontID string) (*dto.AppSettingsResponse, error) {

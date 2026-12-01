@@ -15,7 +15,7 @@ import {
     getNews, createNews, updateNews, deleteNews,
 } from '../../services';
 import type { News, CreateNewsPayload } from '../../types';
-import { Button, Checkbox, Field, ImageUploadField, Input, Modal, Select, Textarea, DataTable, type Column, RowActions, ConfirmDialog, ConfirmSummary, RichTextEditor, DashboardPageHeader } from '../../components';
+import { Button, Checkbox, Field, ImageUploadField, Input, Modal, Select, Textarea, DataTable, type Column, RowActions, ConfirmDialog, ConfirmSummary, RichTextEditor, DashboardPageHeader, NewsHomepageSettings } from '../../components';
 import { parseYouTubeId, youTubeThumbnailUrl, getApiErrorMessage, isRichTextEmpty } from '../../utils';
 import { FANTASY_NEWS_CATEGORIES, NEWS_CATEGORIES } from '../../constants';
 import { Link } from 'react-router-dom';
@@ -228,6 +228,8 @@ export const AdminNews = () => {
                     </Button>
                 }
             />
+
+            <NewsHomepageSettings />
 
             <DataTable
                 data={articles}

@@ -6,6 +6,15 @@ type AppSettingsResponse struct {
 	AppFontID string `json:"app_font_id"`
 	// DefaultContractLength pre-fills the contract length when a team head makes an offer.
 	DefaultContractLength int `json:"default_contract_length"`
+	// NewsDefaultCategory is the category the homepage news section opens on.
+	// Empty means all news.
+	NewsDefaultCategory string `json:"news_default_category"`
+}
+
+// UpdateNewsDefaultCategoryRequest sets the homepage news category. An empty
+// category is valid: it means "All news".
+type UpdateNewsDefaultCategoryRequest struct {
+	Category string `json:"category"`
 }
 
 // UpdateAppFontRequest carries the id of the font the admin picked. Only the id

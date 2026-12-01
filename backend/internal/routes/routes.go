@@ -334,6 +334,14 @@ func SetupAdminRoutes(r *gin.RouterGroup, app *api.Application) {
 		newsGroup.PUT("/:id/comment-settings", app.Handlers.CommentHandler.UpdateNewsCommentSettings)
 	}
 
+	// Which category the homepage news section opens on. It is a News setting, so
+	// News access is enough; it doesn't need App Settings access.
+	newsSettingsGroup := adminRoutes.Group("/news-settings")
+	newsSettingsGroup.Use(middlewares.FeatureAccessMiddleware(app.RoleService, "news"))
+	{
+		newsSettingsGroup.PUT("/default-category", app.Handlers.AppSettingHandler.UpdateNewsDefaultCategory)
+	}
+
 	// Hero slides — open to admin and above. Only the Administrator (gift-ticket)
 	// section is reserved for app_admin; everything else an admin can manage.
 	heroSlideGroup := adminRoutes.Group("/hero-slides")

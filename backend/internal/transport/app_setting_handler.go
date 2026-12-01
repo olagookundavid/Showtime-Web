@@ -12,6 +12,7 @@ import (
 type IAppSettingHandler interface {
 	GetSettings(c *gin.Context)
 	UpdateAppFont(c *gin.Context)
+	UpdateNewsDefaultCategory(c *gin.Context)
 	GetAdminSettings(c *gin.Context)
 	UpdateContractSettings(c *gin.Context)
 	UpdateNotificationSettings(c *gin.Context)
@@ -46,6 +47,21 @@ func (h *AppSettingHandler) UpdateAppFont(c *gin.Context) {
 	}
 
 	res, err := h.service.UpdateAppFont(c.Request.Context(), req.AppFontID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// UpdateNewsDefaultCategory sets which category the homepage news opens on.
+func (h *AppSettingHandler) UpdateNewsDefaultCategory(c *gin.Context) {
+	var req dto.UpdateNewsDefaultCategoryRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	res, err := h.service.UpdateNewsDefaultCategory(c.Request.Context(), req.Category)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

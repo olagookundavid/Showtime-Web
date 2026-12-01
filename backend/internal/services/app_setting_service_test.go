@@ -223,3 +223,30 @@ func TestUpdateWalletSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("expected %+v back, got %+v", in, got.Wallet)
 	}
 }
+
+func TestNewsDefaultCategory(t *testing.T) {
+	svc, store := newSettingsSvc(nil)
+	ctx := context.Background()
+
+	got, err := svc.GetSettings(ctx)
+	if err != nil || got.NewsDefaultCategory != "" {
+		t.Fatalf("unset should mean all news, got %q (err %v)", got.NewsDefaultCategory, err)
+	}
+
+	got, err = svc.UpdateNewsDefaultCategory(ctx, "  Transfer News ")
+	if err != nil || got.NewsDefaultCategory != "Transfer News" {
+		t.Fatalf("want trimmed Transfer News, got %q (err %v)", got.NewsDefaultCategory, err)
+	}
+	if store.m[SettingNewsDefaultCategory] != "Transfer News" {
+		t.Fatalf("not stored: %q", store.m[SettingNewsDefaultCategory])
+	}
+
+	got, err = svc.UpdateNewsDefaultCategory(ctx, "")
+	if err != nil || got.NewsDefaultCategory != "" {
+		t.Fatalf("empty should clear it, got %q (err %v)", got.NewsDefaultCategory, err)
+	}
+
+	if _, err := svc.UpdateNewsDefaultCategory(ctx, strings.Repeat("x", 61)); err == nil {
+		t.Fatal("an over-long category should be refused")
+	}
+}

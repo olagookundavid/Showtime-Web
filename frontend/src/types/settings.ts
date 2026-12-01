@@ -2,6 +2,8 @@ export interface AppSettingsData {
     app_font_id: string;
     /** Pre-fills the contract length when a team head makes an offer. */
     default_contract_length: number;
+    /** The category the homepage news section opens on. Empty means all news. */
+    news_default_category: string;
 }
 
 /** A person who can be chosen to receive the weekly league contract summary. */

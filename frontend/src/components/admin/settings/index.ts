@@ -4,3 +4,4 @@ export { FantasySettingsPanel } from './FantasySettingsPanel';
 export { NotificationSettingsPanel } from './NotificationSettingsPanel';
 export { WalletSettingsPanel } from './WalletSettingsPanel';
 export { SettingsSection } from './SettingsSection';
+export { NewsHomepageSettings } from './NewsHomepageSettings';

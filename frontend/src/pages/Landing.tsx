@@ -7,12 +7,15 @@ import {
   Spinner,
   NewsCard,
   ButtonLink,
+  Select,
 } from "../components";
+import { useState } from "react";
 import { useLiveStream } from "../hooks";
+import { NEWS_CATEGORIES } from "../constants";
 import { htmlToPlainText } from "../utils";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getNews } from "../services";
+import { appSettingsApi, getNews } from "../services";
 import { ArrowPathIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 
 export const Landing = () => {
@@ -25,10 +28,24 @@ export const Landing = () => {
     queryFn: () => getNews(1, 1, undefined, "Commissioner's Note"),
   });
 
-  const { data: teamNewsData, isLoading: loadingTeamNews } = useQuery({
-    queryKey: ["publicTeamNews", 6],
-    queryFn: () => getNews(1, 6),
+  // The category the news section opens on is an editor's choice (News admin
+  // page); a visitor's own pick from the dropdown wins until they leave.
+  const { data: appSettings, isLoading: loadingSettings } = useQuery({
+    queryKey: ["appSettings"],
+    queryFn: appSettingsApi.get,
+    staleTime: 60_000,
   });
+  const [pickedCategory, setPickedCategory] = useState<string | null>(null);
+  const newsCategory = pickedCategory ?? appSettings?.news_default_category ?? "";
+
+  const { data: teamNewsData, isLoading: loadingTeamNewsQuery } = useQuery({
+    queryKey: ["publicTeamNews", 6, newsCategory],
+    queryFn: () => getNews(1, 6, undefined, newsCategory || undefined),
+    // Wait for the setting so the wrong category never flashes first.
+    enabled: !loadingSettings,
+    placeholderData: (prev) => prev,
+  });
+  const loadingTeamNews = loadingSettings || loadingTeamNewsQuery;
 
   const latestNote = newsData?.data?.[0] || null;
   const teamNews = teamNewsData?.data || [];
@@ -61,13 +78,31 @@ export const Landing = () => {
           <h2 className="text-lg md:text-4xl font-black italic text-sffl-navy dark:text-white transition-colors duration-300">
             <span className="text-sffl-red">NEWS</span>
           </h2>
-          <Link
-            to="/news"
-            className="text-sffl-red text-sm font-semibold hover:underline inline-flex items-center gap-1 min-h-11"
-          >
-            View All News
-            <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+            <Select
+              value={newsCategory}
+              onChange={(e) => setPickedCategory(e.target.value)}
+              aria-label="Filter news by category"
+              className="w-full sm:w-52"
+            >
+              <option value="">All news</option>
+              {(newsCategory && !NEWS_CATEGORIES.includes(newsCategory)
+                ? [...NEWS_CATEGORIES, newsCategory]
+                : NEWS_CATEGORIES
+              ).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+            <Link
+              to="/news"
+              className="text-sffl-red text-sm font-semibold hover:underline inline-flex items-center gap-1 min-h-11"
+            >
+              View All News
+              <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
 
         {loadingTeamNews ? (
@@ -81,7 +116,9 @@ export const Landing = () => {
         ) : (
           <div className="text-center py-12 bg-gray-50 dark:bg-gray-800/20 border border-dashed border-gray-200 dark:border-gray-700">
             <p className="text-gray-500 dark:text-gray-400 font-medium italic">
-              No recent news available.
+              {newsCategory
+                ? `No ${newsCategory} articles yet.`
+                : "No recent news available."}
             </p>
           </div>
         )}

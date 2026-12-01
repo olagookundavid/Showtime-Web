@@ -23,6 +23,13 @@ export const appSettingsApi = {
     });
     return res.data;
   },
+  /** Which category the homepage news section opens on; empty means all news. */
+  setNewsDefaultCategory: async (category: string): Promise<AppSettingsData> => {
+    const res = await api.put<AppSettingsData>("/admin/news-settings/default-category", {
+      category,
+    });
+    return res.data;
+  },
   /** Everything the App Settings page edits. */
   getAdmin: async (): Promise<AdminSettings> => {
     const res = await api.get<AdminSettings>("/admin/app-settings");

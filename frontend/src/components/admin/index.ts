@@ -28,4 +28,5 @@ export {
   NotificationSettingsPanel,
   SettingsSection,
   WalletSettingsPanel,
+  NewsHomepageSettings,
 } from './settings';
