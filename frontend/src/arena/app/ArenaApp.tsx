@@ -45,11 +45,14 @@ const ForgotPassword = lazy(() => import('../../pages/auth/ForgotPassword').then
 
 const ARENA_FEATURES = ['arena_seasons', 'arena_clubs', 'arena_results', 'arena_transfers'] as const;
 
+/** Arena is served under /arena (see vite.config.ts), so the router starts there. */
+const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 export const ArenaApp = () => (
   <ThemeProvider>
     <AuthProvider>
       <Toaster position="top-center" toastOptions={{ style: { background: '#111923', color: '#fff' } }} />
-      <BrowserRouter>
+      <BrowserRouter basename={BASENAME}>
         <ScrollToTop />
         <ErrorBoundary>
           <ArenaScopeProvider>
