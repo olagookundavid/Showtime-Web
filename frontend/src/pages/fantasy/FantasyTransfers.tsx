@@ -126,18 +126,6 @@ function toSquadPlayerShape(p: FantasyPlayerListItem): SquadPlayer {
   };
 }
 
-// House style for every fantasy toast: short, dash-free, sentence-capitalized.
-// Applied once here so a backend error (lowercase by Go convention, and
-// sometimes dash-joined) always reads the way a toast should, without every
-// call site having to write it that way itself.
-function tidyMessage(msg: string): string {
-  const clean = msg
-    .replace(/\s+[-–—]\s+/g, ". ")
-    .replace(/\.\s+([a-z])/g, (_, c: string) => `. ${c.toUpperCase()}`)
-    .trim();
-  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : clean;
-}
-
 export function FantasyTransfers() {
   // Shares the hub/dashboard query key, so this is a cache hit rather than
   // an extra request.
@@ -378,25 +366,6 @@ export function FantasyTransfers() {
 
   const canConfirm = hasPendingChanges && !confirmBlockedReason;
 
-  // Format any raw API / validation error into a clear, meaningful message without raw UUIDs
-  const formatErrorMessage = (raw: unknown, fallback: string): string => {
-    let msg = "";
-    if (typeof raw === "string") {
-      msg = raw;
-    } else if (raw && typeof raw === "object") {
-      const errObj = raw as {
-        response?: { data?: { error?: unknown } };
-        message?: unknown;
-      };
-      if (typeof errObj.response?.data?.error === "string") {
-        msg = errObj.response.data.error;
-      } else if (typeof errObj.message === "string") {
-        msg = errObj.message;
-      }
-    }
-    return msg ? tidyMessage(msg) : tidyMessage(fallback);
-  };
-
   // Stages a sold-back or newly-signed player. A player still only staged
   // (never actually owned yet) just drops out of the batch entirely rather
   // than round-tripping through a "sell" — there's nothing to sell.
@@ -452,21 +421,9 @@ export function FantasyTransfers() {
       setPendingTransfers(EMPTY_PENDING);
       setShowConfirmDialog(false);
       setShowPostConfirmInfo(true);
-      for (const adj of next.lineup_adjustments ?? []) {
-        if (adj.promoted_player_name) {
-          toast.success(
-            `${adj.promoted_player_name} moved into the starting lineup to replace a sold starter.`,
-          );
-        } else if (adj.slot_left_empty) {
-          toast.error(
-            "A starting slot is now empty — set your lineup on Pick Team before the deadline.",
-          );
-        }
-      }
     },
-    onError: (err: unknown) => {
+    onError: () => {
       setShowConfirmDialog(false);
-      toast.error(formatErrorMessage(err, "Could not confirm your transfers."));
     },
   });
 
@@ -481,12 +438,8 @@ export function FantasyTransfers() {
     },
     onSuccess: () => {
       closeEditNameModal();
-      toast.success("Team name updated!");
       queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
       queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Failed to update team name"));
     },
   });
 
@@ -500,12 +453,8 @@ export function FantasyTransfers() {
       return fantasySeasonApi.enterSeason(season.id, clean);
     },
     onSuccess: () => {
-      toast.success("You're in! Welcome to Showtime Fantasy.");
       queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
       queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Failed to join season"));
     },
   });
 
