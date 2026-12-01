@@ -8,19 +8,32 @@ import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
  * (or `npm run dev:arena` / `build:arena`) uses arena.html as its entry and
  * public-arena/ for its static files, so nothing of Showtime ships with it and
  * nothing of Arena ships with Showtime.
+ *
+ * Arena lives under /arena/ (base and build folder), because the Showtime site
+ * forwards showtimeflag.football/arena/* to the Arena deployment (vercel.json).
+ * That keeps visitors on one domain, and signed in once.
  */
+const ARENA_BASE = '/arena/'
+
 function arenaEntry(): Plugin {
   return {
     name: 'arena-entry',
     enforce: 'post',
-    // Dev: every page route is served by arena.html (Vite would pick index.html).
+    // Dev: every page route under /arena/ is served by arena.html (Vite would
+    // pick index.html), and a visit to the bare root is sent there.
     configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
+      server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]
         const isFile = /\.[a-z0-9]+$/i.test(path)
         const isInternal = path.startsWith('/@') || path.startsWith('/api') || path.startsWith('/src/') || path.startsWith('/node_modules/')
         if (!isFile && !isInternal && req.headers.accept?.includes('text/html')) {
-          req.url = '/arena.html'
+          if (path === '/') {
+            res.statusCode = 302
+            res.setHeader('Location', ARENA_BASE)
+            res.end()
+            return
+          }
+          if (path.startsWith(ARENA_BASE) || path === ARENA_BASE.slice(0, -1)) req.url = `${ARENA_BASE}arena.html`
         }
         next()
       })
@@ -54,7 +67,7 @@ export default defineConfig(({ mode }) => {
       }),
       ...(isArena ? [arenaEntry()] : []),
     ],
-    base: '/', // Ensures the app handles routing from the root
+    base: isArena ? ARENA_BASE : '/', // Showtime routes from the root; Arena from /arena/
     publicDir: isArena ? 'public-arena' : 'public',
     server: {
       ...(isArena ? { port: 5174 } : {}),
@@ -76,7 +89,8 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       chunkSizeWarningLimit: 1000,
-      outDir: 'dist',
+      // Arena's files go in dist/arena so the deployment serves them under /arena/.
+      outDir: isArena ? 'dist/arena' : 'dist',
       rollupOptions: {
         ...(isArena ? { input: 'arena.html' } : {}),
         output: {
