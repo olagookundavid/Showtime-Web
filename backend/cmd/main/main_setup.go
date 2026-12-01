@@ -345,15 +345,11 @@ func cronjobs(app *api.Application, ctx context.Context, cancel context.CancelFu
 		return app.FantasyService.AutoLockGameweeks(ctx)
 	})
 
-	// Run every 15 minutes to nudge (bell + email) managers who have not set, finished
-	// or published their lineup for the open gameweek yet. The dedup claim inside
-	// RemindIncompleteLineups means cadence only controls latency, not correctness.
-	add("*/15 * * * *", "Fantasy lineup reminder", func(ctx context.Context) error {
-		if app.FantasyService == nil {
-			return nil
-		}
-		return app.FantasyService.RemindIncompleteLineups(ctx)
-	})
+	// The fantasy lineup reminder (FantasyService.RemindIncompleteLineups) is not
+	// scheduled: it emailed managers over and over. Its once-per-gameweek claim
+	// keeps only one gameweek id per team, so with two gameweeks open at once the
+	// claims overwrite each other and every tick re-sends. Fix that before
+	// scheduling it again.
 
 	// Run every minute to close Player of the Week votes whose deadline has passed
 	// and crown the winner. Page loads also finalize the poll they show; this makes
