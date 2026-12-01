@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"pkg-common/helpers"
+	"showtime-backend/internal/domain"
 	"showtime-backend/internal/dto"
 	"showtime-backend/internal/ports"
 	"showtime-backend/internal/services"
@@ -84,7 +85,12 @@ func (h *FantasySquadHandler) ConfirmTransfers(c *gin.Context) {
 		return
 	}
 
-	squad, err := h.service.ConfirmTransfers(c.Request.Context(), payload.UserId, seasonID, req.Sells, req.Buys)
+	buySlots := make(map[string]domain.FantasySlot, len(req.BuySlots))
+	for playerID, slot := range req.BuySlots {
+		buySlots[playerID] = domain.FantasySlot(slot)
+	}
+
+	squad, err := h.service.ConfirmTransfers(c.Request.Context(), payload.UserId, seasonID, req.Sells, req.Buys, buySlots)
 	if err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, ports.ErrAlreadyOwned) || errors.Is(err, ports.ErrNotOwned) {

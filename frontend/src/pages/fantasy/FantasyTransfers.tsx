@@ -21,7 +21,6 @@ import { toast } from "react-hot-toast";
 import {
   ArrowPathIcon,
   ArrowRightIcon,
-  CheckCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExclamationCircleIcon,
@@ -398,9 +397,18 @@ export function FantasyTransfers() {
     return [...kept, ...pendingTransfers.buys.map(toSquadPlayerShape)];
   }, [mySquad, sellSet, pendingTransfers.buys]);
 
+  // Deliberately NOT derived from pendingSquadPlayers: a player staged for
+  // sale is still actually owned until Confirm Transfers actually runs, so
+  // they must stay blocked from being bought back in the same batch (Auto
+  // Pick or the market list) — the server processes a batch's buys before
+  // its sells and rejects re-buying a player it hasn't sold yet with a 409.
   const pendingOwnedIds = useMemo(
-    () => new Set(pendingSquadPlayers.map((p) => p.player_id)),
-    [pendingSquadPlayers],
+    () =>
+      new Set([
+        ...(mySquad?.players ?? []).map((p) => p.player_id),
+        ...pendingTransfers.buys.map((p) => p.player_id),
+      ]),
+    [mySquad, pendingTransfers.buys],
   );
 
   const pendingBank = useMemo(() => {
@@ -492,9 +500,17 @@ export function FantasyTransfers() {
   const confirmTransfersMutation = useMutation({
     mutationFn: () => {
       if (!season?.id) throw new Error("Season not loaded");
+      // Only send slot assignments for buys actually still in this batch —
+      // buySlotAssignments is kept pruned on every removal path already,
+      // this is just a defensive filter against a stale entry.
+      const buyIds = new Set(pendingTransfers.buys.map((b) => b.player_id));
+      const buySlots = Object.fromEntries(
+        Object.entries(buySlotAssignments).filter(([id]) => buyIds.has(id)),
+      );
       return fantasySquadApi.confirmTransfers(season.id, {
         sells: pendingTransfers.sells,
         buys: pendingTransfers.buys.map((b) => b.player_id),
+        buy_slots: buySlots,
       });
     },
     onSuccess: (next) => {
@@ -506,20 +522,29 @@ export function FantasyTransfers() {
   });
 
   // Auto Pick — for a manager who doesn't want to hunt the market
-  // themselves: fills whatever's left of the squad with the cheapest
-  // eligible signings that fit the bank and the club cap (the two things
-  // Confirm Transfers itself is gated on), preferring whichever women's-
-  // quota unit is still short of its minimum when there's a choice.
-  // Searches the whole market, not whatever Player Selection happens to be
-  // filtered to right now.
+  // themselves. Fills empty starting slots first, so those signings
+  // preview straight into the pitch (same eligibility rule and the same
+  // buySlotAssignments bookkeeping as the manual Fill Slot / Select
+  // Replacement flow — positionFitsSlot + slotGenderOk, preferring a woman
+  // when the STARTING LINEUP's own quota for that slot's unit is short
+  // (the rule Confirm Transfers actually enforces on the fourteen, not the
+  // squad-wide count the readiness cards show), cheapest eligible
+  // otherwise), then spends whatever's left of the squad's depth on
+  // generic bench signings, preferring whichever women's-quota unit is
+  // still short at the SQUAD level when there's a choice (depth for a
+  // future lineup, not a hard rule the way the starting fourteen's is).
+  // Both passes share one running budget/club-cap ledger, so the second
+  // picks up exactly where the first left off. Searches the whole market,
+  // not whatever Player Selection happens to be filtered to right now.
   const autoPickMutation = useMutation({
     mutationFn: async (): Promise<{
       picks: FantasyPlayerListItem[];
+      slotAssignments: Record<string, FantasySlot>;
       shortfall: number;
     }> => {
       if (!season?.id || !mySquad) throw new Error("Squad not loaded");
       const needed = mySquad.squad_max - pendingSquadPlayers.length;
-      if (needed <= 0) return { picks: [], shortfall: 0 };
+      if (needed <= 0) return { picks: [], slotAssignments: {}, shortfall: 0 };
 
       const { data: market } = await fantasyCoreApi.listPlayerMarket(
         season.id,
@@ -542,6 +567,16 @@ export function FantasyTransfers() {
       let femaleDefense = pendingSquadPlayers.filter(
         (p) => isFemale(p.gender) && unitOf(p.position) === "defense",
       ).length;
+      // Separate from the squad-wide counts above: this is who's actually
+      // seated in the 14 starting slots right now (real picks plus
+      // whatever's already staged for one), which is the count Confirm
+      // Transfers' own lineup validation checks — not the whole squad.
+      let lineupFemaleOffense = pendingLineupPicks.filter(
+        (p) => isFemale(p.gender) && unitOf(p.position ?? "") === "offense",
+      ).length;
+      let lineupFemaleDefense = pendingLineupPicks.filter(
+        (p) => isFemale(p.gender) && unitOf(p.position ?? "") === "defense",
+      ).length;
       let budget = pendingBank;
 
       const clubOk = (p: FantasyPlayerListItem) =>
@@ -558,15 +593,11 @@ export function FantasyTransfers() {
       };
 
       const picks: FantasyPlayerListItem[] = [];
-      while (picks.length < needed) {
-        const player =
-          (femaleOffense < mySquad.rules.min_female_offense &&
-            take((p) => isFemale(p.gender) && unitOf(p.position) === "offense")) ||
-          (femaleDefense < mySquad.rules.min_female_defense &&
-            take((p) => isFemale(p.gender) && unitOf(p.position) === "defense")) ||
-          take(() => true);
-        if (!player) break;
+      const slotAssignments: Record<string, FantasySlot> = {};
+
+      const commitPick = (player: FantasyPlayerListItem, slot?: FantasySlot) => {
         picks.push(player);
+        if (slot) slotAssignments[player.player_id] = slot;
         budget -= player.price;
         if (player.team_id) {
           clubCounts.set(
@@ -578,16 +609,70 @@ export function FantasyTransfers() {
           if (unitOf(player.position) === "offense") femaleOffense++;
           else femaleDefense++;
         }
+      };
+
+      // Pass 1 — empty starting slots, in SLOT_DEFINITIONS' own order. A
+      // gender-locked slot (QB_F) already forces the hard constraint via
+      // slotGenderOk; for every other slot, when the LINEUP's own count for
+      // that slot's unit is still short of its minimum, a woman eligible
+      // for the slot is tried first — exactly the check Confirm Transfers
+      // itself runs against the finished fourteen, so a slot-fill preview
+      // doesn't stage a placement that would only get silently rejected
+      // (and the slot left empty) once confirmed. Falls back to cheapest
+      // eligible regardless of gender when the unit's already covered, or
+      // no eligible woman is affordable.
+      const filledSlots = new Set(pendingLineupPicks.map((p) => p.slot));
+      for (const def of SLOT_DEFINITIONS) {
+        if (picks.length >= needed) break;
+        if (filledSlots.has(def.slot)) continue;
+        const slotUnit: "offense" | "defense" =
+          def.unit === "DEFENSE" ? "defense" : "offense";
+        const lineupUnitShort =
+          slotUnit === "offense"
+            ? lineupFemaleOffense < mySquad.rules.min_female_offense
+            : lineupFemaleDefense < mySquad.rules.min_female_defense;
+        const player =
+          (lineupUnitShort &&
+            take(
+              (p) =>
+                positionFitsSlot(def, p.position) &&
+                slotGenderOk(def, p.gender) &&
+                isFemale(p.gender),
+            )) ||
+          take((p) => positionFitsSlot(def, p.position) && slotGenderOk(def, p.gender));
+        if (!player) continue;
+        commitPick(player, def.slot);
+        if (isFemale(player.gender)) {
+          if (slotUnit === "offense") lineupFemaleOffense++;
+          else lineupFemaleDefense++;
+        }
       }
 
-      return { picks, shortfall: needed - picks.length };
+      // Pass 2 — whatever's left of the squad's depth, same running
+      // budget/club-cap/quota ledger pass 1 left off with. These land
+      // unplaced on the bench, same as any other staged signing.
+      while (picks.length < needed) {
+        const player =
+          (femaleOffense < mySquad.rules.min_female_offense &&
+            take((p) => isFemale(p.gender) && unitOf(p.position) === "offense")) ||
+          (femaleDefense < mySquad.rules.min_female_defense &&
+            take((p) => isFemale(p.gender) && unitOf(p.position) === "defense")) ||
+          take(() => true);
+        if (!player) break;
+        commitPick(player);
+      }
+
+      return { picks, slotAssignments, shortfall: needed - picks.length };
     },
-    onSuccess: ({ picks, shortfall }) => {
+    onSuccess: ({ picks, slotAssignments, shortfall }) => {
       if (picks.length > 0) {
         setPendingTransfers((prev) => ({
           ...prev,
           buys: [...prev.buys, ...picks],
         }));
+      }
+      if (Object.keys(slotAssignments).length > 0) {
+        setBuySlotAssignments((prev) => ({ ...prev, ...slotAssignments }));
       }
       if (shortfall > 0) {
         toast.error(
@@ -1552,15 +1637,18 @@ export function FantasyTransfers() {
                     disabled until there's an actual change staged, so none
                     of the three needs an extra "are you sure" step. Auto
                     Pick is for a manager who doesn't know who to sign: it
-                    fills whatever is left of the squad with the cheapest
-                    eligible players that fit the budget and club cap,
-                    preferring whichever women's-quota unit is still short.
+                    fills empty starting slots first (previewing on the
+                    pitch exactly like the manual Fill Slot flow), favoring
+                    a woman when the starting lineup's own quota for that
+                    slot's unit still needs one, then spends whatever's
+                    left of the squad's depth on the cheapest eligible
+                    bench signings that fit the budget and club cap,
+                    favoring the squad's own quota depth the same way.
                     Reset discards the whole staged batch. */}
                 <div className="p-4 md:p-5 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center gap-3">
                   <Button
                     variant="secondary"
                     shape="square"
-                    icon={SparklesIcon}
                     loading={autoPickMutation.isPending}
                     disabled={
                       !!marketClosed ||
@@ -1579,7 +1667,6 @@ export function FantasyTransfers() {
                   <Button
                     variant="secondary"
                     shape="square"
-                    icon={ArrowPathIcon}
                     disabled={
                       !hasPendingChanges ||
                       confirmTransfersMutation.isPending ||
@@ -1592,7 +1679,6 @@ export function FantasyTransfers() {
                   <Button
                     variant="primary"
                     shape="square"
-                    icon={CheckCircleIcon}
                     className="ml-auto"
                     loading={confirmTransfersMutation.isPending}
                     disabled={!canConfirm || confirmTransfersMutation.isPending}

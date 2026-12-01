@@ -39,7 +39,15 @@ export const fantasySquadApi = {
   // paid for until this call succeeds.
   confirmTransfers: async (
     seasonId: string,
-    body: { sells: string[]; buys: string[] },
+    body: {
+      sells: string[];
+      buys: string[];
+      // Maps a buy's player id to the starting slot it was staged for on
+      // the Transfers pitch (Fill Slot, Select Replacement, or Auto Pick's
+      // slot-filling pass), so Confirm can seat it there directly instead
+      // of leaving placement to chance.
+      buy_slots?: Record<string, string>;
+    },
   ): Promise<Squad> => {
     const res = await api.post<{ data: Squad }>(
       "/fantasy/squad/transfers/confirm",

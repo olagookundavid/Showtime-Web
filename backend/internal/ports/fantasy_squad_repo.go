@@ -41,8 +41,11 @@ type IFantasySquadRepository interface {
 	// or nothing, validated against the squad the batch would leave behind
 	// (budget, club cap, final squad size) rather than leg by leg. Each sell
 	// in the batch gets the same vacated-slot handling SellPlayer gives a
-	// single sale.
-	ConfirmTransfers(ctx context.Context, teamID, seasonID string, sells, buys []string, rules domain.LineupRules) ([]domain.LineupSaleAdjustment, error)
+	// single sale — except a buy the manager staged for that exact slot
+	// (buySlots, player id -> slot) gets first refusal on it over an
+	// existing bench player, and any staged slot that was already empty
+	// (not vacated by this batch) gets the same chance afterward.
+	ConfirmTransfers(ctx context.Context, teamID, seasonID string, sells, buys []string, buySlots map[string]domain.FantasySlot, rules domain.LineupRules) ([]domain.LineupSaleAdjustment, error)
 }
 
 type FantasySquadRepository struct {
@@ -298,7 +301,7 @@ func (r *FantasySquadRepository) SellPlayer(
 		return 0, nil, ErrNotOwned
 	}
 
-	adjustments, released, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules)
+	adjustments, released, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules, nil, nil)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -323,8 +326,16 @@ func (r *FantasySquadRepository) SellPlayer(
 // than just checking slot/position fit. It does not touch the bank or
 // re-total anything; callers do that once, after every sale in a batch has
 // run.
+//
+// slotBuyers/placed are ConfirmTransfers' bookkeeping for buys the manager
+// staged for a specific slot (Fill Slot, Select Replacement, Auto Pick's
+// slot-filling pass): when a vacated slot has a matching entry, that signing
+// gets first refusal on it — see fillVacatedSlot — and placed is marked so
+// the batch's later already-empty-slot pass doesn't also try to seat them.
+// A plain single sale (SellPlayer) has neither, so both are nil here.
 func (r *FantasySquadRepository) sellOneTx(
 	ctx context.Context, tx pgx.Tx, teamID, seasonID, playerID string, rules domain.LineupRules,
+	slotBuyers map[domain.FantasySlot]domain.LineupCandidate, placed map[string]bool,
 ) ([]domain.LineupSaleAdjustment, int, error) {
 	rows, err := tx.Query(ctx, `
 		DELETE FROM fantasy_lineup_picks flp
@@ -359,39 +370,28 @@ func (r *FantasySquadRepository) sellOneTx(
 
 	adjustments := make([]domain.LineupSaleAdjustment, 0, len(vacatedList))
 	for _, v := range vacatedList {
-		adj, err := r.fillVacatedSlot(ctx, tx, teamID, seasonID, v.lineupID, v.gameweekID, v.gameweekNumber, domain.FantasySlot(v.slot), rules)
+		slot := domain.FantasySlot(v.slot)
+		var preferred *domain.LineupCandidate
+		if c, ok := slotBuyers[slot]; ok && !placed[c.PlayerID] {
+			preferred = &c
+		}
+		adj, err := r.fillVacatedSlot(ctx, tx, teamID, seasonID, v.lineupID, v.gameweekID, v.gameweekNumber, slot, rules, preferred)
 		if err != nil {
 			return nil, 0, err
+		}
+		if preferred != nil && adj.PromotedPlayerID == preferred.PlayerID {
+			placed[preferred.PlayerID] = true
 		}
 		adjustments = append(adjustments, adj)
 	}
 	return adjustments, len(vacatedList), nil
 }
 
-// fillVacatedSlot tries to keep one lineup whole after a sale emptied a slot
-// in it: find the best eligible bench replacement and seat them if doing so
-// keeps every other rule intact too (club cap, gender quotas, all-rounder
-// cap — not just slot/position fit). If none qualifies, the slot stays
-// empty and the lineup's own status is corrected so it never again claims a
-// completeness it no longer has, mirroring exactly what LockLineupsForGameweek
-// already does for this same shape of problem.
-func (r *FantasySquadRepository) fillVacatedSlot(
-	ctx context.Context, tx pgx.Tx,
-	teamID, seasonID, lineupID, gameweekID string, gameweekNumber int, slot domain.FantasySlot,
-	rules domain.LineupRules,
-) (domain.LineupSaleAdjustment, error) {
-	adj := domain.LineupSaleAdjustment{
-		LineupID: lineupID, GameweekID: gameweekID, GameweekNumber: gameweekNumber, Slot: slot,
-	}
-	spec, ok := domain.SlotSpecFor(slot)
-	if !ok {
-		adj.SlotLeftEmpty = true
-		return adj, nil
-	}
-
-	// The lineup's other picks, as they stand right after the deletion —
-	// already excludes the sold player.
-	otherRows, err := tx.Query(ctx, `
+// loadLineupPicks reads one lineup's current picks, resolved to the fields
+// the slot-placement rules need. Shared by fillVacatedSlot and
+// ConfirmTransfers' already-empty-slot pass.
+func (r *FantasySquadRepository) loadLineupPicks(ctx context.Context, tx pgx.Tx, lineupID string) ([]domain.LineupCandidate, error) {
+	rows, err := tx.Query(ctx, `
 		SELECT flp.slot, flp.player_id, p.name, COALESCE(p.position, '-'), COALESCE(p.gender, 'M'),
 		       COALESCE(p.team_id::text, ''), flp.purchase_price
 		FROM fantasy_lineup_picks flp
@@ -399,20 +399,97 @@ func (r *FantasySquadRepository) fillVacatedSlot(
 		WHERE flp.lineup_id = $1
 	`, lineupID)
 	if err != nil {
-		return adj, fmt.Errorf("failed to load the lineup's other picks: %w", err)
+		return nil, fmt.Errorf("failed to load the lineup's other picks: %w", err)
 	}
-	var otherPicks []domain.LineupCandidate
-	for otherRows.Next() {
+	defer rows.Close()
+	var picks []domain.LineupCandidate
+	for rows.Next() {
 		var c domain.LineupCandidate
-		if err := otherRows.Scan(&c.Slot, &c.PlayerID, &c.Name, &c.Position, &c.Gender, &c.TeamID, &c.Price); err != nil {
-			otherRows.Close()
+		if err := rows.Scan(&c.Slot, &c.PlayerID, &c.Name, &c.Position, &c.Gender, &c.TeamID, &c.Price); err != nil {
+			return nil, err
+		}
+		picks = append(picks, c)
+	}
+	return picks, rows.Err()
+}
+
+// placeCandidateInSlot seats one candidate into one lineup's otherwise-empty
+// slot, if doing so keeps every other rule intact too: the slot's own
+// position/gender fit, no duplicate player, club cap, all-rounder cap, and —
+// once the sheet is complete — the two gender minimums. Returns false (no
+// error) rather than failing the batch when the candidate simply doesn't fit
+// — that is an expected, non-fatal outcome here, not a bug. Shared by
+// fillVacatedSlot (seating the best eligible bench player, or the manager's
+// own staged choice, after a sale) and ConfirmTransfers' already-empty-slot
+// pass (seating a staged choice into a gap this batch didn't create).
+func (r *FantasySquadRepository) placeCandidateInSlot(
+	ctx context.Context, tx pgx.Tx, lineupID string, slot domain.FantasySlot,
+	candidate domain.LineupCandidate, otherPicks []domain.LineupCandidate, rules domain.LineupRules,
+) (bool, error) {
+	spec, ok := domain.SlotSpecFor(slot)
+	if !ok || !spec.Accepts(candidate.Position, candidate.Gender) {
+		return false, nil
+	}
+	candidate.Slot = slot
+
+	trial := append(append([]domain.LineupCandidate{}, otherPicks...), candidate)
+	if _, err := domain.ValidatePartialLineup(trial, rules); err != nil {
+		return false, nil // fails club cap / all-rounder cap / duplicate
+	}
+	if domain.IsLineupComplete(trial) {
+		if _, err := domain.ValidateLineup(trial, rules); err != nil {
+			return false, nil // complete but misses a female minimum
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO fantasy_lineup_picks (lineup_id, player_id, slot, purchase_price, points)
+		VALUES ($1, $2, $3, $4, 0.000)
+	`, lineupID, candidate.PlayerID, slot, candidate.Price); err != nil {
+		return false, fmt.Errorf("failed to seat a lineup pick: %w", err)
+	}
+	return true, nil
+}
+
+// fillVacatedSlot tries to keep one lineup whole after a sale emptied a slot
+// in it. The manager's own staged replacement for this exact slot (Fill
+// Slot, Select Replacement, Auto Pick's slot-filling pass) gets first
+// refusal — that is who the Transfers pitch previewed there — and only if
+// they don't keep the lineup legal (a rule the client preview doesn't check)
+// does the search fall back to the best eligible bench player, same as
+// before Transfers could stage a slot at all. If nobody qualifies, the slot
+// stays empty and the lineup's own status is corrected so it never again
+// claims a completeness it no longer has, mirroring exactly what
+// LockLineupsForGameweek already does for this same shape of problem.
+func (r *FantasySquadRepository) fillVacatedSlot(
+	ctx context.Context, tx pgx.Tx,
+	teamID, seasonID, lineupID, gameweekID string, gameweekNumber int, slot domain.FantasySlot,
+	rules domain.LineupRules, preferred *domain.LineupCandidate,
+) (domain.LineupSaleAdjustment, error) {
+	adj := domain.LineupSaleAdjustment{
+		LineupID: lineupID, GameweekID: gameweekID, GameweekNumber: gameweekNumber, Slot: slot,
+	}
+	if _, ok := domain.SlotSpecFor(slot); !ok {
+		adj.SlotLeftEmpty = true
+		return adj, nil
+	}
+
+	// The lineup's other picks, as they stand right after the deletion —
+	// already excludes the sold player.
+	otherPicks, err := r.loadLineupPicks(ctx, tx, lineupID)
+	if err != nil {
+		return adj, err
+	}
+
+	if preferred != nil {
+		ok, err := r.placeCandidateInSlot(ctx, tx, lineupID, slot, *preferred, otherPicks, rules)
+		if err != nil {
 			return adj, err
 		}
-		otherPicks = append(otherPicks, c)
-	}
-	otherRows.Close()
-	if err := otherRows.Err(); err != nil {
-		return adj, err
+		if ok {
+			adj.PromotedPlayerID, adj.PromotedPlayerName = preferred.PlayerID, preferred.Name
+			return adj, nil
+		}
 	}
 
 	// Candidates: owned by this team, not already in this lineup, active club,
@@ -459,29 +536,14 @@ func (r *FantasySquadRepository) fillVacatedSlot(
 	// a transaction holds one connection, so issuing a write while candRows
 	// is still open would deadlock the connection against itself.
 	for _, c := range candidates {
-		if !spec.Accepts(c.Position, c.Gender) {
-			continue
+		ok, err := r.placeCandidateInSlot(ctx, tx, lineupID, slot, c, otherPicks, rules)
+		if err != nil {
+			return adj, err
 		}
-		c.Slot = slot
-
-		trial := append(append([]domain.LineupCandidate{}, otherPicks...), c)
-		if _, err := domain.ValidatePartialLineup(trial, rules); err != nil {
-			continue // fails club cap / all-rounder cap / duplicate — try the next candidate
+		if ok {
+			adj.PromotedPlayerID, adj.PromotedPlayerName = c.PlayerID, c.Name
+			return adj, nil
 		}
-		if domain.IsLineupComplete(trial) {
-			if _, err := domain.ValidateLineup(trial, rules); err != nil {
-				continue // complete but misses a female minimum the departing starter was covering
-			}
-		}
-
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO fantasy_lineup_picks (lineup_id, player_id, slot, purchase_price, points)
-			VALUES ($1, $2, $3, $4, 0.000)
-		`, lineupID, c.PlayerID, slot, c.Price); err != nil {
-			return adj, fmt.Errorf("failed to promote bench replacement: %w", err)
-		}
-		adj.PromotedPlayerID, adj.PromotedPlayerName = c.PlayerID, c.Name
-		return adj, nil
 	}
 
 	// No candidate kept the lineup legal. The slot stays empty. If this lineup
@@ -548,7 +610,7 @@ func (r *FantasySquadRepository) retotalAndCreditTx(ctx context.Context, tx pgx.
 // a batch that only works because of the order its legs run in never
 // partially succeeds.
 func (r *FantasySquadRepository) ConfirmTransfers(
-	ctx context.Context, teamID, seasonID string, sells, buys []string, rules domain.LineupRules,
+	ctx context.Context, teamID, seasonID string, sells, buys []string, buySlots map[string]domain.FantasySlot, rules domain.LineupRules,
 ) ([]domain.LineupSaleAdjustment, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -631,6 +693,11 @@ func (r *FantasySquadRepository) ConfirmTransfers(
 		sellPrices[playerID] = currentPrice
 	}
 
+	buysSet := make(map[string]bool, len(buys))
+	for _, playerID := range buys {
+		buysSet[playerID] = true
+	}
+
 	buyPrices := make(map[string]float64, len(buys))
 	buyClubs := make(map[string]string, len(buys))
 	for _, playerID := range buys {
@@ -640,6 +707,44 @@ func (r *FantasySquadRepository) ConfirmTransfers(
 		}
 		buyPrices[playerID] = price
 		buyClubs[playerID] = clubID
+	}
+
+	// Buys staged for a specific pitch slot (Fill Slot, Select Replacement,
+	// or Auto Pick's slot-filling pass) get first refusal on that slot once
+	// it's vacant or found already empty, below — that staging is what the
+	// Transfers pitch previewed, so Confirm should honor it rather than
+	// leaving it to chance. A slot name outside buys is ignored (a stale or
+	// malformed request body, never something the real UI sends).
+	slotCandidates := make(map[domain.FantasySlot]domain.LineupCandidate, len(buySlots))
+	if len(buySlots) > 0 {
+		playerIDs := make([]string, 0, len(buySlots))
+		for playerID := range buySlots {
+			if buysSet[playerID] {
+				playerIDs = append(playerIDs, playerID)
+			}
+		}
+		if len(playerIDs) > 0 {
+			rows, err := tx.Query(ctx, `
+				SELECT id::text, name, COALESCE(position, '-'), COALESCE(gender, 'M'), COALESCE(team_id::text, '')
+				FROM players WHERE id = ANY($1::uuid[])
+			`, playerIDs)
+			if err != nil {
+				return nil, fmt.Errorf("failed to load staged signings' details: %w", err)
+			}
+			for rows.Next() {
+				var c domain.LineupCandidate
+				if err := rows.Scan(&c.PlayerID, &c.Name, &c.Position, &c.Gender, &c.TeamID); err != nil {
+					rows.Close()
+					return nil, err
+				}
+				c.Price = buyPrices[c.PlayerID]
+				slotCandidates[buySlots[c.PlayerID]] = c
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	var totalSellPrice, totalBuyPrice float64
@@ -676,7 +781,25 @@ func (r *FantasySquadRepository) ConfirmTransfers(
 	}
 
 	// Only once every check above has passed does the batch actually write.
+	// Buys are signed first — before any sell runs its vacated-slot search —
+	// so a buy staged for a specific slot already exists as a valid squad
+	// member by the time that search can consider it.
+	for _, playerID := range buys {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO fantasy_squad_players (team_id, player_id, purchase_price)
+			VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING
+		`, teamID, playerID, buyPrices[playerID])
+		if err != nil {
+			return nil, fmt.Errorf("failed to sign a player: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return nil, ErrAlreadyOwned
+		}
+	}
+
 	var allAdjustments []domain.LineupSaleAdjustment
+	placedSlotBuys := make(map[string]bool, len(slotCandidates))
 	for _, playerID := range sells {
 		tag, err := tx.Exec(ctx, `
 			UPDATE fantasy_squad_players
@@ -689,24 +812,63 @@ func (r *FantasySquadRepository) ConfirmTransfers(
 		if tag.RowsAffected() == 0 {
 			return nil, ErrNotOwned
 		}
-		adjustments, _, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules)
+		adjustments, _, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules, slotCandidates, placedSlotBuys)
 		if err != nil {
 			return nil, err
 		}
 		allAdjustments = append(allAdjustments, adjustments...)
 	}
 
-	for _, playerID := range buys {
-		tag, err := tx.Exec(ctx, `
-			INSERT INTO fantasy_squad_players (team_id, player_id, purchase_price)
-			VALUES ($1, $2, $3)
-			ON CONFLICT DO NOTHING
-		`, teamID, playerID, buyPrices[playerID])
-		if err != nil {
-			return nil, fmt.Errorf("failed to sign a player: %w", err)
+	// A staged slot buy that no sale in this batch vacated for it (the slot
+	// was already empty — an unfinished lineup, or an earlier sale with
+	// nobody eligible at the time) gets the same chance here, against every
+	// non-finalized lineup that's still missing that slot. Unlike
+	// fillVacatedSlot, there is no bench-candidate fallback: a slot nothing
+	// in this batch touched is not this batch's problem to fix with someone
+	// else's signing.
+	for slot, candidate := range slotCandidates {
+		if placedSlotBuys[candidate.PlayerID] {
+			continue
 		}
-		if tag.RowsAffected() == 0 {
-			return nil, ErrAlreadyOwned
+		spec, ok := domain.SlotSpecFor(slot)
+		if !ok || !spec.Accepts(candidate.Position, candidate.Gender) {
+			continue
+		}
+		lineupRows, err := tx.Query(ctx, `
+			SELECT fl.id::text
+			FROM fantasy_lineups fl
+			JOIN fantasy_gameweeks fgw ON fgw.id = fl.gameweek_id
+			WHERE fl.team_id = $1
+			  AND fgw.status <> 'FINALIZED'
+			  AND NOT EXISTS (
+			      SELECT 1 FROM fantasy_lineup_picks flp
+			      WHERE flp.lineup_id = fl.id AND flp.slot = $2
+			  )
+		`, teamID, string(slot))
+		if err != nil {
+			return nil, fmt.Errorf("failed to check an already-empty slot: %w", err)
+		}
+		var lineupIDs []string
+		for lineupRows.Next() {
+			var id string
+			if err := lineupRows.Scan(&id); err != nil {
+				lineupRows.Close()
+				return nil, err
+			}
+			lineupIDs = append(lineupIDs, id)
+		}
+		lineupRows.Close()
+		if err := lineupRows.Err(); err != nil {
+			return nil, err
+		}
+		for _, lineupID := range lineupIDs {
+			otherPicks, err := r.loadLineupPicks(ctx, tx, lineupID)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := r.placeCandidateInSlot(ctx, tx, lineupID, slot, candidate, otherPicks, rules); err != nil {
+				return nil, err
+			}
 		}
 	}
 

@@ -21,7 +21,9 @@ type IFantasySquadService interface {
 	// ConfirmTransfers applies a whole staged batch of sells and buys
 	// atomically: nothing is bought, sold or paid for until this call
 	// succeeds, and it only succeeds when the batch leaves a full squad.
-	ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string) (*dto.SquadResponse, error)
+	// buySlots optionally maps a buy's player id to the starting slot it was
+	// staged for on the Transfers pitch.
+	ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string, buySlots map[string]domain.FantasySlot) (*dto.SquadResponse, error)
 }
 
 type FantasySquadService struct {
@@ -232,7 +234,7 @@ func (s *FantasySquadService) SellPlayer(ctx context.Context, userID, seasonID, 
 // succeeds when the batch leaves a full squad of SquadMax players — the
 // Transfers page stages changes locally and only calls this once the manager
 // has a complete squad to confirm.
-func (s *FantasySquadService) ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string) (*dto.SquadResponse, error) {
+func (s *FantasySquadService) ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string, buySlots map[string]domain.FantasySlot) (*dto.SquadResponse, error) {
 	if err := s.assertTradingOpen(ctx, seasonID); err != nil {
 		return nil, err
 	}
@@ -242,7 +244,7 @@ func (s *FantasySquadService) ConfirmTransfers(ctx context.Context, userID, seas
 		return nil, err
 	}
 
-	adjustments, err := s.repo.ConfirmTransfers(ctx, team.ID, seasonID, sells, buys, seasonRules(season))
+	adjustments, err := s.repo.ConfirmTransfers(ctx, team.ID, seasonID, sells, buys, buySlots, seasonRules(season))
 	if err != nil {
 		return nil, err
 	}

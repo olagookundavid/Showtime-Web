@@ -559,7 +559,7 @@ func (f *fakeSquadRepo) SellPlayer(context.Context, string, string, string, floa
 	return 0, nil, nil
 }
 
-func (f *fakeSquadRepo) ConfirmTransfers(context.Context, string, string, []string, []string, domain.LineupRules) ([]domain.LineupSaleAdjustment, error) {
+func (f *fakeSquadRepo) ConfirmTransfers(context.Context, string, string, []string, []string, map[string]domain.FantasySlot, domain.LineupRules) ([]domain.LineupSaleAdjustment, error) {
 	return nil, nil
 }
 

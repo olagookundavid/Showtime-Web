@@ -369,6 +369,12 @@ type SquadResponse struct {
 type ConfirmTransfersRequest struct {
 	Sells []string `json:"sells" binding:"dive,uuid"`
 	Buys  []string `json:"buys" binding:"dive,uuid"`
+	// BuySlots optionally maps a buy's player id (one of Buys) to the
+	// starting slot it was staged for on the Transfers pitch — Fill Slot,
+	// Select Replacement, or Auto Pick's slot-filling pass. A buy with no
+	// entry here just lands unplaced, same as any squad signing does until
+	// Pick Team gives it a slot.
+	BuySlots map[string]string `json:"buy_slots,omitempty"`
 }
 
 // ─── Admin Player Pricing DTOs ───────────────────────────────────────────────
