@@ -1,13 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   isDeletedPlayer,
   Button,
+  ButtonLink,
   IconButton,
   Field,
   Input,
   Select,
   Modal,
+  ConfirmDialog,
+  ConfirmSummary,
   Spinner,
   Loader,
   PlayerAvatar,
@@ -18,52 +21,41 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import {
-  ExclamationCircleIcon,
-  ExclamationTriangleIcon,
-  MagnifyingGlassIcon,
-  RocketLaunchIcon,
-  SparklesIcon,
-  BanknotesIcon,
-  MinusCircleIcon,
-  LockClosedIcon,
   ArrowPathIcon,
   ArrowRightIcon,
+  ArrowsRightLeftIcon,
+  ArrowUturnLeftIcon,
+  CheckCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  PlusIcon,
-  MinusIcon,
-  Squares2X2Icon,
+  ExclamationCircleIcon,
   ListBulletIcon,
-  ArrowsRightLeftIcon,
+  LockClosedIcon,
+  MagnifyingGlassIcon,
+  MinusCircleIcon,
+  MinusIcon,
+  PlusIcon,
+  RocketLaunchIcon,
+  SparklesIcon,
+  Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import {
   fantasyCoreApi,
   fantasySeasonApi,
   fantasySquadApi,
   formatFantasyPrice,
-  getPlayerLeaderboard,
 } from "../../services";
 import type {
   FantasyPlayerListItem,
   FantasyPlayerModalData,
-  FantasySlot,
-  PlayerLeaderboardItem,
   Squad,
   SquadPlayer,
 } from "../../types";
 import {
-  isFemale,
-  unitOf,
   getDefaultTeamName,
   formatStatNumber,
-  formatStatDecimal,
   groupPlayersByPosition,
   normalizeFantasyPosition,
-  SLOT_DEFINITIONS,
-  positionFitsSlot,
-  isAllrounderPosition,
-  formatPositions,
-  type SlotDefinition,
 } from "../../utils";
 import { useAuth } from "../../contexts";
 
@@ -92,6 +84,47 @@ const PRICE_RANGE_OPTIONS: {
   { value: "8to10", label: "₦8m – ₦10m", min: 8, max: 10 },
   { value: "10plus", label: "₦10m & above", min: 10, max: Infinity },
 ];
+
+// A staged batch, kept only in this browser tab until Confirm Transfers
+// sends it in one request. Nothing here has been bought, sold or paid for
+// yet — that is the whole point: the manager can freely add, drop and
+// revert before anything touches the bank.
+interface PendingTransfers {
+  /** Owned (baseline) player ids marked to be released. */
+  sells: string[];
+  /** Market players staged to be signed — never yet actually owned. */
+  buys: FantasyPlayerListItem[];
+}
+const EMPTY_PENDING: PendingTransfers = { sells: [], buys: [] };
+
+// A staged signing rendered next to real squad rows before it's real —
+// same shape, so the squad list and its grouping don't need two code paths.
+function toSquadPlayerShape(p: FantasyPlayerListItem): SquadPlayer {
+  return {
+    id: p.player_id,
+    player_id: p.player_id,
+    name: p.player_name,
+    image: p.player_image,
+    position: p.position,
+    gender: p.gender,
+    club_id: p.team_id,
+    club_name: p.team_name,
+    club_short_name: p.team_short_name,
+    club_logo: p.team_logo,
+    purchase_price: p.price,
+    current_price: p.price,
+    starting: false,
+    team_active: true,
+    player_status: "active",
+    is_reserve: false,
+    owned_by: p.owned_by,
+    selected_by_pct: p.selected_by_pct,
+    sell_price: p.price,
+    can_sell: true,
+    breaks_lineup: false,
+    quota_critical: false,
+  };
+}
 
 // House style for every fantasy toast: short, dash-free, sentence-capitalized.
 // Applied once here so a backend error (lowercase by Go convention, and
@@ -140,16 +173,20 @@ export function FantasyTransfers() {
   // enough that it doesn't need memoizing.
   const seasonHasStarted = gameweeks.some((gw) => gw.status !== "SCHEDULED");
 
-  // The manager's owned squad — the primary subject of this whole page.
+  // The manager's owned squad as the SERVER knows it — the baseline every
+  // pending change is diffed against. Nothing below writes to this
+  // directly; staging only ever adjusts PendingTransfers.
   const { data: mySquad } = useQuery({
     queryKey: ["fantasySquad", season?.id],
     queryFn: () => fantasySquadApi.getSquad(season!.id),
     enabled: !!season?.id,
   });
 
-  // Current starting lineup, purely to draw the read-only Pitch view of Your
-  // Squad — same query key Pick Team uses, so this is a cache hit whenever
-  // that page has been visited this session. No slot editing happens here.
+  // Current PUBLISHED starting lineup, purely to draw the read-only Pitch
+  // view of Your Squad — same query key Pick Team uses, so this is a cache
+  // hit whenever that page has been visited this session. This is what is
+  // actually live and scoring right now; it never reflects pending
+  // transfers, which is Pick Team's concern once they're confirmed.
   const { data: currentLineup, isLoading: lineupLoading } = useQuery({
     queryKey: ["myFantasyLineup", season?.id, scheduledGW?.id],
     queryFn: () =>
@@ -236,36 +273,245 @@ export function FantasyTransfers() {
     setMarketPage(1);
   }
 
-  const [confirmSell, setConfirmSell] = useState<SquadPlayer | null>(null);
-  // Which empty pitch slot the "Fill Slot" picker is open for, if any.
-  const [slotPickerSlot, setSlotPickerSlot] = useState<FantasySlot | null>(
+  // ─── Staged transfers ───────────────────────────────────────────────────
+  // Kept in this browser tab (and mirrored to localStorage so a reload
+  // doesn't lose it) until Confirm Transfers sends the whole batch in one
+  // request. Nothing here is bought, sold or paid for until then.
+  const pendingStorageKey =
+    season?.id && user?.id
+      ? `showtime_fantasy_pending_transfers_${season.id}_${user.id}`
+      : null;
+  const [pendingTransfers, setPendingTransfers] =
+    useState<PendingTransfers>(EMPTY_PENDING);
+  // The key only becomes known once season/user have loaded, so the draft
+  // is read the same way the market-filter-reset above adjusts state
+  // during render when its own key changes, rather than from an effect.
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(
     null,
   );
-  // A player between "bought" and "placed in their slot" — hidden from the
-  // bench row for that instant so they don't flash there before landing on
-  // the pitch.
-  const [pendingAssignIds, setPendingAssignIds] = useState<Set<string>>(
-    new Set(),
-  );
-  const addPendingAssign = (playerId: string) =>
-    setPendingAssignIds((prev) => new Set(prev).add(playerId));
-  const removePendingAssign = (playerId: string) =>
-    setPendingAssignIds((prev) => {
-      if (!prev.has(playerId)) return prev;
-      const next = new Set(prev);
-      next.delete(playerId);
-      return next;
-    });
+  if (pendingStorageKey && pendingStorageKey !== loadedStorageKey) {
+    setLoadedStorageKey(pendingStorageKey);
+    let draft = EMPTY_PENDING;
+    try {
+      const raw = localStorage.getItem(pendingStorageKey);
+      if (raw) draft = JSON.parse(raw) as PendingTransfers;
+    } catch {
+      // Corrupt or outdated draft — start fresh rather than crash the page.
+    }
+    setPendingTransfers(draft);
+  }
+  const pendingLoaded = !!loadedStorageKey;
 
-  // The pitch's own profile panel — starters and bench players alike open
-  // here now, instead of starters getting a profile and bench players
-  // getting the sell confirmation by accident (see the FantasyPitch remove-
-  // badge hit-area fix). `slot` is only set for a starter, since only a
-  // starter has a slot "Select Replacement" could hand to someone else.
-  const [inspectingPlayer, setInspectingPlayer] = useState<{
-    data: FantasyPlayerModalData;
-    slot?: FantasySlot;
-  } | null>(null);
+  useEffect(() => {
+    if (!pendingStorageKey || !pendingLoaded) return;
+    if (pendingTransfers.sells.length === 0 && pendingTransfers.buys.length === 0) {
+      localStorage.removeItem(pendingStorageKey);
+    } else {
+      localStorage.setItem(pendingStorageKey, JSON.stringify(pendingTransfers));
+    }
+  }, [pendingStorageKey, pendingLoaded, pendingTransfers]);
+
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [showPostConfirmInfo, setShowPostConfirmInfo] = useState(false);
+
+  const sellSet = useMemo(
+    () => new Set(pendingTransfers.sells),
+    [pendingTransfers.sells],
+  );
+
+  // The squad as it would look right after confirming — baseline minus
+  // staged sells, plus staged signings. Every other derived value below
+  // (ownership, budget, club counts, the Confirm gate) reads from this, not
+  // from mySquad directly, so the whole page reacts to staging instantly
+  // with no network round trip.
+  const pendingSquadPlayers = useMemo<SquadPlayer[]>(() => {
+    const kept = (mySquad?.players ?? []).filter(
+      (p) => !sellSet.has(p.player_id),
+    );
+    return [...kept, ...pendingTransfers.buys.map(toSquadPlayerShape)];
+  }, [mySquad, sellSet, pendingTransfers.buys]);
+
+  const pendingOwnedIds = useMemo(
+    () => new Set(pendingSquadPlayers.map((p) => p.player_id)),
+    [pendingSquadPlayers],
+  );
+
+  const pendingBank = useMemo(() => {
+    const soldBack = (mySquad?.players ?? [])
+      .filter((p) => sellSet.has(p.player_id))
+      .reduce((sum, p) => sum + p.sell_price, 0);
+    const spent = pendingTransfers.buys.reduce((sum, p) => sum + p.price, 0);
+    return (mySquad?.bank ?? 0) + soldBack - spent;
+  }, [mySquad, sellSet, pendingTransfers.buys]);
+
+  const hasPendingChanges =
+    pendingTransfers.sells.length > 0 || pendingTransfers.buys.length > 0;
+
+  // Why Confirm is disabled, in plain words — the full squad (not just the
+  // starting fourteen) must be whole, the bank can't go negative, and no
+  // club can end up over its cap. Positioning the fourteen is Pick Team's
+  // job, not checked here.
+  const confirmBlockedReason = useMemo(() => {
+    if (!mySquad) return null;
+    if (pendingSquadPlayers.length !== mySquad.squad_max) {
+      return `Your squad needs exactly ${mySquad.squad_max} players to confirm — you have ${pendingSquadPlayers.length}.`;
+    }
+    if (pendingBank < 0) {
+      return `This would overdraw your bank by ${formatFantasyPrice(-pendingBank)}.`;
+    }
+    if (mySquad.rules.max_per_club > 0) {
+      const counts = new Map<string, number>();
+      for (const p of pendingSquadPlayers) {
+        if (!p.club_id) continue;
+        counts.set(p.club_id, (counts.get(p.club_id) ?? 0) + 1);
+      }
+      for (const [clubId, count] of counts) {
+        if (count > mySquad.rules.max_per_club) {
+          const culprit = pendingSquadPlayers.find((p) => p.club_id === clubId);
+          const clubLabel = culprit?.club_short_name || culprit?.club_name || "one club";
+          return `This would leave you with more than ${mySquad.rules.max_per_club} players from ${clubLabel}.`;
+        }
+      }
+    }
+    return null;
+  }, [mySquad, pendingSquadPlayers, pendingBank]);
+
+  const canConfirm = hasPendingChanges && !confirmBlockedReason;
+
+  // Format any raw API / validation error into a clear, meaningful message without raw UUIDs
+  const formatErrorMessage = (raw: unknown, fallback: string): string => {
+    let msg = "";
+    if (typeof raw === "string") {
+      msg = raw;
+    } else if (raw && typeof raw === "object") {
+      const errObj = raw as {
+        response?: { data?: { error?: unknown } };
+        message?: unknown;
+      };
+      if (typeof errObj.response?.data?.error === "string") {
+        msg = errObj.response.data.error;
+      } else if (typeof errObj.message === "string") {
+        msg = errObj.message;
+      }
+    }
+    return msg ? tidyMessage(msg) : tidyMessage(fallback);
+  };
+
+  // Stages a sold-back or newly-signed player. A player still only staged
+  // (never actually owned yet) just drops out of the batch entirely rather
+  // than round-tripping through a "sell" — there's nothing to sell.
+  const stageSellById = (playerId: string) => {
+    const stagedBuy = pendingTransfers.buys.find(
+      (b) => b.player_id === playerId,
+    );
+    if (stagedBuy) {
+      setPendingTransfers((prev) => ({
+        ...prev,
+        buys: prev.buys.filter((b) => b.player_id !== playerId),
+      }));
+      return;
+    }
+    const squadPlayer = mySquad?.players.find((p) => p.player_id === playerId);
+    setPendingTransfers((prev) =>
+      prev.sells.includes(playerId)
+        ? prev
+        : { ...prev, sells: [...prev.sells, playerId] },
+    );
+    if (squadPlayer?.quota_critical) {
+      toast(
+        `${squadPlayer.name} was at the minimum women's quota on her unit — sign a replacement before confirming.`,
+      );
+    } else if (squadPlayer?.breaks_lineup) {
+      toast(
+        `Selling ${squadPlayer.name} breaks your current lineup — fix it on Pick Team after confirming.`,
+      );
+    }
+  };
+
+  const stageBuy = (player: FantasyPlayerListItem) => {
+    setPendingTransfers((prev) => ({ ...prev, buys: [...prev.buys, player] }));
+  };
+
+  const revertSell = (playerId: string) =>
+    setPendingTransfers((prev) => ({
+      ...prev,
+      sells: prev.sells.filter((id) => id !== playerId),
+    }));
+  const revertBuy = (playerId: string) =>
+    setPendingTransfers((prev) => ({
+      ...prev,
+      buys: prev.buys.filter((b) => b.player_id !== playerId),
+    }));
+
+  const confirmTransfersMutation = useMutation({
+    mutationFn: () => {
+      if (!season?.id) throw new Error("Season not loaded");
+      return fantasySquadApi.confirmTransfers(season.id, {
+        sells: pendingTransfers.sells,
+        buys: pendingTransfers.buys.map((b) => b.player_id),
+      });
+    },
+    onSuccess: (next) => {
+      refreshSquad(next);
+      setPendingTransfers(EMPTY_PENDING);
+      setShowConfirmDialog(false);
+      setShowPostConfirmInfo(true);
+      for (const adj of next.lineup_adjustments ?? []) {
+        if (adj.promoted_player_name) {
+          toast.success(
+            `${adj.promoted_player_name} moved into the starting lineup to replace a sold starter.`,
+          );
+        } else if (adj.slot_left_empty) {
+          toast.error(
+            "A starting slot is now empty — set your lineup on Pick Team before the deadline.",
+          );
+        }
+      }
+    },
+    onError: (err: unknown) => {
+      setShowConfirmDialog(false);
+      toast.error(formatErrorMessage(err, "Could not confirm your transfers."));
+    },
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: async (newName: string) => {
+      if (!season?.id) throw new Error("Season not loaded");
+      const clean = newName.trim();
+      if (clean.length < 3 || clean.length > 40) {
+        throw new Error("Team name must be between 3 and 40 characters.");
+      }
+      return fantasySeasonApi.enterSeason(season.id, clean);
+    },
+    onSuccess: () => {
+      closeEditNameModal();
+      toast.success("Team name updated!");
+      queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(formatErrorMessage(err, "Failed to update team name"));
+    },
+  });
+
+  const joinMutation = useMutation({
+    mutationFn: async (chosenName: string) => {
+      if (!season?.id) throw new Error("Season not loaded");
+      const clean = chosenName.trim();
+      if (clean.length < 3 || clean.length > 40) {
+        throw new Error("Team name must be between 3 and 40 characters.");
+      }
+      return fantasySeasonApi.enterSeason(season.id, clean);
+    },
+    onSuccess: () => {
+      toast.success("You're in! Welcome to Showtime Fantasy.");
+      queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(formatErrorMessage(err, "Failed to join season"));
+    },
+  });
 
   // If an entered manager still has the legacy placeholder name, prompt them
   // to pick one — but never once the season has started, since naming is
@@ -327,191 +573,6 @@ export function FantasyTransfers() {
     enabled: !!season?.id,
   });
 
-  // Helper to look up a player's real name in the squad or the market list,
-  // so an API error naming a raw UUID can be turned into a name.
-  const getPlayerFriendlyInfo = (id: string): { name: string } | null => {
-    if (mySquad?.players) {
-      const sp = mySquad.players.find((p) => p.player_id === id);
-      if (sp) return { name: sp.name };
-    }
-    const mp = marketData?.data?.find((p) => p.player_id === id);
-    if (mp) return { name: mp.player_name };
-    return null;
-  };
-
-  // Format any raw API / validation error into a clear, meaningful message without raw UUIDs
-  const formatErrorMessage = (raw: unknown, fallback: string): string => {
-    let msg = "";
-    if (typeof raw === "string") {
-      msg = raw;
-    } else if (raw && typeof raw === "object") {
-      const errObj = raw as {
-        response?: { data?: { error?: unknown } };
-        message?: unknown;
-      };
-      if (typeof errObj.response?.data?.error === "string") {
-        msg = errObj.response.data.error;
-      } else if (typeof errObj.message === "string") {
-        msg = errObj.message;
-      }
-    }
-    if (!msg) return tidyMessage(fallback);
-
-    // Pattern 1: "player <UUID> not found or belongs to an inactive team"
-    const inactiveMatch = msg.match(
-      /player\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s+(?:was\s+)?not found or belongs to an inactive team/i,
-    );
-    if (inactiveMatch) {
-      const id = inactiveMatch[1];
-      const info = getPlayerFriendlyInfo(id);
-      return tidyMessage(
-        info
-          ? `${info.name} is not eligible: their club is inactive.`
-          : "That player is not eligible: their club is inactive.",
-      );
-    }
-
-    // Pattern 2: Replace any remaining raw UUID in the error message with the player's name if known, or "selected player"
-    const uuidRegex =
-      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-    msg = msg.replace(uuidRegex, (id) => {
-      const info = getPlayerFriendlyInfo(id);
-      return info ? info.name : "selected player";
-    });
-
-    // Clean up grammatical artifacts like "player selected player"
-    msg = msg.replace(/\bplayer\s+selected player\b/gi, "selected player");
-
-    return tidyMessage(msg);
-  };
-
-  // Signing a player onto the squad. No slot placement here — that's Pick
-  // Team's job; this just buys them. `silent` skips the toast: Select
-  // Replacement calls this itself and reports the swap as one combined
-  // toast instead (see handlePickForSlot).
-  const buyMutation = useMutation({
-    mutationFn: ({ playerId }: { playerId: string; silent?: boolean }) =>
-      fantasySquadApi.buyPlayer(season!.id, playerId),
-    onSuccess: (next, { playerId, silent }) => {
-      refreshSquad(next);
-      if (silent) return;
-      const signed = next.players.find((p) => p.player_id === playerId);
-      if (signed) toast.success(`Signed ${signed.name}.`);
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Could not sign this player."));
-    },
-  });
-
-  // Selling a player from the squad entirely. `silent` skips the toast —
-  // see buyMutation above.
-  const sellMutation = useMutation({
-    mutationFn: ({ playerId }: { playerId: string; silent?: boolean }) =>
-      fantasySquadApi.sellPlayer(season!.id, playerId),
-    onSuccess: (next, { silent }) => {
-      refreshSquad(next);
-      setConfirmSell(null);
-      if (!silent) toast.success("Sold. Money is back in your bank.");
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Could not sell this player."));
-    },
-  });
-
-  // Slots a bought (or already owned) player straight into the pitch —
-  // both the Fill Slot picker and Player Selection's auto-place call this
-  // right after a buy. saveLineup always takes the whole sheet, so this
-  // resends every pick already on it plus the new one; safe to call after
-  // every signing, the same way Pick Team autosaves after every pick. Also
-  // doubles as "replace": if the target slot is already occupied (Select
-  // Replacement, opened from an existing starter), that pick is dropped
-  // before the new one is added, rather than sending the slot twice — by
-  // then handlePickForSlot has already sold the old occupant, so this is
-  // just placing their replacement, not displacing someone still owned.
-  const assignSlotMutation = useMutation({
-    mutationFn: ({ playerId, slot }: { playerId: string; slot: FantasySlot }) => {
-      if (!season?.id || !scheduledGW?.id) {
-        throw new Error("No scheduled gameweek to add them to.");
-      }
-      const picks = [
-        ...(currentLineup?.picks ?? [])
-          .filter((p) => p.slot !== slot)
-          .map((p) => ({
-            player_id: p.player_id,
-            slot: p.slot,
-          })),
-        { player_id: playerId, slot },
-      ];
-      return fantasyCoreApi.saveLineup({
-        season_id: season.id,
-        gameweek_id: scheduledGW.id,
-        team_name: dashboard?.team?.name || getDefaultTeamName(user?.name),
-        picks,
-        publish: false,
-      });
-    },
-    onSuccess: (res) => {
-      queryClient.setQueryData(
-        ["myFantasyLineup", season?.id, scheduledGW?.id],
-        res,
-      );
-      queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
-    },
-    onError: (err: unknown) => {
-      toast.error(
-        formatErrorMessage(
-          err,
-          "Signed, but not placed. Add them from Pick Team.",
-        ),
-      );
-    },
-  });
-
-  const renameMutation = useMutation({
-    mutationFn: async (newName: string) => {
-      if (!season?.id) throw new Error("Season not loaded");
-      const clean = newName.trim();
-      if (clean.length < 3 || clean.length > 40) {
-        throw new Error("Team name must be between 3 and 40 characters.");
-      }
-      return fantasySeasonApi.enterSeason(season.id, clean);
-    },
-    onSuccess: () => {
-      closeEditNameModal();
-      toast.success("Team name updated!");
-      queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Failed to update team name"));
-    },
-  });
-
-  const joinMutation = useMutation({
-    mutationFn: async (chosenName: string) => {
-      if (!season?.id) throw new Error("Season not loaded");
-      const clean = chosenName.trim();
-      if (clean.length < 3 || clean.length > 40) {
-        throw new Error("Team name must be between 3 and 40 characters.");
-      }
-      return fantasySeasonApi.enterSeason(season.id, clean);
-    },
-    onSuccess: () => {
-      toast.success("You're in! Welcome to Showtime Fantasy.");
-      queryClient.invalidateQueries({ queryKey: ["fantasyDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["myFantasyLineup"] });
-    },
-    onError: (err: unknown) => {
-      toast.error(formatErrorMessage(err, "Failed to join season"));
-    },
-  });
-
-  // Every owned player's id, for excluding them from "available to sign" lists.
-  const ownedIds = useMemo(
-    () => new Set((mySquad?.players ?? []).map((p) => p.player_id)),
-    [mySquad],
-  );
-
   const marketPlayers = useMemo(() => marketData?.data ?? [], [marketData]);
 
   // Filter 3 — applied client-side, see PRICE_RANGE_OPTIONS above.
@@ -535,8 +596,8 @@ export function FantasyTransfers() {
   );
 
   const groupedSquad = useMemo(
-    () => groupPlayersByPosition(mySquad?.players ?? [], (p) => p.position),
-    [mySquad],
+    () => groupPlayersByPosition(pendingSquadPlayers, (p) => p.position),
+    [pendingSquadPlayers],
   );
 
   // Player Selection is a flat, paginated list now rather than grouped by
@@ -557,7 +618,9 @@ export function FantasyTransfers() {
   );
 
   // Each readiness card is solid green or red, never a neutral/default
-  // state — met or not met is the entire point of the card.
+  // state — met or not met is the entire point of the card. These reflect
+  // the CONFIRMED squad, same as mySquad itself — they won't move until a
+  // pending batch is actually confirmed.
   const readinessTone = (met: boolean) =>
     met
       ? {
@@ -605,23 +668,18 @@ export function FantasyTransfers() {
     ];
   }, [mySquad]);
 
-  // Pitch view only ever draws the 14 starting slots — anyone else owned
-  // (bench/reserve signings, or players not yet placed in a lineup) renders
-  // as avatar tokens under the FANTASY end zone instead, same as Pick
-  // Team's substitutes row. There's no start action here (this pitch is
-  // read-only), so unlike Pick Team, everyone benched goes in — not just
-  // start-eligible players.
+  // Pitch view only ever draws the 14 starting slots of the LIVE, published
+  // lineup — unaffected by pending transfers, which can't move anyone's
+  // starting slot (that's Pick Team's job, after confirming). Anyone else
+  // owned renders as avatar tokens under the FANTASY end zone instead, same
+  // as Pick Team's substitutes row.
   const startingIds = useMemo(
     () => new Set((currentLineup?.picks ?? []).map((p) => p.player_id)),
     [currentLineup],
   );
   const benchPlayers = useMemo(
-    () =>
-      (mySquad?.players ?? []).filter(
-        (p) =>
-          !startingIds.has(p.player_id) && !pendingAssignIds.has(p.player_id),
-      ),
-    [mySquad, startingIds, pendingAssignIds],
+    () => (mySquad?.players ?? []).filter((p) => !startingIds.has(p.player_id)),
+    [mySquad, startingIds],
   );
   const pitchBench = useMemo(
     () =>
@@ -635,6 +693,12 @@ export function FantasyTransfers() {
     [benchPlayers, playerMetadataLookup],
   );
 
+  // The pitch's own profile panel — starters and bench players alike open
+  // here, view-only: no replace/substitute action, since Transfers no
+  // longer edits lineup slots.
+  const [inspectingPlayer, setInspectingPlayer] =
+    useState<FantasyPlayerModalData | null>(null);
+
   // Market closed detection — buying and selling both spend out of the bank,
   // so both pause while a match day is being played.
   const marketClosed =
@@ -643,257 +707,7 @@ export function FantasyTransfers() {
         "The transfer market is closed while a match day is being played."
       : undefined;
 
-  const squadFull = !!mySquad && mySquad.squad_size >= mySquad.squad_max;
-
-  // Pitch slots with no starter yet, and whether defence already holds its
-  // one permitted All-Rounder — both needed to work out which signings a
-  // slot (or a fresh signing) is actually eligible for.
-  const filledSlots = useMemo(
-    () => new Set((currentLineup?.picks ?? []).map((p) => p.slot)),
-    [currentLineup],
-  );
-  // Excludes whichever slot the picker is currently open for: if that slot
-  // is itself held by the one permitted All-Rounder, replacing them is
-  // exactly what frees that quota back up, not a reason to keep blocking it.
-  const hasDefenseAllrounder = useMemo(
-    () =>
-      (currentLineup?.picks ?? []).some(
-        (p) =>
-          p.slot !== slotPickerSlot &&
-          SLOT_DEFINITIONS.find((def) => def.slot === p.slot)?.unit ===
-            "DEFENSE" &&
-          isAllrounderPosition(p.position),
-      ),
-    [currentLineup, slotPickerSlot],
-  );
-
-  // Whether a player (owned or just bought) is eligible for a given open
-  // slot — mirrors domain.SlotSpec.Accepts on the backend: gender and
-  // position both have to fit, and defence allows only one All-Rounder.
-  const slotAccepts = (
-    def: SlotDefinition,
-    player: { position?: string; gender?: string },
-  ): boolean => {
-    if (
-      def.requiredGender &&
-      (player.gender || "").toUpperCase() !== def.requiredGender
-    ) {
-      return false;
-    }
-    if (!positionFitsSlot(def, player.position)) return false;
-    if (
-      def.unit === "DEFENSE" &&
-      isAllrounderPosition(player.position) &&
-      hasDefenseAllrounder
-    ) {
-      return false;
-    }
-    return true;
-  };
-
-  // The first open slot a freshly bought player can start in, so Player
-  // Selection signings land straight on the pitch instead of the bench.
-  const findOpenSlotFor = (player: {
-    position?: string;
-    gender?: string;
-  }): FantasySlot | null => {
-    const open = SLOT_DEFINITIONS.find(
-      (def) => !filledSlots.has(def.slot) && slotAccepts(def, player),
-    );
-    return open?.slot ?? null;
-  };
-
-  const slotPickerDef = slotPickerSlot
-    ? SLOT_DEFINITIONS.find((def) => def.slot === slotPickerSlot) ?? null
-    : null;
-
-  // Who currently holds the slot the picker is open for, if anyone — set
-  // when opened via "Select Replacement" on an existing starter, null when
-  // filling a genuinely empty slot. Looked up in mySquad (not just the
-  // lineup pick) so its sell_price is available to credit toward the
-  // afford-check, the same way hasDefenseAllrounder above already excludes
-  // this slot from the All-Rounder quota for the same reason.
-  const slotPickerDeparting = useMemo(() => {
-    if (!slotPickerSlot) return null;
-    const pick = (currentLineup?.picks ?? []).find(
-      (p) => p.slot === slotPickerSlot,
-    );
-    if (!pick) return null;
-    return mySquad?.players.find((p) => p.player_id === pick.player_id) ?? null;
-  }, [slotPickerSlot, currentLineup, mySquad]);
-
-  // Effective bank/room the picker's Add buttons should check against — as
-  // if slotPickerDeparting (if any) has already been sold, since picking a
-  // replacement now does exactly that (see handlePickForSlot below), rather
-  // than just benching them.
-  const slotPickerBank =
-    (mySquad?.bank ?? 0) + (slotPickerDeparting?.sell_price ?? 0);
-  const slotPickerSquadFull =
-    !!mySquad &&
-    mySquad.squad_size - (slotPickerDeparting ? 1 : 0) >= mySquad.squad_max;
-
-  // Fill Slot's own player pool — the leaderboard, not the market list, so
-  // the picker can show price, points, selected% and form together instead
-  // of just one. It only filters by gender server-side (its position filter
-  // is a single exact match, not the "any of these" a slot like REC or QB_F
-  // needs), so position and the rest are applied client-side below,
-  // independent of whatever Filter 1-4 happen to be set to in Player
-  // Selection.
-  const { data: slotLeaderboardData, isLoading: slotMarketLoading } =
-    useQuery({
-      queryKey: ["playerLeaderboard", season?.id, "slotPicker", slotPickerSlot],
-      queryFn: () =>
-        getPlayerLeaderboard(season!.id, {
-          gender: slotPickerDef!.requiredGender,
-          sort: "points",
-          limit: 100,
-        }),
-      enabled: !!season?.id && !!slotPickerDef,
-    });
-
-  // Candidates for the open picker: available to buy, eligible for this
-  // slot's position, not already owned, and (for defence, once it has its
-  // one All-Rounder) not an over-quota All-Rounder.
-  const slotPickerPlayers = useMemo(() => {
-    if (!slotPickerDef) return [];
-    return (slotLeaderboardData?.data ?? []).filter((p) => {
-      if (!p.available || p.price <= 0 || ownedIds.has(p.player_id)) {
-        return false;
-      }
-      if (!positionFitsSlot(slotPickerDef, p.position)) return false;
-      if (
-        slotPickerDef.unit === "DEFENSE" &&
-        hasDefenseAllrounder &&
-        isAllrounderPosition(p.position)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [slotLeaderboardData, slotPickerDef, hasDefenseAllrounder, ownedIds]);
-
-  // Which starters a bench player open in the profile modal could swap in
-  // for — the same slot-eligibility rule Fill Slot and auto-place use,
-  // evaluated against every occupied slot instead of one open one.
-  const substituteCandidates = useMemo(() => {
-    if (!inspectingPlayer || inspectingPlayer.slot) return [];
-    const benchPlayer = inspectingPlayer.data;
-    return (currentLineup?.picks ?? [])
-      .filter((pick) => {
-        const def = SLOT_DEFINITIONS.find((d) => d.slot === pick.slot);
-        if (!def) return false;
-        if (
-          def.requiredGender &&
-          (benchPlayer.gender || "").toUpperCase() !== def.requiredGender
-        ) {
-          return false;
-        }
-        if (!positionFitsSlot(def, benchPlayer.position)) return false;
-        if (def.unit === "DEFENSE" && isAllrounderPosition(benchPlayer.position)) {
-          // Defence allows only one All-Rounder — count every other
-          // defence pick, not this one, since its occupant is who'd leave.
-          const othersHaveOne = (currentLineup?.picks ?? []).some(
-            (p) =>
-              p.slot !== pick.slot &&
-              SLOT_DEFINITIONS.find((d) => d.slot === p.slot)?.unit ===
-                "DEFENSE" &&
-              isAllrounderPosition(p.position),
-          );
-          if (othersHaveOne) return false;
-        }
-        return true;
-      })
-      .map((pick) => ({
-        playerId: pick.player_id,
-        playerName: pick.player_name || "Player",
-        playerImage: pick.player_image,
-        gender: pick.gender,
-        slotLabel:
-          SLOT_DEFINITIONS.find((d) => d.slot === pick.slot)?.label ||
-          pick.slot,
-      }));
-  }, [inspectingPlayer, currentLineup]);
-
-  // Swaps the inspected bench player into an eligible starter's slot.
-  // assignSlotMutation already drops whoever currently holds that slot
-  // before adding the new pick, so the ousted starter just falls back to
-  // the bench, still owned.
-  const handleSubstitute = (starterPlayerId: string) => {
-    if (!inspectingPlayer) return;
-    const benchPlayerId = inspectingPlayer.data.playerId;
-    const starterPick = (currentLineup?.picks ?? []).find(
-      (p) => p.player_id === starterPlayerId,
-    );
-    if (!starterPick) return;
-    setInspectingPlayer(null);
-    assignSlotMutation.mutate({ playerId: benchPlayerId, slot: starterPick.slot });
-  };
-
-  // Signing from the market list: buy, then drop them straight onto the
-  // pitch if an open slot fits them — no separate placement step needed.
-  const handleBuy = (playerId: string, player: FantasyPlayerListItem) => {
-    buyMutation.mutate(
-      { playerId },
-      {
-        onSuccess: () => {
-          if (!scheduledGW?.id) return;
-          const slot = findOpenSlotFor(player);
-          if (!slot) return;
-          addPendingAssign(playerId);
-          assignSlotMutation.mutate(
-            { playerId, slot },
-            { onSettled: () => removePendingAssign(playerId) },
-          );
-        },
-      },
-    );
-  };
-
-  // Fill Slot: buy whoever was picked and drop them straight into the slot
-  // the picker was opened for, regardless of whether another slot might
-  // also fit them — the picker was opened for this one. Select Replacement
-  // opens the same picker for an already-occupied slot, so there's a
-  // departing starter to sell first — a transfer out before the transfer
-  // in, crediting their sell price and freeing a squad slot, rather than
-  // just benching them. Both legs stay silent in that case so a single
-  // "X replaced by Y" toast can report the swap instead of a sell toast
-  // immediately followed by a sign toast.
-  const handlePickForSlot = (playerId: string) => {
-    const slot = slotPickerSlot;
-    if (!slot) return;
-    const departing = slotPickerDeparting;
-
-    const buyAndAssign = () => {
-      buyMutation.mutate(
-        { playerId, silent: !!departing },
-        {
-          onSuccess: (next) => {
-            addPendingAssign(playerId);
-            assignSlotMutation.mutate(
-              { playerId, slot },
-              { onSettled: () => removePendingAssign(playerId) },
-            );
-            setSlotPickerSlot(null);
-            if (departing) {
-              const signed = next.players.find((p) => p.player_id === playerId);
-              toast.success(
-                `${departing.name} replaced by ${signed?.name ?? "new signing"}.`,
-              );
-            }
-          },
-        },
-      );
-    };
-
-    if (departing) {
-      sellMutation.mutate(
-        { playerId: departing.player_id, silent: true },
-        { onSuccess: buyAndAssign },
-      );
-    } else {
-      buyAndAssign();
-    }
-  };
+  const squadFull = !!mySquad && pendingSquadPlayers.length >= mySquad.squad_max;
 
   const handleResetMarketFilters = () => {
     setMarketSearch("");
@@ -1013,12 +827,10 @@ export function FantasyTransfers() {
           // rather than stopping at the readiness card's height.
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6 md:gap-8">
             {/* Player Selection — on a phone, only shown for a first,
-                empty squad; once there's at least one player, Fill Slot,
-                Select Replacement and Substitute on the pitch cover
-                signing and swapping, and this list would otherwise be the
-                first long, scrollable thing in the way of the squad
-                itself. Always shown from lg (desktop/tablet) up, where
-                there's room for it beside the pitch. */}
+                empty squad; once there's at least one player, this would
+                otherwise be the first long, scrollable thing in the way of
+                the squad itself. Always shown from lg (desktop/tablet) up,
+                where there's room for it beside the squad. */}
             <div
               className={`bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm min-w-0 lg:flex lg:flex-col ${
                 mySquad && mySquad.players.length > 0 ? "hidden" : ""
@@ -1163,18 +975,13 @@ export function FantasyTransfers() {
                           key={p.player_id}
                           player={p}
                           marketSort={marketSortFilter}
-                          bank={mySquad.bank}
+                          bank={pendingBank}
                           squadFull={squadFull}
                           marketClosed={marketClosed}
-                          pending={buyMutation.isPending || sellMutation.isPending}
-                          owned={ownedIds.has(p.player_id)}
-                          onBuy={() => handleBuy(p.player_id, p)}
-                          onSell={() => {
-                            const squadPlayer = mySquad.players.find(
-                              (sp) => sp.player_id === p.player_id,
-                            );
-                            if (squadPlayer) setConfirmSell(squadPlayer);
-                          }}
+                          pending={confirmTransfersMutation.isPending}
+                          owned={pendingOwnedIds.has(p.player_id)}
+                          onBuy={() => stageBuy(p)}
+                          onSell={() => stageSellById(p.player_id)}
                         />
                       ))}
                     </div>
@@ -1213,8 +1020,9 @@ export function FantasyTransfers() {
               </div>
             </div>
 
-            {/* Everything else, stacked: the gameweek banner, then
-                    Your Squad (which carries its own readiness tiles). */}
+            {/* Everything else, stacked: the gameweek banner, pending
+                transfers, then Your Squad (which carries its own readiness
+                tiles). */}
             <div className="space-y-6 md:space-y-8 min-w-0">
               {/* Slim strip — the page's own title/subtitle are already
                   shown by FantasyLayout's shared hero, so this only adds
@@ -1247,6 +1055,65 @@ export function FantasyTransfers() {
                   )}
                 </div>
               </div>
+
+              {/* Pending Transfers — the staged batch, each line revertible
+                  on its own, with the one action that actually spends
+                  anything: Confirm. */}
+              {hasPendingChanges && (
+                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm min-w-0">
+                  <div className="p-5 md:p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3 flex-wrap">
+                    <h2 className="text-lg font-black uppercase tracking-tight text-sffl-navy dark:text-white inline-flex items-center gap-2">
+                      <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden="true" />
+                      Pending Transfers
+                    </h2>
+                    <Button
+                      variant="primary"
+                      shape="square"
+                      icon={CheckCircleIcon}
+                      disabled={!canConfirm || confirmTransfersMutation.isPending}
+                      title={confirmBlockedReason ?? undefined}
+                      onClick={() => setShowConfirmDialog(true)}
+                    >
+                      Confirm Transfers
+                    </Button>
+                  </div>
+
+                  <div className="p-4 md:p-5 space-y-2">
+                    {pendingTransfers.sells.map((playerId) => {
+                      const player = mySquad.players.find(
+                        (p) => p.player_id === playerId,
+                      );
+                      if (!player) return null;
+                      return (
+                        <PendingTransferRow
+                          key={`out-${playerId}`}
+                          kind="out"
+                          name={player.name}
+                          amount={player.sell_price}
+                          disabled={confirmTransfersMutation.isPending}
+                          onRevert={() => revertSell(playerId)}
+                        />
+                      );
+                    })}
+                    {pendingTransfers.buys.map((player) => (
+                      <PendingTransferRow
+                        key={`in-${player.player_id}`}
+                        kind="in"
+                        name={player.player_name}
+                        amount={player.price}
+                        disabled={confirmTransfersMutation.isPending}
+                        onRevert={() => revertBuy(player.player_id)}
+                      />
+                    ))}
+                  </div>
+
+                  {confirmBlockedReason && (
+                    <p className="px-4 md:px-5 pb-4 md:pb-5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                      {confirmBlockedReason}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Your Squad */}
               <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm min-w-0">
@@ -1284,7 +1151,8 @@ export function FantasyTransfers() {
                 {/* Readiness rules — one small card per rule, wrapping onto
                     further lines rather than scrolling. Solid green or red
                     fill, not just the text, so met/not-met reads at a
-                    glance. */}
+                    glance. These are your CONFIRMED squad's numbers, not
+                    the pending batch above. */}
                 <div className="flex flex-wrap gap-2 p-4 md:p-5 border-b border-gray-200 dark:border-gray-700">
                   {readinessCards.map((card) => {
                     const tone = readinessTone(card.met);
@@ -1307,8 +1175,14 @@ export function FantasyTransfers() {
                     );
                   })}
                 </div>
+                {hasPendingChanges && (
+                  <p className="px-4 md:px-5 pt-3 text-[11px] text-gray-500 dark:text-gray-400">
+                    These numbers are your confirmed squad — they'll update once
+                    you confirm the pending transfers above.
+                  </p>
+                )}
 
-                {mySquad.players.length === 0 ? (
+                {mySquad.players.length === 0 && pendingSquadPlayers.length === 0 ? (
                   <div className="p-6 text-center text-xs text-gray-500 dark:text-gray-400">
                     You haven't signed anyone yet — use Player Selection to get
                     started.
@@ -1327,36 +1201,23 @@ export function FantasyTransfers() {
                         hideDetailStrip
                         onRemovePlayer={
                           mySquad.market_open
-                            ? (playerId) => {
-                                const player = mySquad.players.find(
-                                  (p) => p.player_id === playerId,
-                                );
-                                if (player) setConfirmSell(player);
-                              }
-                            : undefined
-                        }
-                        onEmptySlotClick={
-                          mySquad.market_open && scheduledGW?.id
-                            ? (slot) => setSlotPickerSlot(slot)
+                            ? (playerId) => stageSellById(playerId)
                             : undefined
                         }
                         onPlayerClick={(pick) =>
                           setInspectingPlayer({
-                            data: {
-                              playerId: pick.player_id,
-                              playerName: pick.player_name || "Player",
-                              playerImage: pick.player_image,
-                              position: pick.position,
-                              gender: pick.gender,
-                              teamName: pick.team_name,
-                              teamShortName: pick.team_short_name,
-                              teamLogo: pick.team_logo,
-                              price: pick.current_price ?? pick.purchase_price,
-                              currentPrice: pick.current_price,
-                              purchasePrice: pick.purchase_price,
-                              points: pick.points,
-                            },
-                            slot: pick.slot,
+                            playerId: pick.player_id,
+                            playerName: pick.player_name || "Player",
+                            playerImage: pick.player_image,
+                            position: pick.position,
+                            gender: pick.gender,
+                            teamName: pick.team_name,
+                            teamShortName: pick.team_short_name,
+                            teamLogo: pick.team_logo,
+                            price: pick.current_price ?? pick.purchase_price,
+                            currentPrice: pick.current_price,
+                            purchasePrice: pick.purchase_price,
+                            points: pick.points,
                           })
                         }
                         onSubstituteClick={(sub) => {
@@ -1365,25 +1226,20 @@ export function FantasyTransfers() {
                           );
                           if (!sp) return;
                           setInspectingPlayer({
-                            data: {
-                              playerId: sp.player_id,
-                              playerName: sp.name,
-                              playerImage:
-                                sp.image ||
-                                playerMetadataLookup.get(sp.player_id)?.image,
-                              position: sp.position,
-                              gender: sp.gender,
-                              teamName: sp.club_name,
-                              teamShortName: sp.club_short_name,
-                              teamLogo: sp.club_logo,
-                              price: sp.current_price,
-                              currentPrice: sp.current_price,
-                              purchasePrice: sp.purchase_price,
-                              ownedByPct: sp.selected_by_pct,
-                            },
-                            // No slot: a bench player isn't occupying one,
-                            // so there's nothing for Select Replacement to
-                            // act on.
+                            playerId: sp.player_id,
+                            playerName: sp.name,
+                            playerImage:
+                              sp.image ||
+                              playerMetadataLookup.get(sp.player_id)?.image,
+                            position: sp.position,
+                            gender: sp.gender,
+                            teamName: sp.club_name,
+                            teamShortName: sp.club_short_name,
+                            teamLogo: sp.club_logo,
+                            price: sp.current_price,
+                            currentPrice: sp.current_price,
+                            purchasePrice: sp.purchase_price,
+                            ownedByPct: sp.selected_by_pct,
                           });
                         }}
                       />
@@ -1416,7 +1272,10 @@ export function FantasyTransfers() {
                                   undefined
                                 }
                                 marketOpen={mySquad.market_open}
-                                onSell={() => setConfirmSell(p)}
+                                pendingIn={pendingTransfers.buys.some(
+                                  (b) => b.player_id === p.player_id,
+                                )}
+                                onSell={() => stageSellById(p.player_id)}
                               />
                             ))}
                           </div>
@@ -1432,94 +1291,85 @@ export function FantasyTransfers() {
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────
-                PLAYER PROFILE PANEL (pitch starters and bench alike)
+                PLAYER PROFILE PANEL (pitch starters and bench alike) — view
+                only, Sell is the only action available from here.
             ────────────────────────────────────────────────────────────────── */}
       <FantasyPlayerModal
         isOpen={!!inspectingPlayer}
         onClose={() => setInspectingPlayer(null)}
-        player={inspectingPlayer?.data ?? null}
+        player={inspectingPlayer}
         position="right"
         onRemove={
           inspectingPlayer && mySquad?.market_open
             ? () => {
-                const sp = mySquad.players.find(
-                  (p) => p.player_id === inspectingPlayer.data.playerId,
-                );
+                const playerId = inspectingPlayer.playerId;
                 setInspectingPlayer(null);
-                if (sp) setConfirmSell(sp);
+                stageSellById(playerId);
               }
-            : undefined
-        }
-        onSelectReplacement={
-          inspectingPlayer?.slot && mySquad?.market_open && scheduledGW?.id
-            ? () => {
-                const slot = inspectingPlayer.slot!;
-                setInspectingPlayer(null);
-                setSlotPickerSlot(slot);
-              }
-            : undefined
-        }
-        substituteCandidates={substituteCandidates}
-        onSubstitute={
-          inspectingPlayer &&
-          !inspectingPlayer.slot &&
-          mySquad?.market_open &&
-          scheduledGW?.id
-            ? handleSubstitute
             : undefined
         }
       />
 
       {/* ──────────────────────────────────────────────────────────────────
-                SELL CONFIRMATION MODAL
+                CONFIRM TRANSFERS — the one action that actually spends
+                anything. Everything above it was reversible for free.
             ────────────────────────────────────────────────────────────────── */}
-      {confirmSell && mySquad && (
-        <SellConfirmation
-          player={confirmSell}
-          squad={mySquad}
-          pending={sellMutation.isPending}
-          onCancel={() => setConfirmSell(null)}
-          onConfirm={() =>
-            sellMutation.mutate({ playerId: confirmSell.player_id })
-          }
-        />
-      )}
+      <ConfirmDialog
+        open={showConfirmDialog}
+        title="Confirm these transfers?"
+        tone="warning"
+        icon={CheckCircleIcon}
+        confirmLabel="Confirm Transfers"
+        pending={confirmTransfersMutation.isPending}
+        body={
+          <ConfirmSummary
+            rows={[
+              ["Players out", String(pendingTransfers.sells.length)],
+              ["Players in", String(pendingTransfers.buys.length)],
+              ["Bank after", formatFantasyPrice(pendingBank)],
+            ]}
+          />
+        }
+        onConfirm={() => confirmTransfersMutation.mutate()}
+        onCancel={() => setShowConfirmDialog(false)}
+      />
 
       {/* ──────────────────────────────────────────────────────────────────
-                FILL SLOT PICKER
+                POST-CONFIRM INFO — positioning the fourteen is Pick Team's
+                job now, so point the manager there.
             ────────────────────────────────────────────────────────────────── */}
-      {slotPickerSlot && slotPickerDef && mySquad && (
-        <SlotFillPicker
-          slotLabel={slotPickerDef.label}
-          requirementLabel={
-            slotPickerDef.requiredGender
-              ? `${formatPositions(slotPickerDef.allowedPositions)} (${
-                  slotPickerDef.requiredGender === "F" ? "women" : "men"
-                } only)`
-              : formatPositions(slotPickerDef.allowedPositions)
-          }
-          players={slotPickerPlayers}
-          loading={slotMarketLoading}
-          bank={slotPickerBank}
-          squadFull={slotPickerSquadFull}
-          marketClosed={marketClosed}
-          buying={
-            sellMutation.isPending ||
-            buyMutation.isPending ||
-            assignSlotMutation.isPending
-          }
-          departing={
-            slotPickerDeparting
-              ? {
-                  name: slotPickerDeparting.name,
-                  sellPrice: slotPickerDeparting.sell_price,
-                }
-              : undefined
-          }
-          onPick={handlePickForSlot}
-          onClose={() => setSlotPickerSlot(null)}
-        />
-      )}
+      <Modal
+        open={showPostConfirmInfo}
+        shape="square"
+        onClose={() => setShowPostConfirmInfo(false)}
+        title="Transfers confirmed"
+        maxWidth="md"
+      >
+        <div className="space-y-5">
+          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+            Your squad is updated. Head to Pick Team to set your starting
+            lineup with your new signings before the deadline.
+          </p>
+          <div className="flex flex-col-reverse sm:flex-row gap-3">
+            <Button
+              variant="secondary"
+              shape="square"
+              className="flex-1"
+              onClick={() => setShowPostConfirmInfo(false)}
+            >
+              Stay Here
+            </Button>
+            <ButtonLink
+              to="/fantasy/build"
+              shape="square"
+              className="flex-1"
+              onClick={() => setShowPostConfirmInfo(false)}
+            >
+              Go to Pick Team
+            </ButtonLink>
+          </div>
+        </div>
+      </Modal>
 
       {/* ──────────────────────────────────────────────────────────────────
                 EDIT TEAM NAME MODAL
@@ -1650,8 +1500,8 @@ function MarketPlayerRow({
   squadFull: boolean;
   marketClosed?: string;
   pending: boolean;
-  /** Already on the squad — the row shows a remove button instead of a
-   * sign one, rather than disappearing from the list. */
+  /** Already staged into the pending squad — the row shows a remove button
+   * instead of a sign one, rather than disappearing from the list. */
   owned: boolean;
   onBuy: () => void;
   onSell: () => void;
@@ -1721,7 +1571,7 @@ function MarketPlayerRow({
             label={
               marketClosed
                 ? `Cannot remove ${player.player_name}: ${marketClosed}`
-                : `Remove ${player.player_name} from your squad`
+                : `Remove ${player.player_name} from your pending squad`
             }
             className="bg-gray-500 hover:bg-red-600 text-white"
           />
@@ -1763,11 +1613,15 @@ function SquadPlayerRow({
   player,
   image,
   marketOpen,
+  pendingIn,
   onSell,
 }: {
   player: SquadPlayer;
   image?: string;
   marketOpen: boolean;
+  /** Staged this session, not yet actually owned — "Sell" instead reads
+   * "Undo Sign" and just drops the staged buy. */
+  pendingIn: boolean;
   onSell: () => void;
 }) {
   const inactive =
@@ -1800,6 +1654,11 @@ function SquadPlayerRow({
             >
               {player.name}
             </h3>
+            {pendingIn && (
+              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                Pending signing
+              </span>
+            )}
             {player.starting && (
               <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-sffl-navy/10 text-sffl-navy dark:bg-white/10 dark:text-white border border-sffl-navy/20 dark:border-white/20">
                 Starting
@@ -1836,362 +1695,56 @@ function SquadPlayerRow({
         onClick={onSell}
         className="shrink-0"
       >
-        Sell {formatFantasyPrice(player.sell_price)}
+        {pendingIn ? "Undo Sign" : `Sell ${formatFantasyPrice(player.sell_price)}`}
       </Button>
     </div>
   );
 }
 
-// ─── Sell confirmation dialog ────────────────────────────────────────────────
+// ─── Pending transfer row (the staged batch panel) ──────────────────────────
 
-function SellConfirmation({
-  player,
-  squad,
-  pending,
-  onCancel,
-  onConfirm,
+function PendingTransferRow({
+  kind,
+  name,
+  amount,
+  disabled,
+  onRevert,
 }: {
-  player: SquadPlayer;
-  squad: Squad;
-  pending: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+  /** "in" = a staged signing; "out" = a staged sale. */
+  kind: "in" | "out";
+  name: string;
+  amount: number;
+  disabled: boolean;
+  onRevert: () => void;
 }) {
-  const female = isFemale(player.gender);
-  const unit = unitOf(player.position);
-  const have = unit === "offense" ? squad.female_offense : squad.female_defense;
-  const need =
-    unit === "offense"
-      ? squad.rules.min_female_offense
-      : squad.rules.min_female_defense;
-  const after = have - 1;
-
   return (
-    <Modal
-      open
-      shape="square"
-      onClose={onCancel}
-      title={`Sell ${player.name}?`}
-      maxWidth="md"
-      footer={
-        <>
-          <Button
-            variant="secondary"
-            size="lg"
-            shape="square"
-            className="flex-1"
-            disabled={pending}
-            onClick={onCancel}
-          >
-            Keep {player.name.split(" ")[0]}
-          </Button>
-          <Button
-            size="lg"
-            shape="square"
-            className="flex-1"
-            icon={BanknotesIcon}
-            loading={pending}
-            onClick={onConfirm}
-          >
-            {pending
-              ? "Selling…"
-              : `Sell for ${formatFantasyPrice(player.sell_price)}`}
-          </Button>
-        </>
-      }
-    >
-      <div>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-          You'll get{" "}
-          <span className="font-black text-emerald-600 dark:text-emerald-400">
-            {formatFantasyPrice(player.sell_price)}
-          </span>{" "}
-          back in your bank, and they leave your squad straight away — including
-          any lineup they're already in.
-        </p>
-
-        {female && (
-          <div className="mt-4 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
-            <p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-              <ExclamationTriangleIcon className="w-4 h-4" /> Mind the female
-              quota
-            </p>
-            <p className="text-xs text-amber-700 dark:text-amber-300 mt-1.5">
-              She counts towards your <span className="font-black">{unit}</span>{" "}
-              quota. The two quotas are separate — extra women on the other unit
-              will not cover this one.
-            </p>
-
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <div
-                className={`p-2.5 border ${unit === "offense" ? "bg-white dark:bg-gray-800 border-amber-300 dark:border-amber-700" : "bg-amber-100/50 dark:bg-amber-900/20 border-transparent"}`}
-              >
-                <p className="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400">
-                  Offense
-                </p>
-                <p className="font-black text-gray-900 dark:text-white">
-                  {squad.female_offense}{" "}
-                  <span className="text-gray-400 font-bold">
-                    / min {squad.rules.min_female_offense}
-                  </span>
-                </p>
-              </div>
-              <div
-                className={`p-2.5 border ${unit === "defense" ? "bg-white dark:bg-gray-800 border-amber-300 dark:border-amber-700" : "bg-amber-100/50 dark:bg-amber-900/20 border-transparent"}`}
-              >
-                <p className="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400">
-                  Defense
-                </p>
-                <p className="font-black text-gray-900 dark:text-white">
-                  {squad.female_defense}{" "}
-                  <span className="text-gray-400 font-bold">
-                    / min {squad.rules.min_female_defense}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs text-amber-700 dark:text-amber-300 mt-3">
-              Selling her leaves you{" "}
-              <span className="font-black">
-                {after} on {unit}
-              </span>
-              , against a minimum of {need}.
-              {player.quota_critical && (
-                <span className="font-black">
-                  {" "}
-                  That is exactly the minimum — you won't be able to sell
-                  another woman on that unit, and you'll need to buy one back
-                  before you can.
-                </span>
-              )}
-            </p>
-          </div>
-        )}
-
-        {player.breaks_lineup && (
-          <div className="mt-3 p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800">
-            <p className="text-xs font-black uppercase tracking-wider text-red-700 dark:text-red-300 flex items-center gap-1.5">
-              <ExclamationTriangleIcon className="w-4 h-4" /> This breaks your
-              team sheet
-            </p>
-            <p className="text-xs text-red-700 dark:text-red-300 mt-1.5">
-              {squad.squad_size - 1 < squad.squad_min
-                ? `You would be down to ${squad.squad_size - 1} players. Under ${squad.squad_min} you cannot field a lineup at all, and you forfeit your points for that match day.`
-                : "With them gone you could not put out a legal starting fourteen. You can still sell — but buy a replacement before the deadline or you forfeit the match day."}
-            </p>
-          </div>
-        )}
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-gray-200 dark:border-gray-700">
+      <div className="flex items-center gap-2 min-w-0">
+        <span
+          className={`text-[10px] font-black uppercase px-2 py-0.5 shrink-0 ${
+            kind === "in"
+              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+              : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+          }`}
+        >
+          {kind === "in" ? "In" : "Out"}
+        </span>
+        <span className="text-sm font-bold text-gray-900 dark:text-white truncate">
+          {name}
+        </span>
+        <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
+          {kind === "in" ? "−" : "+"}
+          {formatFantasyPrice(amount)}
+        </span>
       </div>
-    </Modal>
-  );
-}
-
-// ─── Fill Slot picker (side panel opened from an empty pitch slot) ─────────
-
-function SlotFillPicker({
-  slotLabel,
-  requirementLabel,
-  players,
-  loading,
-  bank,
-  squadFull,
-  marketClosed,
-  buying,
-  departing,
-  onPick,
-  onClose,
-}: {
-  slotLabel: string;
-  requirementLabel: string;
-  players: PlayerLeaderboardItem[];
-  loading: boolean;
-  bank: number;
-  squadFull: boolean;
-  marketClosed?: string;
-  buying: boolean;
-  /** Set when this picker is replacing an existing starter rather than
-   * filling an empty slot — names who picking someone sells. */
-  departing?: { name: string; sellPrice: number };
-  onPick: (playerId: string) => void;
-  onClose: () => void;
-}) {
-  const [search, setSearch] = useState("");
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return players;
-    return players.filter((p) => p.player_name.toLowerCase().includes(q));
-  }, [players, search]);
-
-  return (
-    <Modal
-      open
-      shape="square"
-      position="right"
-      onClose={onClose}
-      title={departing ? `Replace ${departing.name}` : `Fill ${slotLabel}`}
-      subtitle={`Eligible: ${requirementLabel}`}
-      maxWidth="md"
-    >
-      <div className="space-y-3">
-        {departing && (
-          <div className="flex items-center gap-2 rounded-none border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-            <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>
-              Picking someone sells <strong>{departing.name}</strong> for{" "}
-              {formatFantasyPrice(departing.sellPrice)} to make room.
-            </span>
-          </div>
-        )}
-
-        <Input
-          type="search"
-          shape="square"
-          icon={MagnifyingGlassIcon}
-          placeholder="Search players..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        {loading ? (
-          <Spinner label="Loading eligible players…" className="py-12" />
-        ) : filtered.length === 0 ? (
-          <p className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
-            {players.length === 0
-              ? `No one left on the market fits ${slotLabel}.`
-              : "No players match your search."}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {filtered.map((p) => (
-              <SlotCandidateRow
-                key={p.player_id}
-                player={p}
-                bank={bank}
-                squadFull={squadFull}
-                marketClosed={marketClosed}
-                buying={buying}
-                onBuy={() => onPick(p.player_id)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-// A Fill Slot candidate row — unlike MarketPlayerRow (one stat, matching
-// whatever Filter 2 is sorted by), this always shows all four figures a
-// manager would want before signing someone sight-specific to a slot:
-// points, price, selected% and form.
-function SlotCandidateRow({
-  player,
-  bank,
-  squadFull,
-  marketClosed,
-  buying,
-  onBuy,
-}: {
-  player: PlayerLeaderboardItem;
-  bank: number;
-  squadFull: boolean;
-  marketClosed?: string;
-  buying: boolean;
-  onBuy: () => void;
-}) {
-  const affordable = player.price <= bank;
-
-  return (
-    <div className="px-3 py-2.5 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5">
-      <div className="flex items-center gap-3">
-        <PlayerAvatar
-          name={player.player_name}
-          image={player.player_image}
-          gender={player.gender}
-        />
-
-        <div className="min-w-0 flex-1">
-          <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-            {player.player_name}
-          </h4>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            {player.team_logo && (
-              <img
-                src={player.team_logo}
-                alt=""
-                className="w-3.5 h-3.5 object-contain shrink-0"
-              />
-            )}
-            <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-              {player.team_short_name || player.team_name || "—"}
-            </span>
-            <span className="text-gray-300 dark:text-gray-600 shrink-0">·</span>
-            <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300 truncate">
-              {normalizeFantasyPosition(player.position)}
-            </span>
-          </div>
-        </div>
-
-        <IconButton
-          icon={PlusIcon}
-          shape="circle"
-          variant="ghost"
-          onClick={onBuy}
-          disabled={
-            !affordable ||
-            squadFull ||
-            !!marketClosed ||
-            buying ||
-            player.price <= 0
-          }
-          label={
-            marketClosed
-              ? `Cannot sign ${player.player_name}: ${marketClosed}`
-              : squadFull
-                ? `Cannot sign ${player.player_name}: your squad is full`
-                : !affordable
-                  ? `Cannot sign ${player.player_name}: not enough in the bank`
-                  : `Sign ${player.player_name} for ${formatFantasyPrice(player.price)}`
-          }
-          className="bg-sffl-navy hover:bg-sffl-navy/90 text-white shrink-0"
-        />
-      </div>
-
-      <div className="grid grid-cols-4 gap-1.5 text-center pt-2 border-t border-gray-100 dark:border-gray-700/60">
-        <div>
-          <span className="block text-xs font-black tabular-nums text-gray-900 dark:text-white">
-            {formatStatNumber(Math.round(player.season_points))}
-          </span>
-          <span className="block text-[9px] uppercase tracking-wider text-gray-400 dark:text-gray-500">
-            Points
-          </span>
-        </div>
-        <div>
-          <span className="block text-xs font-black tabular-nums text-gray-900 dark:text-white">
-            {formatFantasyPrice(player.price)}
-          </span>
-          <span className="block text-[9px] uppercase tracking-wider text-gray-400 dark:text-gray-500">
-            Price
-          </span>
-        </div>
-        <div>
-          <span className="block text-xs font-black tabular-nums text-gray-900 dark:text-white">
-            {player.selected_by_pct.toFixed(0)}%
-          </span>
-          <span className="block text-[9px] uppercase tracking-wider text-gray-400 dark:text-gray-500">
-            Selected
-          </span>
-        </div>
-        <div>
-          <span className="block text-xs font-black tabular-nums text-gray-900 dark:text-white">
-            {formatStatDecimal(player.form, 1)}
-          </span>
-          <span className="block text-[9px] uppercase tracking-wider text-gray-400 dark:text-gray-500">
-            Form
-          </span>
-        </div>
-      </div>
+      <IconButton
+        icon={ArrowUturnLeftIcon}
+        shape="circle"
+        variant="ghost"
+        disabled={disabled}
+        label={`Revert: keep ${name} ${kind === "in" ? "unsigned" : "in your squad"}`}
+        onClick={onRevert}
+      />
     </div>
   );
 }

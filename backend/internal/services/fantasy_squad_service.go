@@ -18,6 +18,10 @@ type IFantasySquadService interface {
 	GetSquad(ctx context.Context, userID, seasonID string) (*dto.SquadResponse, error)
 	BuyPlayer(ctx context.Context, userID, seasonID, playerID string) (*dto.SquadResponse, error)
 	SellPlayer(ctx context.Context, userID, seasonID, playerID string) (*dto.SquadResponse, error)
+	// ConfirmTransfers applies a whole staged batch of sells and buys
+	// atomically: nothing is bought, sold or paid for until this call
+	// succeeds, and it only succeeds when the batch leaves a full squad.
+	ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string) (*dto.SquadResponse, error)
 }
 
 type FantasySquadService struct {
@@ -184,17 +188,18 @@ func (s *FantasySquadService) BuyPlayer(ctx context.Context, userID, seasonID, p
 // SellPlayer releases a player for what they are worth today.
 //
 // While the market is open, any owned player can be sold, including the last one
-// who could fill a slot.
-// The squad carries no restrictions; a manager is free to wreck it. What that
-// costs them is spelled out before they confirm and again on the checklist
-// afterwards — and if the squad falls below fourteen they forfeit the match day
-// rather than being stopped from getting there.
+// who could fill a slot. When the sale empties a starting lineup slot, the best
+// eligible bench replacement is promoted into it automatically (see
+// FantasySquadRepository.fillVacatedSlot) so the lineup is never left with an
+// accidental hole; only when nobody eligible is left does the slot stay empty,
+// and the squad checklist is what flags that afterwards — selling is never
+// refused over it.
 func (s *FantasySquadService) SellPlayer(ctx context.Context, userID, seasonID, playerID string) (*dto.SquadResponse, error) {
 	if err := s.assertTradingOpen(ctx, seasonID); err != nil {
 		return nil, err
 	}
 
-	team, _, squad, _, err := s.squadContext(ctx, userID, seasonID)
+	team, season, squad, _, err := s.squadContext(ctx, userID, seasonID)
 	if err != nil {
 		return nil, err
 	}
@@ -210,10 +215,43 @@ func (s *FantasySquadService) SellPlayer(ctx context.Context, userID, seasonID, 
 		return nil, ports.ErrNotOwned
 	}
 
-	if _, err := s.repo.SellPlayer(ctx, team.ID, playerID, domain.SellQuote(*selling)); err != nil {
+	_, adjustments, err := s.repo.SellPlayer(ctx, team.ID, seasonID, playerID, domain.SellQuote(*selling), seasonRules(season))
+	if err != nil {
 		return nil, err
 	}
-	return s.GetSquad(ctx, userID, seasonID)
+	res, err := s.GetSquad(ctx, userID, seasonID)
+	if err != nil {
+		return nil, err
+	}
+	res.LineupAdjustments = adjustments
+	return res, nil
+}
+
+// ConfirmTransfers applies a whole staged batch of sells and buys atomically.
+// Nothing is bought, sold or paid for until this call succeeds, and it only
+// succeeds when the batch leaves a full squad of SquadMax players — the
+// Transfers page stages changes locally and only calls this once the manager
+// has a complete squad to confirm.
+func (s *FantasySquadService) ConfirmTransfers(ctx context.Context, userID, seasonID string, sells, buys []string) (*dto.SquadResponse, error) {
+	if err := s.assertTradingOpen(ctx, seasonID); err != nil {
+		return nil, err
+	}
+
+	team, season, _, _, err := s.squadContext(ctx, userID, seasonID)
+	if err != nil {
+		return nil, err
+	}
+
+	adjustments, err := s.repo.ConfirmTransfers(ctx, team.ID, seasonID, sells, buys, seasonRules(season))
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.GetSquad(ctx, userID, seasonID)
+	if err != nil {
+		return nil, err
+	}
+	res.LineupAdjustments = adjustments
+	return res, nil
 }
 
 // buildSquadResponse carries the rules alongside the squad so the dashboard can

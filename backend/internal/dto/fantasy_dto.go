@@ -356,6 +356,19 @@ type SquadResponse struct {
 	// would be forfeited as things stand. Guidance, not enforcement — the
 	// lineup selector is what actually holds the line.
 	Readiness domain.SquadReadiness `json:"readiness"`
+
+	// LineupAdjustments is set only by SellPlayer and ConfirmTransfers, and
+	// only when a sale touched a lineup's starting slot: who got
+	// auto-promoted into it, or that it was left empty. Always empty for
+	// GetSquad and BuyPlayer.
+	LineupAdjustments []domain.LineupSaleAdjustment `json:"lineup_adjustments,omitempty"`
+}
+
+// ConfirmTransfersRequest is the whole batch a Transfers session built up,
+// submitted in one go: nothing is bought or sold until this lands.
+type ConfirmTransfersRequest struct {
+	Sells []string `json:"sells" binding:"dive,uuid"`
+	Buys  []string `json:"buys" binding:"dive,uuid"`
 }
 
 // ─── Admin Player Pricing DTOs ───────────────────────────────────────────────

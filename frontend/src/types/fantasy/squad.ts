@@ -62,6 +62,21 @@ export interface Squad {
      *  scores are final. When false, `market_closed_reason` says why. */
     market_open: boolean;
     market_closed_reason?: string;
+    /** Set only right after a sell/confirm that touched a lineup's starting
+     *  slot: who got auto-promoted into it, or that it was left empty. */
+    lineup_adjustments?: LineupSaleAdjustment[];
+}
+
+/** What selling a starter did to one lineup's slot: a bench replacement
+ *  moved in automatically, or the slot was left empty with nobody eligible. */
+export interface LineupSaleAdjustment {
+    lineup_id: string;
+    gameweek_id: string;
+    gameweek_number?: number;
+    slot: string;
+    promoted_player_id?: string;
+    promoted_player_name?: string;
+    slot_left_empty: boolean;
 }
 
 /** One line of the squad checklist. Guidance for the squad screen — the lineup

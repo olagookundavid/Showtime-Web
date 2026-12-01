@@ -1209,6 +1209,7 @@ func SetupFantasyRoutes(r *gin.RouterGroup, app *api.Application) {
 			protected.GET("/squad", app.Handlers.FantasySquadHandler.GetSquad)
 			protected.POST("/squad/buy", app.Handlers.FantasySquadHandler.BuyPlayer)
 			protected.POST("/squad/sell", app.Handlers.FantasySquadHandler.SellPlayer)
+			protected.POST("/squad/transfers/confirm", app.Handlers.FantasySquadHandler.ConfirmTransfers)
 			protected.POST("/leagues/:id/leave", app.Handlers.FantasyLeagueHandler.LeaveLeague)
 
 			// Stricter limiter on the Paystack-initiating endpoints — guards

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"pkg-common/helpers"
+	"showtime-backend/internal/dto"
 	"showtime-backend/internal/ports"
 	"showtime-backend/internal/services"
 
@@ -15,6 +16,7 @@ type IFantasySquadHandler interface {
 	GetSquad(c *gin.Context)
 	BuyPlayer(c *gin.Context)
 	SellPlayer(c *gin.Context)
+	ConfirmTransfers(c *gin.Context)
 }
 
 type FantasySquadHandler struct {
@@ -60,6 +62,38 @@ func (h *FantasySquadHandler) SellPlayer(c *gin.Context) {
 	h.trade(c, func(userID, seasonID, playerID string, ctx *gin.Context) (any, error) {
 		return h.service.SellPlayer(ctx.Request.Context(), userID, seasonID, playerID)
 	}, "Player sold")
+}
+
+// ConfirmTransfers applies a whole staged batch in one request: nothing is
+// bought, sold or paid for until this call succeeds.
+func (h *FantasySquadHandler) ConfirmTransfers(c *gin.Context) {
+	payload, err := helpers.GetTokenPayloadFromContext(c)
+	if err != nil || payload == nil {
+		helpers.UnAuthorizedResponse(c, "unauthorized")
+		return
+	}
+	seasonID := c.Query("season_id")
+	if seasonID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "season_id query param is required"})
+		return
+	}
+
+	var req dto.ConfirmTransfersRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	squad, err := h.service.ConfirmTransfers(c.Request.Context(), payload.UserId, seasonID, req.Sells, req.Buys)
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, ports.ErrAlreadyOwned) || errors.Is(err, ports.ErrNotOwned) {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Transfers confirmed", "data": squad})
 }
 
 // trade is the shared shape of a buy and a sell: both need the same auth, the

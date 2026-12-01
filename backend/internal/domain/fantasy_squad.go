@@ -116,6 +116,24 @@ type SquadPlayer struct {
 	QuotaCritical bool `json:"quota_critical"`
 }
 
+// LineupSaleAdjustment reports what selling a player did to one lineup's
+// starting slot when the sale emptied it: either a bench player moved in to
+// keep the sheet whole, or the slot was left open because nobody eligible
+// could fill it without breaking another rule.
+type LineupSaleAdjustment struct {
+	LineupID       string      `json:"lineup_id"`
+	GameweekID     string      `json:"gameweek_id"`
+	GameweekNumber int         `json:"gameweek_number,omitempty"`
+	Slot           FantasySlot `json:"slot"`
+	// PromotedPlayerID/Name are set when a bench player was moved into the
+	// vacated slot automatically.
+	PromotedPlayerID   string `json:"promoted_player_id,omitempty"`
+	PromotedPlayerName string `json:"promoted_player_name,omitempty"`
+	// SlotLeftEmpty is true when no eligible bench replacement kept the
+	// lineup legal.
+	SlotLeftEmpty bool `json:"slot_left_empty"`
+}
+
 // UnitForPosition places a player on the side of the ball their gender quota is
 // counted against. The quotas are per unit, so a female receiver and a female
 // defender are not interchangeable cover.

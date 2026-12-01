@@ -36,8 +36,13 @@ type fakeFantasyRepo struct {
 
 	dueForLock     []domain.FantasyGameweek
 	dueForFinalize []domain.FantasyGameweek
+	openForReminders []domain.FantasyGameweek
 	matchGW        map[string]*domain.FantasyGameweek
 	activeMatchDays []domain.FantasyGameweek
+
+	// reminderClaims mirrors the real last_lineup_reminder_gameweek_id claim:
+	// keyed "teamID|gameweekID", set once ClaimLineupReminder succeeds for it.
+	reminderClaims map[string]bool
 
 	// currentGW is what GetCurrentGameweek answers — the match day in progress,
 	// or nil when nothing is.
@@ -215,6 +220,22 @@ func (f *fakeFantasyRepo) GetGameweeksDueForLock(_ context.Context) ([]domain.Fa
 
 func (f *fakeFantasyRepo) GetGameweeksDueForFinalize(_ context.Context) ([]domain.FantasyGameweek, error) {
 	return f.dueForFinalize, nil
+}
+
+func (f *fakeFantasyRepo) GetGameweeksOpenForReminders(_ context.Context) ([]domain.FantasyGameweek, error) {
+	return f.openForReminders, nil
+}
+
+func (f *fakeFantasyRepo) ClaimLineupReminder(_ context.Context, teamID, gwID string) (bool, error) {
+	if f.reminderClaims == nil {
+		f.reminderClaims = map[string]bool{}
+	}
+	key := teamID + "|" + gwID
+	if f.reminderClaims[key] {
+		return false, nil
+	}
+	f.reminderClaims[key] = true
+	return true, nil
 }
 
 func (f *fakeFantasyRepo) GetActiveGameweekByMatchID(_ context.Context, matchID string) (*domain.FantasyGameweek, error) {
@@ -436,6 +457,46 @@ func newServiceWith(squad []domain.LineupCandidate) (*fakeFantasyRepo, *fakeLeag
 	return repo, leagues, NewFantasyService(repo, leagues, nil, nil, squads)
 }
 
+// fakeFantasyNotifier records every bell notification sent, so a test can
+// assert who was told what.
+type fakeFantasyNotifier struct {
+	sent []struct{ userID, title, message, refType, refID string }
+}
+
+func (f *fakeFantasyNotifier) Send(_ context.Context, userID, _, title, message, refType string, refID *string) error {
+	id := ""
+	if refID != nil {
+		id = *refID
+	}
+	f.sent = append(f.sent, struct{ userID, title, message, refType, refID string }{userID, title, message, refType, id})
+	return nil
+}
+func (f *fakeFantasyNotifier) GetUserNotifications(context.Context, string, bool, int, int) (dto.PaginatedResult[dto.NotificationResponse], error) {
+	return dto.PaginatedResult[dto.NotificationResponse]{}, nil
+}
+func (f *fakeFantasyNotifier) MarkAsRead(context.Context, string, string) error    { return nil }
+func (f *fakeFantasyNotifier) MarkAllAsRead(context.Context, string) error         { return nil }
+func (f *fakeFantasyNotifier) GetUnreadCount(context.Context, string) (int, error) { return 0, nil }
+
+// fakeFantasyUsers resolves a userID to a deterministic name/email, mirroring
+// fakeVoucherUsers/fakeWalletUsers in the other service test files.
+type fakeFantasyUsers struct{}
+
+func (fakeFantasyUsers) GetUserByID(_ context.Context, id string) (*domain.User, error) {
+	return &domain.User{ID: id, FirstName: "Manager", FullName: "Manager " + id, Email: id + "@example.com"}, nil
+}
+
+// fakeFantasyEmail records every email sent. Unlike VoucherService, the
+// reminder sends synchronously (no worker pool), so no WaitGroup is needed.
+type fakeFantasyEmail struct {
+	sent []struct{ to, subject, html string }
+}
+
+func (f *fakeFantasyEmail) SendEmail(to, subject, html string) error {
+	f.sent = append(f.sent, struct{ to, subject, html string }{to, subject, html})
+	return nil
+}
+
 // ownsPool builds a squad repo owning every player the fake repo knows about,
 // for tests where ownership is not the subject.
 func ownsPool(repo *fakeFantasyRepo) *fakeSquadRepo {
@@ -485,9 +546,13 @@ func (f *fakeSquadRepo) BuyPlayer(context.Context, string, string, float64) erro
 	return nil
 }
 
-func (f *fakeSquadRepo) SellPlayer(context.Context, string, string, float64) (int, error) {
+func (f *fakeSquadRepo) SellPlayer(context.Context, string, string, string, float64, domain.LineupRules) (int, []domain.LineupSaleAdjustment, error) {
 	f.sold++
-	return 0, nil
+	return 0, nil, nil
+}
+
+func (f *fakeSquadRepo) ConfirmTransfers(context.Context, string, string, []string, []string, domain.LineupRules) ([]domain.LineupSaleAdjustment, error) {
+	return nil, nil
 }
 
 func saveRequest(squad []domain.LineupCandidate) dto.SaveLineupRequest {
@@ -1869,5 +1934,182 @@ func TestGetMyLineup_FiltersSoldPlayersFromRollover(t *testing.T) {
 	if !strings.Contains(res.BlockingReason, "score zero") {
 		t.Errorf("expected BlockingReason to warn the gameweek will score zero, got %q", res.BlockingReason)
 	}
+}
+
+// ─── RemindIncompleteLineups ───────────────────────────────────────────────────
+
+// remindFixture builds one open gameweek and one team, ready for
+// RemindIncompleteLineups. squad is the player pool the team is allowed to
+// have bought (and the only players a lineup's picks may legally reference).
+func remindFixture(squad []domain.LineupCandidate) (*fakeFantasyRepo, *domain.FantasyGameweek, *domain.FantasyTeam) {
+	repo := newFakeRepo()
+	repo.season = testSeason()
+	gw := testGameweek()
+	repo.gameweeks[gw.ID] = gw
+	repo.openForReminders = []domain.FantasyGameweek{*gw}
+	for _, c := range squad {
+		repo.candidates[c.PlayerID] = c
+	}
+	team := &domain.FantasyTeam{ID: "team-user-1", UserID: "user-1", SeasonID: "season-1", Name: "Test XI"}
+	repo.enteredTeam = team
+	repo.teams = []domain.FantasyTeam{*team}
+	return repo, gw, team
+}
+
+// picksFromSquad takes the first n players of squad as a lineup's picks.
+func picksFromSquad(squad []domain.LineupCandidate, n int) []domain.FantasyLineupPick {
+	picks := make([]domain.FantasyLineupPick, 0, n)
+	for _, c := range squad[:n] {
+		picks = append(picks, domain.FantasyLineupPick{PlayerID: c.PlayerID, Slot: c.Slot, PurchasePrice: c.Price})
+	}
+	return picks
+}
+
+func TestRemindIncompleteLineups(t *testing.T) {
+	squad := validSquad()
+
+	newSvc := func(repo *fakeFantasyRepo, notifier *fakeFantasyNotifier, mail *fakeFantasyEmail) *FantasyService {
+		svc := NewFantasyService(repo, &fakeLeagueRepo{}, nil, nil, &fakeSquadRepo{owned: squad}).(*FantasyService)
+		svc.WithNotificationService(notifier)
+		if mail != nil {
+			svc.WithEmail(mail).WithUsers(fakeFantasyUsers{})
+		}
+		return svc
+	}
+
+	t.Run("no lineup at all sends a generic reminder", func(t *testing.T) {
+		repo, _, team := remindFixture(squad)
+		notifier := &fakeFantasyNotifier{}
+		mail := &fakeFantasyEmail{}
+		svc := newSvc(repo, notifier, mail)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected 1 notification, got %d", len(notifier.sent))
+		}
+		if notifier.sent[0].userID != team.UserID {
+			t.Errorf("expected notification for %s, got %s", team.UserID, notifier.sent[0].userID)
+		}
+		if !strings.Contains(notifier.sent[0].message, "have not set a lineup") {
+			t.Errorf("expected a 'have not set a lineup' message, got %q", notifier.sent[0].message)
+		}
+		if len(mail.sent) != 1 || mail.sent[0].to != "user-1@example.com" {
+			t.Errorf("expected 1 email to user-1@example.com, got %+v", mail.sent)
+		}
+	})
+
+	t.Run("partial lineup reports slots filled", func(t *testing.T) {
+		repo, gw, team := remindFixture(squad)
+		repo.lineups[lineupKey(team.ID, gw.ID)] = &domain.FantasyLineup{
+			ID: "lineup-1", TeamID: team.ID, GameweekID: gw.ID,
+			Status: domain.LineupPartial, Picks: picksFromSquad(squad, 9),
+		}
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected 1 notification, got %d", len(notifier.sent))
+		}
+		if !strings.Contains(notifier.sent[0].message, "9 of 14 slots filled") {
+			t.Errorf("expected the slots-filled reason, got %q", notifier.sent[0].message)
+		}
+	})
+
+	t.Run("complete but never published still gets reminded", func(t *testing.T) {
+		repo, gw, team := remindFixture(squad)
+		repo.lineups[lineupKey(team.ID, gw.ID)] = &domain.FantasyLineup{
+			ID: "lineup-1", TeamID: team.ID, GameweekID: gw.ID,
+			Status: domain.LineupPartial, Picks: picksFromSquad(squad, 14),
+		}
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected 1 notification, got %d", len(notifier.sent))
+		}
+		if !strings.Contains(notifier.sent[0].message, "not published") {
+			t.Errorf("expected a 'not published' message, got %q", notifier.sent[0].message)
+		}
+	})
+
+	t.Run("complete and published lineup is left alone", func(t *testing.T) {
+		repo, gw, team := remindFixture(squad)
+		repo.lineups[lineupKey(team.ID, gw.ID)] = &domain.FantasyLineup{
+			ID: "lineup-1", TeamID: team.ID, GameweekID: gw.ID,
+			Status: domain.LineupDraft, Picks: picksFromSquad(squad, 14),
+		}
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(notifier.sent) != 0 {
+			t.Fatalf("expected no notification for a complete, published lineup, got %+v", notifier.sent)
+		}
+	})
+
+	t.Run("a team is only ever reminded once per gameweek", func(t *testing.T) {
+		repo, _, _ := remindFixture(squad)
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error on first run: %v", err)
+		}
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error on second run: %v", err)
+		}
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected the second run to send nothing new, got %d total", len(notifier.sent))
+		}
+	})
+
+	t.Run("no open gameweeks is a no-op", func(t *testing.T) {
+		repo, _, _ := remindFixture(squad)
+		repo.openForReminders = nil
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(notifier.sent) != 0 {
+			t.Fatalf("expected no notifications, got %+v", notifier.sent)
+		}
+	})
+
+	t.Run("email and users left unwired: notification still sends, no panic", func(t *testing.T) {
+		repo, _, _ := remindFixture(squad)
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil) // mail == nil: WithEmail/WithUsers never called
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected 1 notification, got %d", len(notifier.sent))
+		}
+	})
+
+	t.Run("notifService left unwired is a no-op, not a panic", func(t *testing.T) {
+		repo, _, _ := remindFixture(squad)
+		svc := NewFantasyService(repo, &fakeLeagueRepo{}, nil, nil, &fakeSquadRepo{owned: squad}).(*FantasyService)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
 }
 

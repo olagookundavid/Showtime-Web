@@ -44,6 +44,10 @@ type IFantasyRepository interface {
 	UpdateGameweekDeadline(ctx context.Context, id string, deadline time.Time) error
 	GetGameweeksDueForLock(ctx context.Context) ([]domain.FantasyGameweek, error)
 	GetGameweeksDueForFinalize(ctx context.Context) ([]domain.FantasyGameweek, error)
+	// GetGameweeksOpenForReminders is GetGameweeksDueForLock's mirror image: still
+	// SCHEDULED, with a real match day, but the deadline has NOT passed yet — the
+	// window in which a manager can still be reminded to set their lineup.
+	GetGameweeksOpenForReminders(ctx context.Context) ([]domain.FantasyGameweek, error)
 	GetActiveGameweekByMatchID(ctx context.Context, matchID string) (*domain.FantasyGameweek, error)
 	GetActiveMatchDayGameweeks(ctx context.Context) ([]domain.FantasyGameweek, error)
 	GetEventDayFirstKickoff(ctx context.Context, eventDayID string) (*time.Time, error)
@@ -91,6 +95,10 @@ type IFantasyRepository interface {
 	GetTeamByUserAndSeason(ctx context.Context, userID, seasonID string) (*domain.FantasyTeam, error)
 	GetTeamByID(ctx context.Context, id string) (*domain.FantasyTeam, error)
 	ListAllActiveTeamsInSeason(ctx context.Context, seasonID string) ([]domain.FantasyTeam, error)
+	// ClaimLineupReminder atomically marks a team as reminded for a gameweek,
+	// reporting true only the first time (mirrors UpdateLastNotifiedRemaining in
+	// contract_repo.go), so overlapping reminder-job ticks never double-send.
+	ClaimLineupReminder(ctx context.Context, teamID, gameweekID string) (bool, error)
 	// GetTeamOverallRank returns the team's position among every manager in the
 	// season, and how many managers there are.
 	GetTeamOverallRank(ctx context.Context, seasonID, teamID string) (int, int, error)
@@ -696,6 +704,47 @@ func (r *FantasyRepository) GetGameweeksDueForLock(ctx context.Context) ([]domai
 		list = append(list, gw)
 	}
 	return list, nil
+}
+
+// GetGameweeksOpenForReminders returns gameweeks still open for lineup changes:
+// SCHEDULED, tied to a real match day (same guard as GetGameweeksDueForLock),
+// belonging to an ACTIVE season, and whose deadline has NOT passed yet.
+func (r *FantasyRepository) GetGameweeksOpenForReminders(ctx context.Context) ([]domain.FantasyGameweek, error) {
+	query := `
+		SELECT gw.id, gw.season_id, gw.number, gw.event_day_id, gw.deadline, gw.status, gw.created_at, gw.updated_at
+		FROM fantasy_gameweeks gw
+		JOIN fantasy_seasons s ON gw.season_id = s.id
+		JOIN event_days ed ON ed.id = gw.event_day_id
+		WHERE gw.status = 'SCHEDULED' AND gw.deadline > NOW() AND s.status = 'ACTIVE'
+		  AND EXISTS (
+		      SELECT 1 FROM matches m
+		      WHERE m.competition_id = s.competition_id
+		        AND m.date = ed.date
+		        AND COALESCE(m.status, 'SCHEDULED') <> 'POSTPONED'
+		  )
+		ORDER BY gw.deadline ASC
+	`
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query gameweeks open for reminders: %w", err)
+	}
+	defer rows.Close()
+
+	list := make([]domain.FantasyGameweek, 0)
+	for rows.Next() {
+		var gw domain.FantasyGameweek
+		if err := rows.Scan(
+			&gw.ID, &gw.SeasonID, &gw.Number, &gw.EventDayID, &gw.Deadline, &gw.Status,
+			&gw.CreatedAt, &gw.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		list = append(list, gw)
+	}
+	return list, rows.Err()
 }
 
 // GetGameweeksDueForFinalize returns gameweeks eligible for automatic finalization
@@ -1304,6 +1353,22 @@ func (r *FantasyRepository) ListAllActiveTeamsInSeason(ctx context.Context, seas
 		teams = append(teams, t)
 	}
 	return teams, nil
+}
+
+// ClaimLineupReminder atomically marks team as reminded for gameweekID,
+// reporting true only the first time (mirrors UpdateLastNotifiedRemaining in
+// contract_repo.go), so overlapping reminder-job ticks never double-send.
+func (r *FantasyRepository) ClaimLineupReminder(ctx context.Context, teamID, gameweekID string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `UPDATE fantasy_teams SET last_lineup_reminder_gameweek_id = $1, updated_at = NOW()
+		WHERE id = $2 AND last_lineup_reminder_gameweek_id IS DISTINCT FROM $1`
+	tag, err := r.pool.Exec(ctx, query, gameweekID, teamID)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // RecalculateTeamTotalPoints rebuilds a team's season total as the sum of its

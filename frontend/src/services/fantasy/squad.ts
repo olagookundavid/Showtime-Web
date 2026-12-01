@@ -35,4 +35,17 @@ export const fantasySquadApi = {
     );
     return normaliseSquad(res.data.data);
   },
+  // Applies a whole staged batch atomically: nothing is bought, sold or
+  // paid for until this call succeeds.
+  confirmTransfers: async (
+    seasonId: string,
+    body: { sells: string[]; buys: string[] },
+  ): Promise<Squad> => {
+    const res = await api.post<{ data: Squad }>(
+      "/fantasy/squad/transfers/confirm",
+      body,
+      { params: { season_id: seasonId } },
+    );
+    return normaliseSquad(res.data.data);
+  },
 };

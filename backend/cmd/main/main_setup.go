@@ -345,6 +345,16 @@ func cronjobs(app *api.Application, ctx context.Context, cancel context.CancelFu
 		return app.FantasyService.AutoLockGameweeks(ctx)
 	})
 
+	// Run every 15 minutes to nudge (bell + email) managers who have not set, finished
+	// or published their lineup for the open gameweek yet. The dedup claim inside
+	// RemindIncompleteLineups means cadence only controls latency, not correctness.
+	add("*/15 * * * *", "Fantasy lineup reminder", func(ctx context.Context) error {
+		if app.FantasyService == nil {
+			return nil
+		}
+		return app.FantasyService.RemindIncompleteLineups(ctx)
+	})
+
 	// Run every minute to close Player of the Week votes whose deadline has passed
 	// and crown the winner. Page loads also finalize the poll they show; this makes
 	// sure the badge and Team of the Week update even if nobody visits.
@@ -541,6 +551,13 @@ func wireDependencies(pool *pgxpool.Pool, tokenMaker token.Maker, log *logger.Lo
 	playService := services.NewPlayService(playRepo, matchRepo, statsRepo)
 
 	fantasyService := services.NewFantasyService(fantasyRepo, fantasyLeagueRepo, playerRepo, matchRepo, fantasySquadRepo)
+
+	// Lets the fantasy lineup reminder (RemindIncompleteLineups) notify and
+	// email managers. Optional by design: the maintenance CLIs build a
+	// FantasyService without ever calling these setters.
+	if fs, ok := fantasyService.(*services.FantasyService); ok {
+		fs.WithNotificationService(notifService).WithEmail(emailService).WithUsers(authRepo)
+	}
 
 	if ps, ok := playService.(*services.PlayService); ok {
 		ps.WithFantasyService(fantasyService)

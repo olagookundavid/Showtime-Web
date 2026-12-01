@@ -30,9 +30,19 @@ type IFantasySquadRepository interface {
 	GetMarketPlayer(ctx context.Context, seasonID, playerID string) (price float64, clubID string, err error)
 	// BuyPlayer signs a player and debits the bank in one transaction.
 	BuyPlayer(ctx context.Context, teamID, playerID string, price float64) error
-	// SellPlayer releases a player, credits the bank, and drops them from any
-	// lineup that still names them — including a locked one.
-	SellPlayer(ctx context.Context, teamID, playerID string, price float64) (releasedFrom int, err error)
+	// SellPlayer releases a player, credits the bank, and — for every lineup
+	// that just lost them as a starter — either promotes the best eligible
+	// bench replacement into the vacated slot, or corrects that lineup's own
+	// status so it stops claiming a completeness it no longer has. rules is
+	// the season's lineup rules, needed to check a promotion candidate
+	// against the lineup's other picks (club cap, gender quotas).
+	SellPlayer(ctx context.Context, teamID, seasonID, playerID string, price float64, rules domain.LineupRules) (releasedFrom int, adjustments []domain.LineupSaleAdjustment, err error)
+	// ConfirmTransfers applies a whole batch of sells and buys atomically: all
+	// or nothing, validated against the squad the batch would leave behind
+	// (budget, club cap, final squad size) rather than leg by leg. Each sell
+	// in the batch gets the same vacated-slot handling SellPlayer gives a
+	// single sale.
+	ConfirmTransfers(ctx context.Context, teamID, seasonID string, sells, buys []string, rules domain.LineupRules) ([]domain.LineupSaleAdjustment, error)
 }
 
 type FantasySquadRepository struct {
@@ -248,19 +258,24 @@ func (r *FantasySquadRepository) BuyPlayer(ctx context.Context, teamID, playerID
 
 // SellPlayer releases a player and credits the bank.
 //
-// A sold player is dropped from every lineup that still names them, locked ones
-// included: you cannot field someone you no longer own, and leaving the pick in
-// place would score points for a player who has been sold. The vacated slot
-// simply scores nothing until it is refilled, which is the cost of selling mid
-// gameweek. The lineup's points are re-totalled from what is left so the table
-// stays honest.
-func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerID string, price float64) (int, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+// A sold player is dropped from every lineup that still names them, locked
+// ones included: you cannot field someone you no longer own. For each
+// starting slot the sale vacates, the best eligible bench replacement is
+// promoted into it automatically so the lineup is never left with an
+// accidental hole — see fillVacatedSlot. Only when nobody eligible is left
+// does the slot stay empty, and in that case the lineup's own status is
+// corrected so it stops claiming a completeness it no longer has. The
+// lineup's points are re-totalled from what is left so the table stays
+// honest.
+func (r *FantasySquadRepository) SellPlayer(
+	ctx context.Context, teamID, seasonID, playerID string, price float64, rules domain.LineupRules,
+) (int, []domain.LineupSaleAdjustment, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer tx.Rollback(ctx)
 
@@ -268,7 +283,7 @@ func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerI
 	// and a sell running together cannot deadlock.
 	if _, err := tx.Exec(ctx,
 		`SELECT bank FROM fantasy_teams WHERE id = $1 FOR UPDATE`, teamID); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	tag, err := tx.Exec(ctx, `
@@ -277,19 +292,41 @@ func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerI
 		WHERE team_id = $1 AND player_id = $2 AND sold_at IS NULL
 	`, teamID, playerID, price)
 	if err != nil {
-		return 0, fmt.Errorf("failed to release player: %w", err)
+		return 0, nil, fmt.Errorf("failed to release player: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return 0, ErrNotOwned
+		return 0, nil, ErrNotOwned
 	}
 
-	// A finalised gameweek is history and stays that way. Releasing the player
-	// from one would retroactively rewrite a score that has already been
-	// published, moving the league table for a match day that is over — a
-	// manager could sell in gameweek 3 and lose points they earned in gameweek 1.
-	// The current gameweek is fair game, locked or not: that is the cost of
-	// selling mid-match-day, and is the intended behaviour.
-	released, err := tx.Exec(ctx, `
+	adjustments, released, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules)
+	if err != nil {
+		return 0, nil, err
+	}
+
+	if err := r.retotalAndCreditTx(ctx, tx, teamID, price); err != nil {
+		return 0, nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, nil, err
+	}
+	return released, adjustments, nil
+}
+
+// sellOneTx drops one player from every non-finalized lineup that still names
+// them — locked ones included, same as before: a finalised gameweek is
+// history and stays that way, but the current gameweek is fair game, locked
+// or not, which is the cost of selling mid-match-day and is the intended
+// behaviour. For each vacated slot it tries to seat the best eligible bench
+// replacement without breaking another rule (club cap, gender quotas,
+// all-rounder cap), re-validating against the lineup's OTHER picks rather
+// than just checking slot/position fit. It does not touch the bank or
+// re-total anything; callers do that once, after every sale in a batch has
+// run.
+func (r *FantasySquadRepository) sellOneTx(
+	ctx context.Context, tx pgx.Tx, teamID, seasonID, playerID string, rules domain.LineupRules,
+) ([]domain.LineupSaleAdjustment, int, error) {
+	rows, err := tx.Query(ctx, `
 		DELETE FROM fantasy_lineup_picks flp
 		USING fantasy_lineups fl, fantasy_gameweeks fgw
 		WHERE flp.lineup_id = fl.id
@@ -297,13 +334,180 @@ func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerI
 		  AND fl.team_id = $1
 		  AND flp.player_id = $2
 		  AND fgw.status <> 'FINALIZED'
+		RETURNING fl.id, fl.gameweek_id, fgw.number, flp.slot
 	`, teamID, playerID)
 	if err != nil {
-		return 0, fmt.Errorf("failed to release the player from the lineup: %w", err)
+		return nil, 0, fmt.Errorf("failed to release the player from the lineup: %w", err)
+	}
+	type vacated struct {
+		lineupID, gameweekID, slot string
+		gameweekNumber             int
+	}
+	var vacatedList []vacated
+	for rows.Next() {
+		var v vacated
+		if err := rows.Scan(&v.lineupID, &v.gameweekID, &v.gameweekNumber, &v.slot); err != nil {
+			rows.Close()
+			return nil, 0, err
+		}
+		vacatedList = append(vacatedList, v)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
 	}
 
-	// Re-total only the lineups that could have changed. Finalised gameweeks are
-	// excluded for the same reason they were excluded above.
+	adjustments := make([]domain.LineupSaleAdjustment, 0, len(vacatedList))
+	for _, v := range vacatedList {
+		adj, err := r.fillVacatedSlot(ctx, tx, teamID, seasonID, v.lineupID, v.gameweekID, v.gameweekNumber, domain.FantasySlot(v.slot), rules)
+		if err != nil {
+			return nil, 0, err
+		}
+		adjustments = append(adjustments, adj)
+	}
+	return adjustments, len(vacatedList), nil
+}
+
+// fillVacatedSlot tries to keep one lineup whole after a sale emptied a slot
+// in it: find the best eligible bench replacement and seat them if doing so
+// keeps every other rule intact too (club cap, gender quotas, all-rounder
+// cap — not just slot/position fit). If none qualifies, the slot stays
+// empty and the lineup's own status is corrected so it never again claims a
+// completeness it no longer has, mirroring exactly what LockLineupsForGameweek
+// already does for this same shape of problem.
+func (r *FantasySquadRepository) fillVacatedSlot(
+	ctx context.Context, tx pgx.Tx,
+	teamID, seasonID, lineupID, gameweekID string, gameweekNumber int, slot domain.FantasySlot,
+	rules domain.LineupRules,
+) (domain.LineupSaleAdjustment, error) {
+	adj := domain.LineupSaleAdjustment{
+		LineupID: lineupID, GameweekID: gameweekID, GameweekNumber: gameweekNumber, Slot: slot,
+	}
+	spec, ok := domain.SlotSpecFor(slot)
+	if !ok {
+		adj.SlotLeftEmpty = true
+		return adj, nil
+	}
+
+	// The lineup's other picks, as they stand right after the deletion —
+	// already excludes the sold player.
+	otherRows, err := tx.Query(ctx, `
+		SELECT flp.slot, flp.player_id, p.name, COALESCE(p.position, '-'), COALESCE(p.gender, 'M'),
+		       COALESCE(p.team_id::text, ''), flp.purchase_price
+		FROM fantasy_lineup_picks flp
+		JOIN players p ON p.id = flp.player_id
+		WHERE flp.lineup_id = $1
+	`, lineupID)
+	if err != nil {
+		return adj, fmt.Errorf("failed to load the lineup's other picks: %w", err)
+	}
+	var otherPicks []domain.LineupCandidate
+	for otherRows.Next() {
+		var c domain.LineupCandidate
+		if err := otherRows.Scan(&c.Slot, &c.PlayerID, &c.Name, &c.Position, &c.Gender, &c.TeamID, &c.Price); err != nil {
+			otherRows.Close()
+			return adj, err
+		}
+		otherPicks = append(otherPicks, c)
+	}
+	otherRows.Close()
+	if err := otherRows.Err(); err != nil {
+		return adj, err
+	}
+
+	// Candidates: owned by this team, not already in this lineup, active club,
+	// not a club reserve, not a deactivated player — the same eligibility
+	// GetLineupCandidates already uses. Ordered price-descending (a quality
+	// proxy), player_id ascending as a deterministic tie-break.
+	candRows, err := tx.Query(ctx, `
+		SELECT sp.player_id, p.name, COALESCE(p.position, '-'), COALESCE(p.gender, 'M'), COALESCE(p.team_id::text, ''),
+		       COALESCE(gwp.price, openp.price, 3.00) AS current_price
+		FROM fantasy_squad_players sp
+		JOIN players p ON p.id = sp.player_id
+		LEFT JOIN teams t ON t.id = p.team_id
+		LEFT JOIN fantasy_player_prices gwp
+		       ON gwp.player_id = sp.player_id AND gwp.season_id = $3 AND gwp.gameweek_id = $4
+		LEFT JOIN fantasy_player_prices openp
+		       ON openp.player_id = sp.player_id AND openp.season_id = $3 AND openp.gameweek_id IS NULL
+		WHERE sp.team_id = $1
+		  AND sp.sold_at IS NULL
+		  AND COALESCE(p.status, 'active') = 'active'
+		  AND p.team_id IS NOT NULL
+		  AND COALESCE(t.status, 'active') = 'active'
+		  AND NOT EXISTS (SELECT 1 FROM team_reserves tr WHERE tr.player_id = sp.player_id)
+		  AND NOT EXISTS (SELECT 1 FROM fantasy_lineup_picks flp WHERE flp.lineup_id = $2 AND flp.player_id = sp.player_id)
+		ORDER BY current_price DESC, sp.player_id ASC
+	`, teamID, lineupID, seasonID, gameweekID)
+	if err != nil {
+		return adj, fmt.Errorf("failed to list bench candidates: %w", err)
+	}
+	var candidates []domain.LineupCandidate
+	for candRows.Next() {
+		var c domain.LineupCandidate
+		if err := candRows.Scan(&c.PlayerID, &c.Name, &c.Position, &c.Gender, &c.TeamID, &c.Price); err != nil {
+			candRows.Close()
+			return adj, err
+		}
+		candidates = append(candidates, c)
+	}
+	candRows.Close()
+	if err := candRows.Err(); err != nil {
+		return adj, err
+	}
+
+	// The candidate query is fully drained before any INSERT/UPDATE below —
+	// a transaction holds one connection, so issuing a write while candRows
+	// is still open would deadlock the connection against itself.
+	for _, c := range candidates {
+		if !spec.Accepts(c.Position, c.Gender) {
+			continue
+		}
+		c.Slot = slot
+
+		trial := append(append([]domain.LineupCandidate{}, otherPicks...), c)
+		if _, err := domain.ValidatePartialLineup(trial, rules); err != nil {
+			continue // fails club cap / all-rounder cap / duplicate — try the next candidate
+		}
+		if domain.IsLineupComplete(trial) {
+			if _, err := domain.ValidateLineup(trial, rules); err != nil {
+				continue // complete but misses a female minimum the departing starter was covering
+			}
+		}
+
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO fantasy_lineup_picks (lineup_id, player_id, slot, purchase_price, points)
+			VALUES ($1, $2, $3, $4, 0.000)
+		`, lineupID, c.PlayerID, slot, c.Price); err != nil {
+			return adj, fmt.Errorf("failed to promote bench replacement: %w", err)
+		}
+		adj.PromotedPlayerID, adj.PromotedPlayerName = c.PlayerID, c.Name
+		return adj, nil
+	}
+
+	// No candidate kept the lineup legal. The slot stays empty. If this lineup
+	// was claiming to be DRAFT/LOCKED (published), it no longer has 14 valid
+	// picks, so correct it the same way SaveLineup already would.
+	adj.SlotLeftEmpty = true
+	if _, err := tx.Exec(ctx, `
+		UPDATE fantasy_lineups
+		SET status = 'PARTIAL', points = 0.000, updated_at = NOW()
+		WHERE id = $1 AND status IN ('DRAFT', 'LOCKED')
+	`, lineupID); err != nil {
+		return adj, fmt.Errorf("failed to correct the lineup's status: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE fantasy_lineup_picks SET points = 0.000 WHERE lineup_id = $1
+	`, lineupID); err != nil {
+		return adj, fmt.Errorf("failed to zero the lineup's pick points: %w", err)
+	}
+	return adj, nil
+}
+
+// retotalAndCreditTx re-totals every non-finalized lineup's points/spend from
+// the picks that remain and credits netAmount to the bank (negative to
+// debit). Shared by SellPlayer and ConfirmTransfers so both apply the same
+// bookkeeping once, after every leg of a sale/batch has already run.
+func (r *FantasySquadRepository) retotalAndCreditTx(ctx context.Context, tx pgx.Tx, teamID string, netAmount float64) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE fantasy_lineups fl
 		SET points = COALESCE((
@@ -318,7 +522,7 @@ func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerI
 		  AND fl.team_id = $1
 		  AND fgw.status <> 'FINALIZED'
 	`, teamID); err != nil {
-		return 0, fmt.Errorf("failed to re-total the lineup: %w", err)
+		return fmt.Errorf("failed to re-total the lineup: %w", err)
 	}
 
 	// The season total is rebuilt from the locked lineups rather than adjusted,
@@ -332,12 +536,186 @@ func (r *FantasySquadRepository) SellPlayer(ctx context.Context, teamID, playerI
 		    ), 0),
 		    updated_at = NOW()
 		WHERE ft.id = $1
-	`, teamID, price); err != nil {
-		return 0, fmt.Errorf("failed to credit the bank: %w", err)
+	`, teamID, netAmount); err != nil {
+		return fmt.Errorf("failed to credit the bank: %w", err)
+	}
+	return nil
+}
+
+// ConfirmTransfers applies a whole batch of sells and buys atomically. The
+// batch is validated against the squad it would leave behind — final size,
+// budget, club cap — before anything is written, rather than leg by leg, so
+// a batch that only works because of the order its legs run in never
+// partially succeeds.
+func (r *FantasySquadRepository) ConfirmTransfers(
+	ctx context.Context, teamID, seasonID string, sells, buys []string, rules domain.LineupRules,
+) ([]domain.LineupSaleAdjustment, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	var bank float64
+	if err := tx.QueryRow(ctx,
+		`SELECT bank FROM fantasy_teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&bank); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("team not found")
+		}
+		return nil, err
+	}
+
+	// Current squad's club composition, for the projected club-cap check below
+	// and to confirm every "sell" is actually owned.
+	clubRows, err := tx.Query(ctx, `
+		SELECT sp.player_id, COALESCE(p.team_id::text, '')
+		FROM fantasy_squad_players sp
+		JOIN players p ON p.id = sp.player_id
+		WHERE sp.team_id = $1 AND sp.sold_at IS NULL
+	`, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the squad: %w", err)
+	}
+	clubByPlayer := map[string]string{}
+	for clubRows.Next() {
+		var playerID, clubID string
+		if err := clubRows.Scan(&playerID, &clubID); err != nil {
+			clubRows.Close()
+			return nil, err
+		}
+		clubByPlayer[playerID] = clubID
+	}
+	clubRows.Close()
+	if err := clubRows.Err(); err != nil {
+		return nil, err
+	}
+
+	sellSet := make(map[string]bool, len(sells))
+	for _, playerID := range sells {
+		if _, owned := clubByPlayer[playerID]; !owned {
+			return nil, ErrNotOwned
+		}
+		sellSet[playerID] = true
+	}
+
+	finalSize := len(clubByPlayer) - len(sells) + len(buys)
+	if finalSize > domain.SquadMax {
+		return nil, fmt.Errorf("a squad may hold at most %d players, this batch would leave %d", domain.SquadMax, finalSize)
+	}
+	if finalSize != domain.SquadMax {
+		return nil, fmt.Errorf("confirming transfers needs a full squad of %d players, this batch would leave %d", domain.SquadMax, finalSize)
+	}
+
+	// Price every leg before writing anything. Sells price at today's market
+	// rate, the same expression ListSquad's current_price column uses. Buys
+	// reuse GetMarketPlayer, which also carries the deleted/reserve/inactive-
+	// club/competition-eligibility checks a buy already has to pass.
+	sellPrices := make(map[string]float64, len(sells))
+	for _, playerID := range sells {
+		var currentPrice float64
+		if err := tx.QueryRow(ctx, `
+			SELECT COALESCE((
+			    SELECT pp.price FROM fantasy_player_prices pp
+			    WHERE pp.player_id = sp.player_id AND pp.season_id = $2
+			    ORDER BY (pp.gameweek_id IS NULL), pp.created_at DESC
+			    LIMIT 1
+			), sp.purchase_price)
+			FROM fantasy_squad_players sp
+			WHERE sp.team_id = $1 AND sp.player_id = $3 AND sp.sold_at IS NULL
+		`, teamID, seasonID, playerID).Scan(&currentPrice); err != nil {
+			return nil, fmt.Errorf("failed to price a player being sold: %w", err)
+		}
+		sellPrices[playerID] = currentPrice
+	}
+
+	buyPrices := make(map[string]float64, len(buys))
+	buyClubs := make(map[string]string, len(buys))
+	for _, playerID := range buys {
+		price, clubID, err := r.GetMarketPlayer(ctx, seasonID, playerID)
+		if err != nil {
+			return nil, err
+		}
+		buyPrices[playerID] = price
+		buyClubs[playerID] = clubID
+	}
+
+	var totalSellPrice, totalBuyPrice float64
+	for _, p := range sellPrices {
+		totalSellPrice += p
+	}
+	for _, p := range buyPrices {
+		totalBuyPrice += p
+	}
+	if bank+totalSellPrice-totalBuyPrice < -domain.BudgetEpsilon {
+		return nil, fmt.Errorf("you have %.2f SC in the bank and this batch costs %.2f SC net", bank, totalBuyPrice-totalSellPrice)
+	}
+
+	// Club cap is checked once against the squad the batch would leave
+	// behind, not leg by leg — a sale earlier in the same batch can free a
+	// club slot a later buy needs.
+	if rules.MaxPerClub > 0 {
+		finalClubCounts := map[string]int{}
+		for playerID, clubID := range clubByPlayer {
+			if clubID == "" || sellSet[playerID] {
+				continue
+			}
+			finalClubCounts[clubID]++
+		}
+		for _, clubID := range buyClubs {
+			if clubID == "" {
+				continue
+			}
+			finalClubCounts[clubID]++
+			if finalClubCounts[clubID] > rules.MaxPerClub {
+				return nil, fmt.Errorf("this batch would leave you with more than %d players from one club", rules.MaxPerClub)
+			}
+		}
+	}
+
+	// Only once every check above has passed does the batch actually write.
+	var allAdjustments []domain.LineupSaleAdjustment
+	for _, playerID := range sells {
+		tag, err := tx.Exec(ctx, `
+			UPDATE fantasy_squad_players
+			SET sold_at = NOW(), sold_price = $3
+			WHERE team_id = $1 AND player_id = $2 AND sold_at IS NULL
+		`, teamID, playerID, sellPrices[playerID])
+		if err != nil {
+			return nil, fmt.Errorf("failed to release a player: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return nil, ErrNotOwned
+		}
+		adjustments, _, err := r.sellOneTx(ctx, tx, teamID, seasonID, playerID, rules)
+		if err != nil {
+			return nil, err
+		}
+		allAdjustments = append(allAdjustments, adjustments...)
+	}
+
+	for _, playerID := range buys {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO fantasy_squad_players (team_id, player_id, purchase_price)
+			VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING
+		`, teamID, playerID, buyPrices[playerID])
+		if err != nil {
+			return nil, fmt.Errorf("failed to sign a player: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return nil, ErrAlreadyOwned
+		}
+	}
+
+	if err := r.retotalAndCreditTx(ctx, tx, teamID, totalSellPrice-totalBuyPrice); err != nil {
+		return nil, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return 0, err
+		return nil, err
 	}
-	return int(released.RowsAffected()), nil
+	return allAdjustments, nil
 }

@@ -12,6 +12,7 @@ import (
 	"showtime-backend/internal/domain"
 	"showtime-backend/internal/dto"
 	"showtime-backend/internal/ports"
+	"showtime-backend/pkg/email"
 )
 
 type IFantasyService interface {
@@ -35,6 +36,10 @@ type IFantasyService interface {
 	OverridePlayerPrice(ctx context.Context, seasonID, playerID string, price *float64, reset bool) (*dto.AdminPlayerPriceItem, error)
 	FinalizeGameweek(ctx context.Context, gameweekID string) error
 	AutoLockGameweeks(ctx context.Context) error
+	// RemindIncompleteLineups notifies (bell + email) every manager whose
+	// lineup for a still-open gameweek is missing, incomplete, or complete but
+	// never published — each gets reminded at most once per gameweek.
+	RemindIncompleteLineups(ctx context.Context) error
 	AutoFinalizeGameweeks(ctx context.Context) error
 	AutoScoreAndFinalizeMatchDays(ctx context.Context) error
 	TriggerLiveScoreForMatch(ctx context.Context, matchID string) error
@@ -84,6 +89,14 @@ type FantasyService struct {
 	// squadRepo answers the one question a team sheet cannot answer for itself:
 	// does this manager actually own the players they have named?
 	squadRepo ports.IFantasySquadRepository
+	// notifService, email and users are all optional (wired post-construction via
+	// WithNotificationService/WithEmail/WithUsers — see main_setup.go) so the
+	// maintenance CLIs (reprice_fantasy, rescore_fantasy, sim_season_end) can keep
+	// building a FantasyService without ever touching them. Only
+	// RemindIncompleteLineups uses them.
+	notifService INotificationService
+	email        ports.EmailService
+	users        fantasyUsers
 	// lastSyncNotices holds what the most recent gameweek sync wanted an admin
 	// to know, keyed by season. It is advisory and deliberately not persisted:
 	// the sync runs automatically on every fixture change, so a notice is only
@@ -109,6 +122,31 @@ type FantasyService struct {
 func (s *FantasyService) gameweekLock(gameweekID string) *sync.Mutex {
 	mu, _ := s.gwScoreMu.LoadOrStore(gameweekID, &sync.Mutex{})
 	return mu.(*sync.Mutex)
+}
+
+// fantasyUsers is the one lookup RemindIncompleteLineups needs to email a
+// manager — kept small, like voucherUsers/walletUsers, so it is trivial to fake
+// in tests. Satisfied as-is by AuthRepository.
+type fantasyUsers interface {
+	GetUserByID(ctx context.Context, id string) (*domain.User, error)
+}
+
+// WithNotificationService turns on the fantasy lineup reminder's bell notification.
+func (s *FantasyService) WithNotificationService(n INotificationService) *FantasyService {
+	s.notifService = n
+	return s
+}
+
+// WithEmail turns on the fantasy lineup reminder's email.
+func (s *FantasyService) WithEmail(e ports.EmailService) *FantasyService {
+	s.email = e
+	return s
+}
+
+// WithUsers resolves a team's manager to an email address/name for WithEmail.
+func (s *FantasyService) WithUsers(u fantasyUsers) *FantasyService {
+	s.users = u
+	return s
 }
 
 func NewFantasyService(
@@ -612,6 +650,80 @@ func (s *FantasyService) AutoLockGameweeks(ctx context.Context) error {
 		}
 		if err := s.repo.UpdateGameweekStatus(ctx, gw.ID, domain.GameweekLocked); err != nil {
 			failures = append(failures, fmt.Errorf("gameweek %d status: %w", gw.Number, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// RemindIncompleteLineups nudges every manager, across every ACTIVE season,
+// whose lineup for a still-open gameweek is missing, incomplete, or complete
+// but never published (an unpublished sheet scores zero exactly like an empty
+// one — see SaveLineup's publish handling). Each team is reminded at most once
+// per gameweek: s.repo.ClaimLineupReminder is the atomic claim that enforces
+// that, shared by both the bell notification and the email so neither channel
+// can double-send on its own.
+func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
+	if s.notifService == nil {
+		return nil
+	}
+
+	gws, err := s.repo.GetGameweeksOpenForReminders(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to query gameweeks open for reminders: %w", err)
+	}
+
+	var failures []error
+	for _, gw := range gws {
+		teams, err := s.repo.ListAllActiveTeamsInSeason(ctx, gw.SeasonID)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("gameweek %d: %w", gw.Number, err))
+			continue
+		}
+
+		for _, team := range teams {
+			resp, err := s.GetMyLineup(ctx, team.UserID, team.SeasonID, gw.ID)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("team %s lineup: %w", team.ID, err))
+				continue
+			}
+
+			var msg string
+			switch {
+			case resp == nil:
+				msg = fmt.Sprintf("You have not set a lineup for Gameweek %d yet. Set it before the deadline or this gameweek will score zero.", gw.Number)
+			case !resp.Complete:
+				msg = fmt.Sprintf("Gameweek %d: %s.", gw.Number, resp.BlockingReason)
+			case !resp.Published:
+				msg = fmt.Sprintf("Your lineup for Gameweek %d is complete but not published. Publish it before the deadline or this gameweek will score zero.", gw.Number)
+			default:
+				continue // fully set, nothing to remind about
+			}
+
+			claimed, err := s.repo.ClaimLineupReminder(ctx, team.ID, gw.ID)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("team %s claim: %w", team.ID, err))
+				continue
+			}
+			if !claimed {
+				continue // already reminded for this gameweek
+			}
+
+			gwID := gw.ID
+			_ = s.notifService.Send(ctx, team.UserID, "FANTASY_LINEUP_REMINDER", "Set your fantasy lineup", msg, "fantasy_gameweek", &gwID)
+
+			if s.email != nil && s.users != nil {
+				if user, uErr := s.users.GetUserByID(ctx, team.UserID); uErr == nil && user != nil && user.Email != "" {
+					html := email.FantasyLineupReminderEmailHTML(email.FantasyLineupReminderEmailData{
+						ManagerName:    user.FirstName,
+						GameweekNumber: gw.Number,
+						Message:        msg,
+						PickTeamURL:    frontendURL("/fantasy/build"),
+					})
+					if sErr := s.email.SendEmail(user.Email, "Set your fantasy lineup", html); sErr != nil {
+						log.Printf("[fantasy reminder] email to team %s user %s failed: %v", team.ID, team.UserID, sErr)
+					}
+				}
+			}
 		}
 	}
 	return errors.Join(failures...)
