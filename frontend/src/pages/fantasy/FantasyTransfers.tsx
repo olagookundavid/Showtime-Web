@@ -421,10 +421,6 @@ export function FantasyTransfers() {
       toast(
         `${squadPlayer.name} was at the minimum women's quota on her unit — sign a replacement before confirming.`,
       );
-    } else if (squadPlayer?.breaks_lineup) {
-      toast(
-        `Selling ${squadPlayer.name} breaks your current lineup — fix it on Pick Team after confirming.`,
-      );
     }
   };
 
@@ -668,18 +664,27 @@ export function FantasyTransfers() {
     ];
   }, [mySquad]);
 
-  // Pitch view only ever draws the 14 starting slots of the LIVE, published
-  // lineup — unaffected by pending transfers, which can't move anyone's
-  // starting slot (that's Pick Team's job, after confirming). Anyone else
-  // owned renders as avatar tokens under the FANTASY end zone instead, same
-  // as Pick Team's substitutes row.
+  // Pitch view draws the 14 starting slots of the LIVE, published lineup —
+  // a pending transfer can't move anyone's starting slot (that's Pick
+  // Team's job, after confirming), but a staged sell must still clear that
+  // player's slot immediately so the pitch reflects what's been staged,
+  // not what's still in the database. Anyone else owned renders as avatar
+  // tokens under the FANTASY end zone instead, same as Pick Team's
+  // substitutes row — staged sells drop out of that row too.
+  const pendingLineupPicks = useMemo(
+    () => (currentLineup?.picks ?? []).filter((p) => !sellSet.has(p.player_id)),
+    [currentLineup, sellSet],
+  );
   const startingIds = useMemo(
     () => new Set((currentLineup?.picks ?? []).map((p) => p.player_id)),
     [currentLineup],
   );
   const benchPlayers = useMemo(
-    () => (mySquad?.players ?? []).filter((p) => !startingIds.has(p.player_id)),
-    [mySquad, startingIds],
+    () =>
+      (mySquad?.players ?? []).filter(
+        (p) => !startingIds.has(p.player_id) && !sellSet.has(p.player_id),
+      ),
+    [mySquad, startingIds, sellSet],
   );
   const pitchBench = useMemo(
     () =>
@@ -1193,7 +1198,7 @@ export function FantasyTransfers() {
                       <Spinner label="Loading your lineup…" className="py-12" />
                     ) : (
                       <FantasyPitch
-                        picks={currentLineup?.picks ?? []}
+                        picks={pendingLineupPicks}
                         mode="display"
                         showPoints={false}
                         title="Your Squad"
