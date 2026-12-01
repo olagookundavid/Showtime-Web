@@ -1355,16 +1355,19 @@ func (r *FantasyRepository) ListAllActiveTeamsInSeason(ctx context.Context, seas
 	return teams, nil
 }
 
-// ClaimLineupReminder atomically marks team as reminded for gameweekID,
-// reporting true only the first time (mirrors UpdateLastNotifiedRemaining in
-// contract_repo.go), so overlapping reminder-job ticks never double-send.
+// ClaimLineupReminder atomically records that a team has been reminded for a
+// gameweek, reporting true only the first time for that team and gameweek, so
+// overlapping job runs, and several open gameweeks, never send it twice. It is
+// one row per (team, gameweek), not a single column on the team: a column holding
+// one gameweek id is overwritten by the next open gameweek's claim, which made the
+// first look new again on the next run.
 func (r *FantasyRepository) ClaimLineupReminder(ctx context.Context, teamID, gameweekID string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	query := `UPDATE fantasy_teams SET last_lineup_reminder_gameweek_id = $1, updated_at = NOW()
-		WHERE id = $2 AND last_lineup_reminder_gameweek_id IS DISTINCT FROM $1`
-	tag, err := r.pool.Exec(ctx, query, gameweekID, teamID)
+	query := `INSERT INTO fantasy_lineup_reminders (team_id, gameweek_id) VALUES ($1, $2)
+		ON CONFLICT (team_id, gameweek_id) DO NOTHING`
+	tag, err := r.pool.Exec(ctx, query, teamID, gameweekID)
 	if err != nil {
 		return false, err
 	}

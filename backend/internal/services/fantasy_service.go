@@ -655,13 +655,18 @@ func (s *FantasyService) AutoLockGameweeks(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
+// lineupReminderLead is how long before a gameweek's deadline its lineup
+// reminder goes out. It is sent in the last 24 hours and not before.
+const lineupReminderLead = 24 * time.Hour
+
 // RemindIncompleteLineups nudges every manager, across every ACTIVE season,
-// whose lineup for a still-open gameweek is missing, incomplete, or complete
-// but never published (an unpublished sheet scores zero exactly like an empty
-// one — see SaveLineup's publish handling). Each team is reminded at most once
-// per gameweek: s.repo.ClaimLineupReminder is the atomic claim that enforces
-// that, shared by both the bell notification and the email so neither channel
-// can double-send on its own.
+// whose lineup for a gameweek closing within lineupReminderLead is missing,
+// incomplete, or complete but never published (an unpublished sheet scores zero
+// exactly like an empty one — see SaveLineup's publish handling). Each team is
+// reminded at most once per gameweek: s.repo.ClaimLineupReminder is the atomic
+// claim that enforces that, shared by both the bell notification and the email
+// so neither channel can double-send on its own. Run it often; the 24-hour mark
+// is what decides when a reminder goes out, and the claim stops repeats.
 func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 	if s.notifService == nil {
 		return nil
@@ -674,6 +679,10 @@ func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 
 	var failures []error
 	for _, gw := range gws {
+		// Too early: the deadline is still more than 24 hours away.
+		if time.Until(gw.Deadline) > lineupReminderLead {
+			continue
+		}
 		teams, err := s.repo.ListAllActiveTeamsInSeason(ctx, gw.SeasonID)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("gameweek %d: %w", gw.Number, err))

@@ -40,7 +40,7 @@ type fakeFantasyRepo struct {
 	matchGW        map[string]*domain.FantasyGameweek
 	activeMatchDays []domain.FantasyGameweek
 
-	// reminderClaims mirrors the real last_lineup_reminder_gameweek_id claim:
+	// reminderClaims mirrors the real fantasy_lineup_reminders table:
 	// keyed "teamID|gameweekID", set once ClaimLineupReminder succeeds for it.
 	reminderClaims map[string]bool
 
@@ -2073,6 +2073,52 @@ func TestRemindIncompleteLineups(t *testing.T) {
 		}
 		if len(notifier.sent) != 1 {
 			t.Fatalf("expected the second run to send nothing new, got %d total", len(notifier.sent))
+		}
+	})
+
+	t.Run("only goes out in the last 24 hours before the deadline", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			deadline time.Duration
+			want     int
+		}{
+			{"two days away is too early", 48 * time.Hour, 0},
+			{"just over 24 hours away is too early", 25 * time.Hour, 0},
+			{"just under 24 hours away goes out", 23 * time.Hour, 1},
+			{"an hour away still goes out", time.Hour, 1},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				repo, gw, _ := remindFixture(squad)
+				gw.Deadline = time.Now().Add(tc.deadline)
+				repo.openForReminders = []domain.FantasyGameweek{*gw}
+				notifier := &fakeFantasyNotifier{}
+				mail := &fakeFantasyEmail{}
+				svc := newSvc(repo, notifier, mail)
+
+				if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if len(notifier.sent) != tc.want || len(mail.sent) != tc.want {
+					t.Fatalf("got %d notifications and %d emails, want %d of each", len(notifier.sent), len(mail.sent), tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("a gameweek still more than 24 hours away does not stop a closer one", func(t *testing.T) {
+		repo, gw, _ := remindFixture(squad)
+		later := *gw
+		later.ID, later.Number, later.Deadline = "gw-2", 2, time.Now().Add(72*time.Hour)
+		repo.openForReminders = []domain.FantasyGameweek{later, *gw} // gw closes in 2 hours
+		repo.gameweeks[later.ID] = &later
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(notifier.sent) != 1 || !strings.Contains(notifier.sent[0].message, "Gameweek 1") {
+			t.Fatalf("expected one reminder, for Gameweek 1, got %+v", notifier.sent)
 		}
 	})
 

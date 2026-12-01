@@ -2041,3 +2041,44 @@ func TestLineupPicksCarryEligibility(t *testing.T) {
 		})
 	}
 }
+
+// The lineup reminder is claimed once per team per gameweek. It used to be one
+// column on the team holding a single gameweek id, so with two gameweeks open the
+// claim for the second overwrote the first and the reminder went out again on
+// every run. Only the real query shows that.
+func TestClaimLineupReminderIsOncePerTeamPerGameweek(t *testing.T) {
+	f := setupFantasyFixture(t)
+	ctx := context.Background()
+	repo := ports.NewFantasyRepository(f.pool)
+
+	gw2EventDayID := mustScan(t, f.pool,
+		`INSERT INTO event_days (title, date) VALUES ('ITest Reminder Day 2', CURRENT_DATE + $1::int) RETURNING id`,
+		f.dayOffset+1)
+	gw2ID := mustScan(t, f.pool,
+		`INSERT INTO fantasy_gameweeks (season_id, number, event_day_id, deadline)
+		 VALUES ($1, 2, $2, NOW() + INTERVAL '2 day') RETURNING id`,
+		f.seasonID, gw2EventDayID)
+
+	claim := func(gwID string) bool {
+		t.Helper()
+		ok, err := repo.ClaimLineupReminder(ctx, f.teamID, gwID)
+		if err != nil {
+			t.Fatalf("ClaimLineupReminder: %v", err)
+		}
+		return ok
+	}
+
+	if !claim(f.gameweekID) {
+		t.Fatal("the first claim for gameweek 1 should win")
+	}
+	if !claim(gw2ID) {
+		t.Fatal("the first claim for gameweek 2 should win: it is a different gameweek")
+	}
+	// The case that used to fail: both gameweeks claimed, then run again.
+	if claim(f.gameweekID) {
+		t.Error("gameweek 1 was claimed a second time after gameweek 2 was claimed")
+	}
+	if claim(gw2ID) {
+		t.Error("gameweek 2 was claimed a second time")
+	}
+}
