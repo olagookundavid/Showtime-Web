@@ -155,6 +155,10 @@ export interface FantasyPlayerModalData {
     ownedByPct?: number;
     gameweekId?: string;
     gameweekNumber?: number;
+    /** Set when this is a starting pick, not a bench player — lets a caller's
+     *  "replace" action target the exact slot's eligibility rather than just
+     *  the player's own position. */
+    slot?: FantasySlot;
 }
 
 // One occupied slot on the pitch diagram.

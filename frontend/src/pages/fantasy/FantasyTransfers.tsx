@@ -9,8 +9,6 @@ import {
   Input,
   Select,
   Modal,
-  ConfirmDialog,
-  ConfirmSummary,
   Spinner,
   Loader,
   PlayerAvatar,
@@ -23,8 +21,6 @@ import { toast } from "react-hot-toast";
 import {
   ArrowPathIcon,
   ArrowRightIcon,
-  ArrowsRightLeftIcon,
-  ArrowUturnLeftIcon,
   CheckCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -46,8 +42,10 @@ import {
   formatFantasyPrice,
 } from "../../services";
 import type {
+  FantasyLineupPick,
   FantasyPlayerListItem,
   FantasyPlayerModalData,
+  FantasySlot,
   Squad,
   SquadPlayer,
 } from "../../types";
@@ -56,6 +54,11 @@ import {
   formatStatNumber,
   groupPlayersByPosition,
   normalizeFantasyPosition,
+  isFemale,
+  unitOf,
+  positionFitsSlot,
+  SLOT_DEFINITIONS,
+  type SlotDefinition,
 } from "../../utils";
 import { useAuth } from "../../contexts";
 
@@ -124,6 +127,71 @@ function toSquadPlayerShape(p: FantasyPlayerListItem): SquadPlayer {
     breaks_lineup: false,
     quota_critical: false,
   };
+}
+
+/** Which readiness-card line a starting slot counts toward — mirrors
+ *  slotFamily in backend/internal/domain/fantasy_squad.go's Readiness(),
+ *  so the client-computed cards below read the same way the server's do. */
+function slotFamily(
+  def: SlotDefinition,
+): "qb_m" | "female_starter" | "rec" | "rush" | "def" {
+  if (def.slot === "QB_M") return "qb_m";
+  if (def.slot === "QB_F") return "female_starter";
+  if (def.slot === "RUSHER") return "rush";
+  return def.unit === "DEFENSE" ? "def" : "rec";
+}
+
+function slotGenderOk(def: SlotDefinition, gender?: string): boolean {
+  if (!def.requiredGender) return true;
+  return def.requiredGender === "F" ? isFemale(gender) : !isFemale(gender);
+}
+
+/**
+ * The most starting slots this squad could fill at once — a small bipartite
+ * matching (Kuhn's algorithm) over the fourteen slots, not fourteen
+ * independent lookups, because some players are cover for more than one
+ * slot (a female receiver is either a WR or the women's slot, never both),
+ * and double-counting that overlap would tell a manager they're fine when
+ * they're one player short. Mirrors the server's own maxAssignment, so the
+ * readiness cards below agree with what Pick Team will say once confirmed.
+ */
+function maxFilledSlots(players: SquadPlayer[]): Map<string, string> {
+  const slotPlayer = new Map<string, string>();
+  const playerSlot = new Map<string, string>();
+
+  const tryAssign = (def: SlotDefinition, visited: Set<string>): boolean => {
+    for (const p of players) {
+      if (
+        visited.has(p.player_id) ||
+        !positionFitsSlot(def, p.position) ||
+        !slotGenderOk(def, p.gender)
+      ) {
+        continue;
+      }
+      visited.add(p.player_id);
+      const heldSlot = playerSlot.get(p.player_id);
+      const heldDef = heldSlot
+        ? SLOT_DEFINITIONS.find((s) => s.slot === heldSlot)
+        : undefined;
+      // When p already holds a slot, the recursive call below finds some
+      // OTHER free player to take over that old slot and writes it into
+      // slotPlayer itself — it must be left alone here. Deleting it again
+      // after a successful recursive reassignment would wipe out that
+      // replacement and make the old slot look empty even though it's
+      // filled, undercounting slots that depend on a multi-step swap.
+      if (!heldSlot || (heldDef && tryAssign(heldDef, visited))) {
+        slotPlayer.set(def.slot, p.player_id);
+        playerSlot.set(p.player_id, def.slot);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (const def of SLOT_DEFINITIONS) {
+    tryAssign(def, new Set());
+  }
+  return slotPlayer;
 }
 
 export function FantasyTransfers() {
@@ -299,8 +367,19 @@ export function FantasyTransfers() {
     }
   }, [pendingStorageKey, pendingLoaded, pendingTransfers]);
 
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showPostConfirmInfo, setShowPostConfirmInfo] = useState(false);
+
+  // Which pitch slot a staged signing was picked for, via the empty-slot
+  // "+" or a starter's Select Replacement — purely a rendering aid so the
+  // pitch can show that signing in the slot instead of leaving it looking
+  // empty. A signing staged any other way (Player Selection, Auto Pick)
+  // has no entry here and shows on the bench row instead, same as any
+  // other unplaced squad member. Not persisted across a reload; worst
+  // case a staged signing falls back to the bench, same as the day it's
+  // confirmed and not yet placed on Pick Team.
+  const [buySlotAssignments, setBuySlotAssignments] = useState<
+    Record<string, FantasySlot>
+  >({});
 
   const sellSet = useMemo(
     () => new Set(pendingTransfers.sells),
@@ -378,6 +457,12 @@ export function FantasyTransfers() {
         ...prev,
         buys: prev.buys.filter((b) => b.player_id !== playerId),
       }));
+      setBuySlotAssignments((prev) => {
+        if (!(playerId in prev)) return prev;
+        const next = { ...prev };
+        delete next[playerId];
+        return next;
+      });
       return;
     }
     const squadPlayer = mySquad?.players.find((p) => p.player_id === playerId);
@@ -397,16 +482,12 @@ export function FantasyTransfers() {
     setPendingTransfers((prev) => ({ ...prev, buys: [...prev.buys, player] }));
   };
 
-  const revertSell = (playerId: string) =>
-    setPendingTransfers((prev) => ({
-      ...prev,
-      sells: prev.sells.filter((id) => id !== playerId),
-    }));
-  const revertBuy = (playerId: string) =>
-    setPendingTransfers((prev) => ({
-      ...prev,
-      buys: prev.buys.filter((b) => b.player_id !== playerId),
-    }));
+  // Discards the whole staged batch — nothing in it has touched the
+  // database, so there's nothing to undo server-side, just the local draft.
+  const resetPending = () => {
+    setPendingTransfers(EMPTY_PENDING);
+    setBuySlotAssignments({});
+  };
 
   const confirmTransfersMutation = useMutation({
     mutationFn: () => {
@@ -419,11 +500,102 @@ export function FantasyTransfers() {
     onSuccess: (next) => {
       refreshSquad(next);
       setPendingTransfers(EMPTY_PENDING);
-      setShowConfirmDialog(false);
+      setBuySlotAssignments({});
       setShowPostConfirmInfo(true);
     },
-    onError: () => {
-      setShowConfirmDialog(false);
+  });
+
+  // Auto Pick — for a manager who doesn't want to hunt the market
+  // themselves: fills whatever's left of the squad with the cheapest
+  // eligible signings that fit the bank and the club cap (the two things
+  // Confirm Transfers itself is gated on), preferring whichever women's-
+  // quota unit is still short of its minimum when there's a choice.
+  // Searches the whole market, not whatever Player Selection happens to be
+  // filtered to right now.
+  const autoPickMutation = useMutation({
+    mutationFn: async (): Promise<{
+      picks: FantasyPlayerListItem[];
+      shortfall: number;
+    }> => {
+      if (!season?.id || !mySquad) throw new Error("Squad not loaded");
+      const needed = mySquad.squad_max - pendingSquadPlayers.length;
+      if (needed <= 0) return { picks: [], shortfall: 0 };
+
+      const { data: market } = await fantasyCoreApi.listPlayerMarket(
+        season.id,
+        { limit: 500 },
+      );
+      const pool = market
+        .filter((p) => p.price > 0 && !pendingOwnedIds.has(p.player_id))
+        .sort((a, b) => a.price - b.price);
+
+      const maxPerClub = mySquad.rules.max_per_club;
+      const clubCounts = new Map<string, number>();
+      for (const p of pendingSquadPlayers) {
+        if (p.club_id) {
+          clubCounts.set(p.club_id, (clubCounts.get(p.club_id) ?? 0) + 1);
+        }
+      }
+      let femaleOffense = pendingSquadPlayers.filter(
+        (p) => isFemale(p.gender) && unitOf(p.position) === "offense",
+      ).length;
+      let femaleDefense = pendingSquadPlayers.filter(
+        (p) => isFemale(p.gender) && unitOf(p.position) === "defense",
+      ).length;
+      let budget = pendingBank;
+
+      const clubOk = (p: FantasyPlayerListItem) =>
+        maxPerClub <= 0 ||
+        !p.team_id ||
+        (clubCounts.get(p.team_id) ?? 0) < maxPerClub;
+
+      const take = (pred: (p: FantasyPlayerListItem) => boolean) => {
+        const idx = pool.findIndex(
+          (p) => pred(p) && p.price <= budget && clubOk(p),
+        );
+        if (idx === -1) return null;
+        return pool.splice(idx, 1)[0];
+      };
+
+      const picks: FantasyPlayerListItem[] = [];
+      while (picks.length < needed) {
+        const player =
+          (femaleOffense < mySquad.rules.min_female_offense &&
+            take((p) => isFemale(p.gender) && unitOf(p.position) === "offense")) ||
+          (femaleDefense < mySquad.rules.min_female_defense &&
+            take((p) => isFemale(p.gender) && unitOf(p.position) === "defense")) ||
+          take(() => true);
+        if (!player) break;
+        picks.push(player);
+        budget -= player.price;
+        if (player.team_id) {
+          clubCounts.set(
+            player.team_id,
+            (clubCounts.get(player.team_id) ?? 0) + 1,
+          );
+        }
+        if (isFemale(player.gender)) {
+          if (unitOf(player.position) === "offense") femaleOffense++;
+          else femaleDefense++;
+        }
+      }
+
+      return { picks, shortfall: needed - picks.length };
+    },
+    onSuccess: ({ picks, shortfall }) => {
+      if (picks.length > 0) {
+        setPendingTransfers((prev) => ({
+          ...prev,
+          buys: [...prev.buys, ...picks],
+        }));
+      }
+      if (shortfall > 0) {
+        toast.error(
+          picks.length > 0
+            ? `Auto Pick filled ${picks.length} spot${picks.length === 1 ? "" : "s"} but ${shortfall} more couldn't fit your remaining budget or club limit.`
+            : "No eligible players fit your remaining budget or club limit.",
+        );
+      }
     },
   });
 
@@ -579,51 +751,111 @@ export function FantasyTransfers() {
           label: "text-red-600 dark:text-red-400",
         };
 
-  // "Players selected" shows have/max (squad_size vs. squad_max) rather
-  // than the backend requirement's own have/min pairing, but still keys its
-  // color off that requirement's `met` (against the minimum). Budget is its
-  // own card, not one of the backend's requirements, keyed off the bank
-  // going negative instead.
+  // Computed from the PENDING squad (staged sells/buys applied), not the
+  // last confirmed one, so selling or signing someone moves these cards
+  // right away instead of waiting for Confirm Transfers. "Players selected"
+  // shows have/max (squad_size vs. squad_max) rather than the squad_min
+  // pairing the met check itself uses, same asymmetry the backend's own
+  // requirement carries.
   const readinessCards = useMemo(() => {
     if (!mySquad) return [];
-    const squadSizeMet =
-      mySquad.readiness.requirements.find((req) => req.key === "squad_size")
-        ?.met !== false;
+    const assignment = maxFilledSlots(pendingSquadPlayers);
+    const filled: Partial<Record<string, number>> = {};
+    const needed: Partial<Record<string, number>> = {};
+    for (const def of SLOT_DEFINITIONS) {
+      const fam = slotFamily(def);
+      needed[fam] = (needed[fam] ?? 0) + 1;
+      if (assignment.has(def.slot)) filled[fam] = (filled[fam] ?? 0) + 1;
+    }
+    let femaleOffense = 0;
+    let femaleDefense = 0;
+    for (const p of pendingSquadPlayers) {
+      if (!isFemale(p.gender)) continue;
+      if (unitOf(p.position) === "offense") femaleOffense++;
+      else femaleDefense++;
+    }
+    const familyCards: { key: string; label: string }[] = [
+      { key: "qb_m", label: "Male QB" },
+      { key: "female_starter", label: "Woman for the starting slot" },
+      { key: "rec", label: "Receivers or centers" },
+      { key: "rush", label: "Pass rusher" },
+      { key: "def", label: "Defenders" },
+    ];
     return [
       {
         key: "squad_size",
-        met: squadSizeMet,
-        value: `${mySquad.squad_size}/${mySquad.squad_max}`,
+        met: pendingSquadPlayers.length >= mySquad.squad_min,
+        value: `${pendingSquadPlayers.length}/${mySquad.squad_max}`,
         label: "Players selected",
       },
-      ...mySquad.readiness.requirements
-        .filter((req) => req.key !== "squad_size")
-        .map((req) => ({
-          key: req.key,
-          met: req.met,
-          value: `${req.have}/${req.need}`,
-          label: req.label,
-        })),
+      ...familyCards.map(({ key, label }) => ({
+        key,
+        met: (filled[key] ?? 0) >= (needed[key] ?? 0),
+        value: `${filled[key] ?? 0}/${needed[key] ?? 0}`,
+        label,
+      })),
+      {
+        key: "female_offense",
+        met: femaleOffense >= mySquad.rules.min_female_offense,
+        value: `${femaleOffense}/${mySquad.rules.min_female_offense}`,
+        label: "Women on offense",
+      },
+      {
+        key: "female_defense",
+        met: femaleDefense >= mySquad.rules.min_female_defense,
+        value: `${femaleDefense}/${mySquad.rules.min_female_defense}`,
+        label: "Women on defense",
+      },
       {
         key: "budget",
-        met: mySquad.bank >= 0,
-        value: formatFantasyPrice(mySquad.bank),
-        label: mySquad.bank < 0 ? "Overspent" : "Budget",
+        met: pendingBank >= 0,
+        value: formatFantasyPrice(pendingBank),
+        label: pendingBank < 0 ? "Overspent" : "Budget",
       },
     ];
-  }, [mySquad]);
+  }, [mySquad, pendingSquadPlayers, pendingBank]);
 
   // Pitch view draws the 14 starting slots of the LIVE, published lineup —
-  // a pending transfer can't move anyone's starting slot (that's Pick
-  // Team's job, after confirming), but a staged sell must still clear that
-  // player's slot immediately so the pitch reflects what's been staged,
-  // not what's still in the database. Anyone else owned renders as avatar
-  // tokens under the FANTASY end zone instead, same as Pick Team's
-  // substitutes row — staged sells drop out of that row too.
-  const pendingLineupPicks = useMemo(
-    () => (currentLineup?.picks ?? []).filter((p) => !sellSet.has(p.player_id)),
-    [currentLineup, sellSet],
+  // a pending transfer can't move anyone's starting slot for real (that's
+  // Pick Team's job, after confirming), but the manager still needs to see
+  // what they just staged: a sold starter's slot clears immediately, and a
+  // signing staged for that exact slot (via the empty-slot "+" or Select
+  // Replacement) renders there as a preview instead of leaving it looking
+  // empty. Anyone else owned, plus any other staged signing, renders as
+  // avatar tokens under the FANTASY end zone instead, same as Pick Team's
+  // substitutes row.
+  const stagedSlotPicks = useMemo<FantasyLineupPick[]>(
+    () =>
+      pendingTransfers.buys.flatMap((buy) => {
+        const slot = buySlotAssignments[buy.player_id];
+        if (!slot) return [];
+        return [
+          {
+            slot,
+            player_id: buy.player_id,
+            player_name: buy.player_name,
+            player_image: buy.player_image,
+            position: buy.position,
+            gender: buy.gender,
+            team_id: buy.team_id,
+            team_name: buy.team_name,
+            team_short_name: buy.team_short_name,
+            team_logo: buy.team_logo,
+            purchase_price: buy.price,
+            current_price: buy.price,
+            points: 0,
+          },
+        ];
+      }),
+    [pendingTransfers.buys, buySlotAssignments],
   );
+  const pendingLineupPicks = useMemo(() => {
+    const stagedSlots = new Set(stagedSlotPicks.map((p) => p.slot));
+    const base = (currentLineup?.picks ?? []).filter(
+      (p) => !sellSet.has(p.player_id) && !stagedSlots.has(p.slot),
+    );
+    return [...base, ...stagedSlotPicks];
+  }, [currentLineup, sellSet, stagedSlotPicks]);
   const startingIds = useMemo(
     () => new Set((currentLineup?.picks ?? []).map((p) => p.player_id)),
     [currentLineup],
@@ -635,23 +867,120 @@ export function FantasyTransfers() {
       ),
     [mySquad, startingIds, sellSet],
   );
+  // Staged signings that weren't picked for a specific slot (Player
+  // Selection, Auto Pick) show up here instead — unplaced, same as a
+  // freshly-confirmed signing would be until Pick Team gives them one.
+  const pendingBenchSignings = useMemo(
+    () => pendingTransfers.buys.filter((b) => !buySlotAssignments[b.player_id]),
+    [pendingTransfers.buys, buySlotAssignments],
+  );
   const pitchBench = useMemo(
-    () =>
-      benchPlayers.map((p) => ({
+    () => [
+      ...benchPlayers.map((p) => ({
         playerId: p.player_id,
         name: p.name,
         image: p.image || playerMetadataLookup.get(p.player_id)?.image || undefined,
         position: p.position,
         gender: p.gender,
       })),
-    [benchPlayers, playerMetadataLookup],
+      ...pendingBenchSignings.map((b) => ({
+        playerId: b.player_id,
+        name: b.player_name,
+        image: b.player_image,
+        position: b.position,
+        gender: b.gender,
+      })),
+    ],
+    [benchPlayers, playerMetadataLookup, pendingBenchSignings],
   );
 
   // The pitch's own profile panel — starters and bench players alike open
-  // here, view-only: no replace/substitute action, since Transfers no
-  // longer edits lineup slots.
+  // here. Remove stages a sell for either; a starter (one with a `slot`)
+  // also gets Select Replacement, which stages that same sell plus a buy
+  // of whoever gets picked next, in one step. Neither touches the
+  // published lineup itself — placing the new signing into a starting
+  // slot is still done on Pick Team, after confirming.
   const [inspectingPlayer, setInspectingPlayer] =
     useState<FantasyPlayerModalData | null>(null);
+
+  // Fill Slot / Select Replacement — the whole market, independent of
+  // whatever Player Selection's own filters are set to, narrowed to
+  // whoever's eligible for the slot (or, when replacing a starter, for
+  // that exact slot's position + gender rule).
+  interface SquadPickerTarget {
+    title: string;
+    /** The slot being filled, so the signing can be previewed there on the
+     *  pitch the moment it's picked, instead of staying an empty "+". */
+    slot: FantasySlot;
+    /** Set when swapping someone out, so picking a replacement also stages
+     *  their sale; omitted when the slot was simply empty to begin with. */
+    replacingPlayerId?: string;
+    eligible: (p: FantasyPlayerListItem) => boolean;
+  }
+  const [pickerTarget, setPickerTarget] = useState<SquadPickerTarget | null>(
+    null,
+  );
+  const [pickerSearch, setPickerSearch] = useState("");
+
+  const { data: fullMarketData } = useQuery({
+    queryKey: ["fantasyFullPlayerMarket", season?.id],
+    queryFn: () =>
+      season?.id
+        ? fantasyCoreApi.listPlayerMarket(season.id, { limit: 500 })
+        : Promise.resolve({ data: [], total: 0, total_pages: 0 }),
+    enabled: !!season?.id,
+    staleTime: 5 * 60 * 1000,
+  });
+  const fullMarketPlayers = useMemo(
+    () => fullMarketData?.data ?? [],
+    [fullMarketData],
+  );
+
+  const closePicker = () => {
+    setPickerTarget(null);
+    setPickerSearch("");
+  };
+
+  // The replaced player hasn't been staged as sold (or, for a staged
+  // signing being swapped out again, un-bought) yet at the moment this
+  // picker is open, so that money isn't back in pendingBank yet either —
+  // added back here just for what this picker can afford.
+  const pickerBank = useMemo(() => {
+    if (!pickerTarget?.replacingPlayerId) return pendingBank;
+    const stagedBuy = pendingTransfers.buys.find(
+      (b) => b.player_id === pickerTarget.replacingPlayerId,
+    );
+    if (stagedBuy) return pendingBank + stagedBuy.price;
+    const replacing = mySquad?.players.find(
+      (p) => p.player_id === pickerTarget.replacingPlayerId,
+    );
+    return pendingBank + (replacing?.sell_price ?? 0);
+  }, [pickerTarget, pendingBank, mySquad, pendingTransfers.buys]);
+
+  const pickerPlayers = useMemo(() => {
+    if (!pickerTarget) return [];
+    const q = pickerSearch.trim().toLowerCase();
+    return fullMarketPlayers.filter(
+      (p) =>
+        p.price > 0 &&
+        !pendingOwnedIds.has(p.player_id) &&
+        pickerTarget.eligible(p) &&
+        (!q || p.player_name.toLowerCase().includes(q)),
+    );
+  }, [pickerTarget, fullMarketPlayers, pendingOwnedIds, pickerSearch]);
+
+  const pickFromPicker = (player: FantasyPlayerListItem) => {
+    if (!pickerTarget) return;
+    if (pickerTarget.replacingPlayerId) {
+      stageSellById(pickerTarget.replacingPlayerId);
+    }
+    stageBuy(player);
+    setBuySlotAssignments((prev) => ({
+      ...prev,
+      [player.player_id]: pickerTarget.slot,
+    }));
+    closePicker();
+  };
 
   // Market closed detection — buying and selling both spend out of the bank,
   // so both pause while a match day is being played.
@@ -1010,65 +1339,6 @@ export function FantasyTransfers() {
                 </div>
               </div>
 
-              {/* Pending Transfers — the staged batch, each line revertible
-                  on its own, with the one action that actually spends
-                  anything: Confirm. */}
-              {hasPendingChanges && (
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm min-w-0">
-                  <div className="p-5 md:p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3 flex-wrap">
-                    <h2 className="text-lg font-black uppercase tracking-tight text-sffl-navy dark:text-white inline-flex items-center gap-2">
-                      <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden="true" />
-                      Pending Transfers
-                    </h2>
-                    <Button
-                      variant="primary"
-                      shape="square"
-                      icon={CheckCircleIcon}
-                      disabled={!canConfirm || confirmTransfersMutation.isPending}
-                      title={confirmBlockedReason ?? undefined}
-                      onClick={() => setShowConfirmDialog(true)}
-                    >
-                      Confirm Transfers
-                    </Button>
-                  </div>
-
-                  <div className="p-4 md:p-5 space-y-2">
-                    {pendingTransfers.sells.map((playerId) => {
-                      const player = mySquad.players.find(
-                        (p) => p.player_id === playerId,
-                      );
-                      if (!player) return null;
-                      return (
-                        <PendingTransferRow
-                          key={`out-${playerId}`}
-                          kind="out"
-                          name={player.name}
-                          amount={player.sell_price}
-                          disabled={confirmTransfersMutation.isPending}
-                          onRevert={() => revertSell(playerId)}
-                        />
-                      );
-                    })}
-                    {pendingTransfers.buys.map((player) => (
-                      <PendingTransferRow
-                        key={`in-${player.player_id}`}
-                        kind="in"
-                        name={player.player_name}
-                        amount={player.price}
-                        disabled={confirmTransfersMutation.isPending}
-                        onRevert={() => revertBuy(player.player_id)}
-                      />
-                    ))}
-                  </div>
-
-                  {confirmBlockedReason && (
-                    <p className="px-4 md:px-5 pb-4 md:pb-5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                      {confirmBlockedReason}
-                    </p>
-                  )}
-                </div>
-              )}
-
               {/* Your Squad */}
               <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm min-w-0">
                 <div className="p-5 md:p-6 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1105,8 +1375,9 @@ export function FantasyTransfers() {
                 {/* Readiness rules — one small card per rule, wrapping onto
                     further lines rather than scrolling. Solid green or red
                     fill, not just the text, so met/not-met reads at a
-                    glance. These are your CONFIRMED squad's numbers, not
-                    the pending batch above. */}
+                    glance. Computed from the PENDING squad, so staging a
+                    sell or a signing moves these immediately rather than
+                    waiting for Confirm Transfers. */}
                 <div className="flex flex-wrap gap-2 p-4 md:p-5 border-b border-gray-200 dark:border-gray-700">
                   {readinessCards.map((card) => {
                     const tone = readinessTone(card.met);
@@ -1129,12 +1400,6 @@ export function FantasyTransfers() {
                     );
                   })}
                 </div>
-                {hasPendingChanges && (
-                  <p className="px-4 md:px-5 pt-3 text-[11px] text-gray-500 dark:text-gray-400">
-                    These numbers are your confirmed squad — they'll update once
-                    you confirm the pending transfers above.
-                  </p>
-                )}
 
                 {mySquad.players.length === 0 && pendingSquadPlayers.length === 0 ? (
                   <div className="p-6 text-center text-xs text-gray-500 dark:text-gray-400">
@@ -1158,6 +1423,23 @@ export function FantasyTransfers() {
                             ? (playerId) => stageSellById(playerId)
                             : undefined
                         }
+                        onEmptySlotClick={
+                          mySquad.market_open
+                            ? (slot) => {
+                                const def = SLOT_DEFINITIONS.find(
+                                  (s) => s.slot === slot,
+                                );
+                                if (!def) return;
+                                setPickerTarget({
+                                  title: `Sign a ${def.label}`,
+                                  slot,
+                                  eligible: (p) =>
+                                    positionFitsSlot(def, p.position) &&
+                                    slotGenderOk(def, p.gender),
+                                });
+                              }
+                            : undefined
+                        }
                         onPlayerClick={(pick) =>
                           setInspectingPlayer({
                             playerId: pick.player_id,
@@ -1172,28 +1454,52 @@ export function FantasyTransfers() {
                             currentPrice: pick.current_price,
                             purchasePrice: pick.purchase_price,
                             points: pick.points,
+                            slot: pick.slot,
                           })
                         }
                         onSubstituteClick={(sub) => {
                           const sp = mySquad.players.find(
                             (p) => p.player_id === sub.playerId,
                           );
-                          if (!sp) return;
+                          if (sp) {
+                            setInspectingPlayer({
+                              playerId: sp.player_id,
+                              playerName: sp.name,
+                              playerImage:
+                                sp.image ||
+                                playerMetadataLookup.get(sp.player_id)?.image,
+                              position: sp.position,
+                              gender: sp.gender,
+                              teamName: sp.club_name,
+                              teamShortName: sp.club_short_name,
+                              teamLogo: sp.club_logo,
+                              price: sp.current_price,
+                              currentPrice: sp.current_price,
+                              purchasePrice: sp.purchase_price,
+                              ownedByPct: sp.selected_by_pct,
+                            });
+                            return;
+                          }
+                          // Not owned yet — a staged signing shown on the
+                          // bench because it wasn't picked for a specific
+                          // slot (Player Selection, Auto Pick).
+                          const staged = pendingTransfers.buys.find(
+                            (b) => b.player_id === sub.playerId,
+                          );
+                          if (!staged) return;
                           setInspectingPlayer({
-                            playerId: sp.player_id,
-                            playerName: sp.name,
-                            playerImage:
-                              sp.image ||
-                              playerMetadataLookup.get(sp.player_id)?.image,
-                            position: sp.position,
-                            gender: sp.gender,
-                            teamName: sp.club_name,
-                            teamShortName: sp.club_short_name,
-                            teamLogo: sp.club_logo,
-                            price: sp.current_price,
-                            currentPrice: sp.current_price,
-                            purchasePrice: sp.purchase_price,
-                            ownedByPct: sp.selected_by_pct,
+                            playerId: staged.player_id,
+                            playerName: staged.player_name,
+                            playerImage: staged.player_image,
+                            position: staged.position,
+                            gender: staged.gender,
+                            teamName: staged.team_name,
+                            teamShortName: staged.team_short_name,
+                            teamLogo: staged.team_logo,
+                            price: staged.price,
+                            currentPrice: staged.price,
+                            purchasePrice: staged.price,
+                            ownedByPct: staged.selected_by_pct,
                           });
                         }}
                       />
@@ -1238,6 +1544,69 @@ export function FantasyTransfers() {
                     ))}
                   </div>
                 )}
+
+                {/* Transfer actions — plain buttons under the squad view,
+                    not a card sitting on top of it, and each acts the
+                    instant it's clicked: Auto Pick and Reset only ever
+                    touch the local staged draft, and Confirm Transfers is
+                    disabled until there's an actual change staged, so none
+                    of the three needs an extra "are you sure" step. Auto
+                    Pick is for a manager who doesn't know who to sign: it
+                    fills whatever is left of the squad with the cheapest
+                    eligible players that fit the budget and club cap,
+                    preferring whichever women's-quota unit is still short.
+                    Reset discards the whole staged batch. */}
+                <div className="p-4 md:p-5 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="secondary"
+                    shape="square"
+                    icon={SparklesIcon}
+                    loading={autoPickMutation.isPending}
+                    disabled={
+                      !!marketClosed ||
+                      squadFull ||
+                      autoPickMutation.isPending ||
+                      confirmTransfersMutation.isPending
+                    }
+                    title={
+                      marketClosed ||
+                      (squadFull ? "Your squad is already full." : undefined)
+                    }
+                    onClick={() => autoPickMutation.mutate()}
+                  >
+                    Auto Pick
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    shape="square"
+                    icon={ArrowPathIcon}
+                    disabled={
+                      !hasPendingChanges ||
+                      confirmTransfersMutation.isPending ||
+                      autoPickMutation.isPending
+                    }
+                    onClick={resetPending}
+                  >
+                    Reset
+                  </Button>
+                  <Button
+                    variant="primary"
+                    shape="square"
+                    icon={CheckCircleIcon}
+                    className="ml-auto"
+                    loading={confirmTransfersMutation.isPending}
+                    disabled={!canConfirm || confirmTransfersMutation.isPending}
+                    title={confirmBlockedReason ?? undefined}
+                    onClick={() => confirmTransfersMutation.mutate()}
+                  >
+                    Confirm Transfers
+                  </Button>
+                </div>
+                {hasPendingChanges && confirmBlockedReason && (
+                  <p className="px-4 md:px-5 pb-4 md:pb-5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                    {confirmBlockedReason}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1245,8 +1614,10 @@ export function FantasyTransfers() {
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────
-                PLAYER PROFILE PANEL (pitch starters and bench alike) — view
-                only, Sell is the only action available from here.
+                PLAYER PROFILE PANEL (pitch starters and bench alike) —
+                Remove stages a sell; a starter also gets Select
+                Replacement, which opens the same Fill Slot picker below
+                pre-loaded to swap them out.
             ────────────────────────────────────────────────────────────────── */}
       <FantasyPlayerModal
         isOpen={!!inspectingPlayer}
@@ -1262,31 +1633,76 @@ export function FantasyTransfers() {
               }
             : undefined
         }
+        onSelectReplacement={
+          inspectingPlayer?.slot && mySquad?.market_open
+            ? () => {
+                const { playerId, playerName, slot } = inspectingPlayer;
+                const def = SLOT_DEFINITIONS.find((s) => s.slot === slot);
+                setInspectingPlayer(null);
+                if (!def) return;
+                setPickerTarget({
+                  title: `Replace ${playerName}`,
+                  slot: def.slot,
+                  replacingPlayerId: playerId,
+                  eligible: (p) =>
+                    positionFitsSlot(def, p.position) &&
+                    slotGenderOk(def, p.gender),
+                });
+              }
+            : undefined
+        }
       />
 
       {/* ──────────────────────────────────────────────────────────────────
-                CONFIRM TRANSFERS — the one action that actually spends
-                anything. Everything above it was reversible for free.
+                FILL SLOT / SELECT REPLACEMENT — a market search narrowed
+                to whoever's eligible, opened from an empty pitch slot's +
+                or a starter's Select Replacement. Picking someone only
+                stages it (a sell when replacing, plus the buy); nothing
+                here touches the database until Confirm Transfers.
             ────────────────────────────────────────────────────────────────── */}
-      <ConfirmDialog
-        open={showConfirmDialog}
-        title="Confirm these transfers?"
-        tone="warning"
-        icon={CheckCircleIcon}
-        confirmLabel="Confirm Transfers"
-        pending={confirmTransfersMutation.isPending}
-        body={
-          <ConfirmSummary
-            rows={[
-              ["Players out", String(pendingTransfers.sells.length)],
-              ["Players in", String(pendingTransfers.buys.length)],
-              ["Bank after", formatFantasyPrice(pendingBank)],
-            ]}
+      <Modal
+        open={!!pickerTarget}
+        onClose={closePicker}
+        position="right"
+        shape="square"
+        maxWidth="md"
+        title={pickerTarget?.title}
+      >
+        <div className="space-y-3">
+          <Input
+            type="text"
+            shape="square"
+            icon={MagnifyingGlassIcon}
+            value={pickerSearch}
+            onChange={(e) => setPickerSearch(e.target.value)}
+            placeholder="Search by player name..."
+            aria-label="Search by player name"
+            autoFocus
           />
-        }
-        onConfirm={() => confirmTransfersMutation.mutate()}
-        onCancel={() => setShowConfirmDialog(false)}
-      />
+          <div className="space-y-2">
+            {pickerPlayers.length === 0 ? (
+              <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                No eligible players match your search.
+              </p>
+            ) : (
+              pickerPlayers.map((p) => (
+                <MarketPlayerRow
+                  key={p.player_id}
+                  player={p}
+                  marketSort="points"
+                  bank={pickerBank}
+                  squadFull={!pickerTarget?.replacingPlayerId && squadFull}
+                  marketClosed={marketClosed}
+                  pending={confirmTransfersMutation.isPending}
+                  owned={false}
+                  onBuy={() => pickFromPicker(p)}
+                  onSell={() => {}}
+                />
+              ))
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* ──────────────────────────────────────────────────────────────────
                 POST-CONFIRM INFO — positioning the fourteen is Pick Team's
@@ -1655,50 +2071,3 @@ function SquadPlayerRow({
   );
 }
 
-// ─── Pending transfer row (the staged batch panel) ──────────────────────────
-
-function PendingTransferRow({
-  kind,
-  name,
-  amount,
-  disabled,
-  onRevert,
-}: {
-  /** "in" = a staged signing; "out" = a staged sale. */
-  kind: "in" | "out";
-  name: string;
-  amount: number;
-  disabled: boolean;
-  onRevert: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-gray-200 dark:border-gray-700">
-      <div className="flex items-center gap-2 min-w-0">
-        <span
-          className={`text-[10px] font-black uppercase px-2 py-0.5 shrink-0 ${
-            kind === "in"
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-              : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-          }`}
-        >
-          {kind === "in" ? "In" : "Out"}
-        </span>
-        <span className="text-sm font-bold text-gray-900 dark:text-white truncate">
-          {name}
-        </span>
-        <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
-          {kind === "in" ? "−" : "+"}
-          {formatFantasyPrice(amount)}
-        </span>
-      </div>
-      <IconButton
-        icon={ArrowUturnLeftIcon}
-        shape="circle"
-        variant="ghost"
-        disabled={disabled}
-        label={`Revert: keep ${name} ${kind === "in" ? "unsigned" : "in your squad"}`}
-        onClick={onRevert}
-      />
-    </div>
-  );
-}
