@@ -96,10 +96,10 @@ export const Landing = () => {
               ))}
             </Select>
             <Link
-              to="/news"
+              to={newsCategory ? `/news?category=${encodeURIComponent(newsCategory)}` : "/news"}
               className="text-sffl-red text-sm font-semibold hover:underline inline-flex items-center gap-1 min-h-11"
             >
-              View All News
+              {newsCategory ? "View More" : "View All News"}
               <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>

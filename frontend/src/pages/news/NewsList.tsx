@@ -1,16 +1,30 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getNews } from '../../services';
-import { Pagination, Spinner, NewsCard } from '../../components';
+import { useSearchParams } from 'react-router-dom';
+import { Pagination, Spinner, NewsCard, Select } from '../../components';
+import { NEWS_CATEGORIES } from '../../constants';
 import { NewspaperIcon } from '@heroicons/react/24/solid';
 
 export const NewsList = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const LIMIT = 9; // Grid 3x3
 
+    // The category lives in the address (?category=Transfer%20News), so the
+    // homepage can link straight to it and a filtered list can be shared.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const category = searchParams.get('category') || '';
+    const categoryOptions = category && !NEWS_CATEGORIES.includes(category) ? [...NEWS_CATEGORIES, category] : NEWS_CATEGORIES;
+
+    const changeCategory = (next: string) => {
+        setCurrentPage(1);
+        setSearchParams(next ? { category: next } : {}, { replace: true });
+    };
+
     const { data: newsData, isLoading: loading } = useQuery({
-        queryKey: ['publicNews', currentPage],
-        queryFn: () => getNews(currentPage, LIMIT),
+        queryKey: ['publicNews', currentPage, category],
+        queryFn: () => getNews(currentPage, LIMIT, undefined, category || undefined),
+        placeholderData: (prev) => prev,
     });
 
     const news = newsData?.data || [];
@@ -29,6 +43,18 @@ export const NewsList = () => {
                 <p className="text-gray-300 mt-2 text-sm md:text-lg">Latest updates from the SFFL</p>
             </div>
 
+            <div className="flex flex-wrap items-center gap-3">
+                <Select
+                    value={category}
+                    onChange={(e) => changeCategory(e.target.value)}
+                    aria-label="Filter news by category"
+                    className="w-full sm:w-64"
+                >
+                    <option value="">All news</option>
+                    {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                </Select>
+            </div>
+
             {loading && <Spinner label="Loading news…" className="py-16" />}
 
             {/* News Grid */}
@@ -44,7 +70,7 @@ export const NewsList = () => {
             {!loading && news.length === 0 && (
                 <div className="bg-gray-100 dark:bg-gray-800 p-6 sm:p-12 text-center">
                     <NewspaperIcon className="w-10 h-10 mx-auto mb-3 text-gray-400" aria-hidden="true" />
-                    <p className="text-gray-500 text-lg font-semibold">No news articles yet.</p>
+                    <p className="text-gray-500 text-lg font-semibold">{category ? `No ${category} articles yet.` : 'No news articles yet.'}</p>
                 </div>
             )}
 
