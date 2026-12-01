@@ -1,15 +1,16 @@
 package email
 
 import (
-	"fmt"
 	"strings"
 )
 
 // FantasyLineupReminderEmailData is a manager's nudge to set/finish/publish
-// their lineup before a gameweek's deadline.
+// their lineup before the next game day's deadline.
 type FantasyLineupReminderEmailData struct {
-	ManagerName    string
-	GameweekNumber int
+	ManagerName string
+	// GameDay is the date of the game day the reminder is for, e.g. "Sunday 13
+	// December". It is the email's heading.
+	GameDay string
 	// Message is the same copy sent to the bell notification, reused here so
 	// both channels always agree on what is wrong.
 	Message     string
@@ -30,5 +31,5 @@ func FantasyLineupReminderEmailHTML(d FantasyLineupReminderEmailData) string {
 </td>
 </tr>
 ` + ctaButton(d.PickTeamURL, "Set Your Lineup")
-	return emailShell("Set your fantasy lineup", "", fmt.Sprintf("Gameweek %d", d.GameweekNumber), body)
+	return emailShell("Set your fantasy lineup", "", "Game day: "+d.GameDay, body)
 }

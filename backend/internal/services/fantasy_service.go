@@ -1,6 +1,7 @@
 package services
 
 import (
+	"sort"
 	"context"
 	"errors"
 	"fmt"
@@ -660,13 +661,16 @@ func (s *FantasyService) AutoLockGameweeks(ctx context.Context) error {
 const lineupReminderLead = 24 * time.Hour
 
 // RemindIncompleteLineups nudges every manager, across every ACTIVE season,
-// whose lineup for a gameweek closing within lineupReminderLead is missing,
-// incomplete, or complete but never published (an unpublished sheet scores zero
-// exactly like an empty one — see SaveLineup's publish handling). Each team is
-// reminded at most once per gameweek: s.repo.ClaimLineupReminder is the atomic
-// claim that enforces that, shared by both the bell notification and the email
-// so neither channel can double-send on its own. Run it often; the 24-hour mark
-// is what decides when a reminder goes out, and the claim stops repeats.
+// whose lineup for the NEXT game day is missing, incomplete, or complete but
+// never published (an unpublished sheet scores zero exactly like an empty one —
+// see SaveLineup's publish handling), once that game day is within
+// lineupReminderLead of its deadline. A gameweek is one game day, and every
+// future game day already exists as a gameweek, so only a season's earliest
+// open one is considered: the rest each get their turn once they are next. Each
+// team is reminded at most once per game day: s.repo.ClaimLineupReminder is the
+// atomic claim that enforces that, shared by both the bell notification and the
+// email so neither channel can double-send on its own. Run it often; the 24-hour
+// mark decides when a reminder goes out, and the claim stops repeats.
 func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 	if s.notifService == nil {
 		return nil
@@ -677,12 +681,23 @@ func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 		return fmt.Errorf("failed to query gameweeks open for reminders: %w", err)
 	}
 
+	// Soonest deadline first, whatever order the repository returned them in.
+	sort.SliceStable(gws, func(i, j int) bool { return gws[i].Deadline.Before(gws[j].Deadline) })
+
 	var failures []error
+	nextSeen := map[string]bool{}
 	for _, gw := range gws {
-		// Too early: the deadline is still more than 24 hours away.
+		// Only the next game day of each season. If it is still more than 24
+		// hours away, so is everything after it.
+		if nextSeen[gw.SeasonID] {
+			continue
+		}
+		nextSeen[gw.SeasonID] = true
 		if time.Until(gw.Deadline) > lineupReminderLead {
 			continue
 		}
+		gameDayDate := s.gameDayDate(ctx, gw)
+		gameDay := "the game day on " + gameDayDate
 		teams, err := s.repo.ListAllActiveTeamsInSeason(ctx, gw.SeasonID)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("gameweek %d: %w", gw.Number, err))
@@ -699,11 +714,11 @@ func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 			var msg string
 			switch {
 			case resp == nil:
-				msg = fmt.Sprintf("You have not set a lineup for Gameweek %d yet. Set it before the deadline or this gameweek will score zero.", gw.Number)
+				msg = fmt.Sprintf("You have not set a lineup for %s yet. Set it before the deadline or you will score zero that day.", gameDay)
 			case !resp.Complete:
-				msg = fmt.Sprintf("Gameweek %d: %s.", gw.Number, resp.BlockingReason)
+				msg = fmt.Sprintf("Lineup for %s: %s.", gameDay, resp.BlockingReason)
 			case !resp.Published:
-				msg = fmt.Sprintf("Your lineup for Gameweek %d is complete but not published. Publish it before the deadline or this gameweek will score zero.", gw.Number)
+				msg = fmt.Sprintf("Your lineup for %s is complete but not published. Publish it before the deadline or you will score zero that day.", gameDay)
 			default:
 				continue // fully set, nothing to remind about
 			}
@@ -723,10 +738,10 @@ func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 			if s.email != nil && s.users != nil {
 				if user, uErr := s.users.GetUserByID(ctx, team.UserID); uErr == nil && user != nil && user.Email != "" {
 					html := email.FantasyLineupReminderEmailHTML(email.FantasyLineupReminderEmailData{
-						ManagerName:    user.FirstName,
-						GameweekNumber: gw.Number,
-						Message:        msg,
-						PickTeamURL:    frontendURL("/fantasy/build"),
+						ManagerName: user.FirstName,
+						GameDay:     gameDayDate,
+						Message:     msg,
+						PickTeamURL: frontendURL("/fantasy/build"),
 					})
 					if sErr := s.email.SendEmail(user.Email, "Set your fantasy lineup", html); sErr != nil {
 						log.Printf("[fantasy reminder] email to team %s user %s failed: %v", team.ID, team.UserID, sErr)
@@ -736,6 +751,20 @@ func (s *FantasyService) RemindIncompleteLineups(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// gameDayDate is the date of a gameweek's game day, e.g. "Sunday 13 December",
+// in Lagos time. The date is the first kickoff's; the deadline stands in for a
+// day with no fixtures linked yet.
+func (s *FantasyService) gameDayDate(ctx context.Context, gw domain.FantasyGameweek) string {
+	when := gw.Deadline
+	if kickoff, err := s.repo.GetEventDayFirstKickoff(ctx, gw.EventDayID); err == nil && kickoff != nil {
+		when = *kickoff
+	}
+	if loc, err := time.LoadLocation("Africa/Lagos"); err == nil {
+		when = when.In(loc)
+	}
+	return when.Format("Monday 2 January")
 }
 
 // AutoFinalizeGameweeks finds gameweeks where all match fixtures on that match

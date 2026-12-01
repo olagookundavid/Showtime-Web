@@ -44,6 +44,10 @@ type fakeFantasyRepo struct {
 	// keyed "teamID|gameweekID", set once ClaimLineupReminder succeeds for it.
 	reminderClaims map[string]bool
 
+	// kickoffs is the first kickoff of each event day, keyed by event day id;
+	// GetEventDayFirstKickoff answers nil for a day not listed (no fixtures).
+	kickoffs map[string]*time.Time
+
 	// currentGW is what GetCurrentGameweek answers — the match day in progress,
 	// or nil when nothing is.
 	currentGW *domain.FantasyGameweek
@@ -224,6 +228,10 @@ func (f *fakeFantasyRepo) GetGameweeksDueForFinalize(_ context.Context) ([]domai
 
 func (f *fakeFantasyRepo) GetGameweeksOpenForReminders(_ context.Context) ([]domain.FantasyGameweek, error) {
 	return f.openForReminders, nil
+}
+
+func (f *fakeFantasyRepo) GetEventDayFirstKickoff(_ context.Context, eventDayID string) (*time.Time, error) {
+	return f.kickoffs[eventDayID], nil
 }
 
 func (f *fakeFantasyRepo) ClaimLineupReminder(_ context.Context, teamID, gwID string) (bool, error) {
@@ -2105,20 +2113,92 @@ func TestRemindIncompleteLineups(t *testing.T) {
 		}
 	})
 
-	t.Run("a gameweek still more than 24 hours away does not stop a closer one", func(t *testing.T) {
+	t.Run("only the next game day is reminded, not the ones after it", func(t *testing.T) {
 		repo, gw, _ := remindFixture(squad)
-		later := *gw
-		later.ID, later.Number, later.Deadline = "gw-2", 2, time.Now().Add(72*time.Hour)
-		repo.openForReminders = []domain.FantasyGameweek{later, *gw} // gw closes in 2 hours
-		repo.gameweeks[later.ID] = &later
+		// Two game days both inside 24 hours, and a third weeks away. Handed over
+		// out of order on purpose: the soonest is still the one that counts.
+		second := *gw
+		second.ID, second.Number, second.EventDayID, second.Deadline = "gw-2", 2, "ed-2", time.Now().Add(20*time.Hour)
+		third := *gw
+		third.ID, third.Number, third.EventDayID, third.Deadline = "gw-3", 3, "ed-3", time.Now().Add(21*24*time.Hour)
+		repo.openForReminders = []domain.FantasyGameweek{third, second, *gw} // gw closes in 2 hours
+		for _, g := range []*domain.FantasyGameweek{&second, &third} {
+			repo.gameweeks[g.ID] = g
+		}
+		kick := func(d time.Duration) *time.Time { k := time.Now().Add(d); return &k }
+		repo.kickoffs = map[string]*time.Time{"ed-1": kick(3 * time.Hour), "ed-2": kick(21 * time.Hour)}
+		notifier := &fakeFantasyNotifier{}
+		svc := newSvc(repo, notifier, nil)
+
+		// Run twice: the second run must not reach for the next game day either.
+		for i := 0; i < 2; i++ {
+			if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if len(notifier.sent) != 1 {
+			t.Fatalf("expected exactly one reminder, for the next game day only, got %d: %+v", len(notifier.sent), notifier.sent)
+		}
+		if got := notifier.sent[0].refID; got != gw.ID {
+			t.Errorf("reminder was for gameweek %q, want the next one (%q)", got, gw.ID)
+		}
+	})
+
+	t.Run("each season gets its own next game day", func(t *testing.T) {
+		repo, gw, _ := remindFixture(squad)
+		// Season 2's next game day is inside 24 hours too, and season 1 has a
+		// later game day inside 24 hours as well, which must still be skipped.
+		other := *gw
+		other.ID, other.SeasonID, other.Deadline = "gw-other", "season-2", time.Now().Add(5*time.Hour)
+		laterSameSeason := *gw
+		laterSameSeason.ID, laterSameSeason.Number, laterSameSeason.Deadline = "gw-later", 2, time.Now().Add(22*time.Hour)
+		repo.openForReminders = []domain.FantasyGameweek{*gw, other, laterSameSeason}
+		repo.gameweeks[other.ID] = &other
+		repo.gameweeks[laterSameSeason.ID] = &laterSameSeason
 		notifier := &fakeFantasyNotifier{}
 		svc := newSvc(repo, notifier, nil)
 
 		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(notifier.sent) != 1 || !strings.Contains(notifier.sent[0].message, "Gameweek 1") {
-			t.Fatalf("expected one reminder, for Gameweek 1, got %+v", notifier.sent)
+		// The fake hands the same team to every season, so each season's next game
+		// day produces one reminder: gw-1 and gw-other, never gw-later.
+		got := map[string]bool{}
+		for _, n := range notifier.sent {
+			got[n.refID] = true
+		}
+		if len(notifier.sent) != 2 || !got[gw.ID] || !got["gw-other"] || got["gw-later"] {
+			t.Fatalf("expected reminders for %s and gw-other only, got %+v", gw.ID, notifier.sent)
+		}
+	})
+
+	t.Run("the message names the game day and its date, in Lagos time", func(t *testing.T) {
+		repo, gw, _ := remindFixture(squad)
+		// 23:30 UTC on Saturday 12 December is 00:30 on Sunday 13 December in Lagos.
+		kickoff := time.Date(2026, time.December, 12, 23, 30, 0, 0, time.UTC)
+		repo.kickoffs = map[string]*time.Time{gw.EventDayID: &kickoff}
+		notifier := &fakeFantasyNotifier{}
+		mail := &fakeFantasyEmail{}
+		svc := newSvc(repo, notifier, mail)
+
+		if err := svc.RemindIncompleteLineups(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(notifier.sent) != 1 || len(mail.sent) != 1 {
+			t.Fatalf("expected one notification and one email, got %d and %d", len(notifier.sent), len(mail.sent))
+		}
+		msg := notifier.sent[0].message
+		if !strings.Contains(msg, "the game day on Sunday 13 December") {
+			t.Errorf("message should name the game day and date, got %q", msg)
+		}
+		if strings.Contains(strings.ToLower(msg), "gameweek") {
+			t.Errorf("message should not say gameweek, got %q", msg)
+		}
+		if !strings.Contains(mail.sent[0].html, "Game day: Sunday 13 December") {
+			t.Errorf("email heading should name the game day, got %q", mail.sent[0].html)
+		}
+		if strings.Contains(strings.ToLower(mail.sent[0].html), "gameweek") {
+			t.Errorf("email should not say gameweek")
 		}
 	})
 
