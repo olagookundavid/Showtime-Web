@@ -66,11 +66,6 @@ export const Landing = () => {
         <TeamOfTheWeekModule showArchiveLink={true} />
       </section>
 
-      {/* RELIVE - YouTube Playlist Video Carousel */}
-      <section className="px-1">
-        <ReliveCarousel />
-      </section>
-
       {/* Team News — moved immediately after the hero so news is the
                 first thing visitors see below the carousel. */}
       <section className="px-1">
@@ -126,70 +121,72 @@ export const Landing = () => {
 
       {/* Commissioner's Note */}
       <section className="px-1 md:px-0">
-        <div className="max-w-2xl mx-auto">
-          {/* Commissioner's Note */}
-          <div className="bg-sffl-navy dark:bg-gray-800 text-white p-5 md:p-8 shadow-xl border border-transparent dark:border-gray-700 flex flex-col h-full relative overflow-hidden group min-h-80">
-            {/* Commissioner background image */}
-            <div className="absolute inset-0 z-0 overflow-hidden">
-              <img
-                src="https://cdn.showtimeflag.football/files/adebare-adejumo.webp"
-                alt="Adebare Adejumo - League Commissioner"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover object-top filter brightness-90 group-hover:scale-105 transition-transform duration-700 opacity-40 dark:opacity-30"
-              />
-              <div className="absolute inset-0 bg-linear-to-t from-sffl-navy via-sffl-navy/85 to-sffl-navy/70 dark:from-gray-900 dark:via-gray-900/90 dark:to-gray-900/75"></div>
-            </div>
-
-            <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-32 h-32 bg-sffl-red/10 rounded-full blur-2xl group-hover:bg-sffl-red/20 transition-all duration-700 z-10"></div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-6 relative z-10">
-              <h3 className="text-xl md:text-2xl font-black italic uppercase tracking-tighter">
-                Commissioner's <span className="text-sffl-red">Note</span>
-              </h3>
-              <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider bg-white/10 dark:bg-white/10 px-3 py-1 rounded-full border border-white/10 backdrop-blur-sm text-gray-200">
-                Adebare Adejumo
-              </span>
-            </div>
-
-            {loadingNews ? (
-              <div className="flex-1 flex justify-center items-center py-8 relative z-10 text-white">
-                <ArrowPathIcon
-                  className="w-8 h-8 animate-spin"
-                  aria-label="Loading"
-                />
-              </div>
-            ) : latestNote ? (
-              <div className="relative z-10 flex flex-col h-full">
-                <p className="text-gray-200 dark:text-gray-200 mb-8 italic flex-1 relative z-10 leading-relaxed text-sm md:text-base before:content-['\201C'] before:absolute before:-top-6 before:-left-4 before:text-7xl before:text-sffl-red/30 before:-z-10 after:content-['\201D'] after:relative after:-bottom-4 after:text-5xl after:text-sffl-red/30 after:leading-none">
-                  {latestNote.excerpt ||
-                    htmlToPlainText(latestNote.content).substring(0, 200) + "…"}
-                </p>
-                <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/10">
-                  <ButtonLink
-                    to={`/news/${latestNote.slug}`}
-                    variant="primary"
-                    size="lg"
-                    shape="square"
-                    icon={ArrowRightIcon}
-                    iconPosition="right"
-                  >
-                    Read Full Note
-                  </ButtonLink>
-                  <span className="text-xs text-gray-300 font-medium italic hidden sm:inline">
-                    — Adebare Adejumo
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="flex-1 flex items-center justify-center border-2 border-dashed border-white/10 relative z-10 backdrop-blur-xs">
-                <p className="text-gray-300 dark:text-gray-400 italic font-medium">
-                  No commissioner's note at this time.
-                </p>
-              </div>
-            )}
+        <div className="bg-sffl-navy dark:bg-gray-800 text-white p-5 md:p-8 shadow-xl border border-transparent dark:border-gray-700 flex flex-col h-full relative overflow-hidden group min-h-80">
+          {/* Commissioner background image */}
+          <div className="absolute inset-0 z-0 overflow-hidden">
+            <img
+              src="https://cdn.showtimeflag.football/files/adebare-adejumo.webp"
+              alt="Adebare Adejumo - League Commissioner"
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover object-top filter brightness-90 group-hover:scale-105 transition-transform duration-700 opacity-40 dark:opacity-30"
+            />
+            <div className="absolute inset-0 bg-linear-to-t from-sffl-navy via-sffl-navy/85 to-sffl-navy/70 dark:from-gray-900 dark:via-gray-900/90 dark:to-gray-900/75"></div>
           </div>
+
+          <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-32 h-32 bg-sffl-red/10 rounded-full blur-2xl group-hover:bg-sffl-red/20 transition-all duration-700 z-10"></div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-6 relative z-10">
+            <h3 className="text-xl md:text-2xl font-black italic uppercase tracking-tighter">
+              Commissioner's <span className="text-sffl-red">Note</span>
+            </h3>
+            <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider bg-white/10 dark:bg-white/10 px-3 py-1 rounded-full border border-white/10 backdrop-blur-sm text-gray-200">
+              Adebare Adejumo
+            </span>
+          </div>
+
+          {loadingNews ? (
+            <div className="flex-1 flex justify-center items-center py-8 relative z-10 text-white">
+              <ArrowPathIcon
+                className="w-8 h-8 animate-spin"
+                aria-label="Loading"
+              />
+            </div>
+          ) : latestNote ? (
+            <div className="relative z-10 flex flex-col h-full">
+              <p className="text-gray-200 dark:text-gray-200 mb-8 italic flex-1 relative z-10 leading-relaxed text-sm md:text-base before:content-['\201C'] before:absolute before:-top-6 before:-left-4 before:text-7xl before:text-sffl-red/30 before:-z-10 after:content-['\201D'] after:relative after:-bottom-4 after:text-5xl after:text-sffl-red/30 after:leading-none">
+                {latestNote.excerpt ||
+                  htmlToPlainText(latestNote.content).substring(0, 200) + "…"}
+              </p>
+              <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/10">
+                <ButtonLink
+                  to={`/news/${latestNote.slug}`}
+                  variant="primary"
+                  size="lg"
+                  shape="square"
+                  icon={ArrowRightIcon}
+                  iconPosition="right"
+                >
+                  Read Full Note
+                </ButtonLink>
+                <span className="text-xs text-gray-300 font-medium italic hidden sm:inline">
+                  — Adebare Adejumo
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex items-center justify-center border-2 border-dashed border-white/10 relative z-10 backdrop-blur-xs">
+              <p className="text-gray-300 dark:text-gray-400 italic font-medium">
+                No commissioner's note at this time.
+              </p>
+            </div>
+          )}
         </div>
+      </section>
+
+      {/* RELIVE - YouTube Playlist Video Carousel */}
+      <section className="px-1">
+        <ReliveCarousel />
       </section>
 
       {/* Promotional Carousel */}
