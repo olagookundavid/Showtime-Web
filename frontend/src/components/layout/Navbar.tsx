@@ -128,6 +128,14 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
                         About Us dropdown is gone — the remaining items get
                         room to breathe. */}
           <div className="hidden lg:flex items-center gap-9 xl:gap-12 uppercase font-bold text-xs xl:text-sm tracking-wide">
+            <Link
+              to="/"
+              aria-current={pathname === "/" ? "page" : undefined}
+              className={navItem(pathname === "/")}
+            >
+              Home
+            </Link>
+
             {/* League */}
             <div
               className="relative group"
@@ -275,13 +283,6 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             >
               Fantasy
             </Link>
-
-            {/* Clubs Arena is a separate app served under this same domain
-                (/arena), so this is a plain link, not a router one: the
-                browser loads it as a new page, still on this site. */}
-            <a href="/arena" className={navItem(false)}>
-              EA Sports League
-            </a>
 
             {/* Store: one link into the store layout, which holds the
                 Gameday Tickets and Showtime Store tabs. */}
