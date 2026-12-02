@@ -864,8 +864,9 @@ func SetupAuthRoutes(r *gin.RouterGroup, app *api.Application) {
 		authProtected.PUT("/profile", app.Handlers.AuthHandler.UpdateOwnProfile)
 
 		// Email verification (needed to vote in fan polls). Codes are capped per
-		// account so the mailer can't be used to spam an inbox, and confirmations
-		// are capped on top of a wrong guess burning the code.
+		// account so the mailer can't be used to spam an inbox. Confirmations are
+		// capped at 10 an hour, which is what stops the 6 digits being guessed
+		// (a wrong guess no longer burns the code).
 		authProtected.POST("/verify-email/send",
 			middlewares.WindowLimit("verification code", 5, time.Hour, middlewares.ByUser),
 			middlewares.WindowLimit("verification code", 30, time.Hour, middlewares.ByIP),

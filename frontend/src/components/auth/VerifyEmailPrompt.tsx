@@ -4,12 +4,16 @@ import toast from 'react-hot-toast';
 import { EnvelopeIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import { confirmEmailVerification, sendEmailVerificationCode } from '../../services';
 import { useAuth } from '../../contexts';
+import { useCooldown } from '../../hooks';
 import { Button, Field, Input } from '../ui';
 
 const apiError = (err: unknown, fallback: string) =>
     (axios.isAxiosError(err) && err.response?.data?.error) ||
     (axios.isAxiosError(err) && err.response?.data?.message) ||
     fallback;
+
+/** How long "send a new code" stays disabled: the email can take a minute to arrive. */
+const RESEND_WAIT_SECONDS = 60;
 
 interface VerifyEmailPromptProps {
     /** Why verification is needed, shown under the heading. */
@@ -26,6 +30,7 @@ export const VerifyEmailPrompt = ({ reason, onVerified }: VerifyEmailPromptProps
     const [sent, setSent] = useState(false);
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+    const { remaining, start: startCooldown } = useCooldown(RESEND_WAIT_SECONDS);
 
     const send = async () => {
         setBusy('send');
@@ -33,6 +38,7 @@ export const VerifyEmailPrompt = ({ reason, onVerified }: VerifyEmailPromptProps
             await sendEmailVerificationCode();
             setSent(true);
             setCode('');
+            startCooldown();
             toast.success(`Code sent to ${user?.email}`);
         } catch (err) {
             toast.error(apiError(err, 'The code could not be sent. Please try again.'));
@@ -50,7 +56,7 @@ export const VerifyEmailPrompt = ({ reason, onVerified }: VerifyEmailPromptProps
             toast.success('Email verified');
             onVerified?.();
         } catch (err) {
-            toast.error(apiError(err, 'That code did not work. Request a new one.'));
+            toast.error(apiError(err, 'That code did not work. Check it and try again, or request a new one.'));
             setCode('');
         } finally {
             setBusy(null);
@@ -106,16 +112,16 @@ export const VerifyEmailPrompt = ({ reason, onVerified }: VerifyEmailPromptProps
                                 </div>
                             </Field>
                             <p id="verify-code-hint" className="text-xs text-blue-900/70 dark:text-blue-200/70">
-                                The code expires in 15 minutes. Didn't get it? Check spam, or{' '}
+                                The code expires in 15 minutes and can take a minute to arrive. Didn't get it? Check spam, or{' '}
                                 <button
                                     type="button"
                                     onClick={send}
-                                    disabled={busy !== null}
+                                    disabled={busy !== null || remaining > 0}
                                     className="font-bold underline underline-offset-2 min-h-11 sm:min-h-0 disabled:opacity-60"
                                 >
-                                    send a new code
+                                    {remaining > 0 ? `send a new code in ${remaining}s` : 'send a new code'}
                                 </button>
-                                .
+                                . Earlier codes still work until they expire.
                             </p>
                         </form>
                     )}

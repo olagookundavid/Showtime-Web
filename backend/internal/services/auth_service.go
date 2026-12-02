@@ -198,7 +198,10 @@ const emailVerifyPurpose = "email_verify"
 // SendEmailVerificationCode emails the logged-in user a 6-digit code that proves
 // they own their address. Verified accounts are needed to vote in fan polls, so
 // one person can't vote many times through throwaway sign-ups. Requesting a new
-// code cancels any earlier one.
+// code does NOT cancel earlier ones: the first email often arrives after the
+// person has already asked again, and cancelling it made the code they typed
+// "wrong" and sent them round the loop again. Every code stays valid for its 15
+// minutes; guessing is capped by the per-account confirm limit in routes.go.
 func (s *AuthService) SendEmailVerificationCode(ctx context.Context, userID string) error {
 	user, err := s.AuthRepository.GetUserByID(ctx, userID)
 	if err != nil || user == nil {
@@ -213,7 +216,6 @@ func (s *AuthService) SendEmailVerificationCode(ctx context.Context, userID stri
 	}
 
 	emailAddr := strings.ToLower(strings.TrimSpace(user.Email))
-	_ = s.AuthRepository.InvalidateActiveOTPs(ctx, emailAddr, emailVerifyPurpose)
 	code, err := generateOTP(6)
 	if err != nil {
 		return err
@@ -233,8 +235,10 @@ func (s *AuthService) SendEmailVerificationCode(ctx context.Context, userID stri
 	return nil
 }
 
-// VerifyEmail checks the code and marks the account verified. A wrong code burns
-// the active one, so the 6 digits can't be brute-forced; the user asks for a new code.
+// VerifyEmail checks the code and marks the account verified. A wrong code does
+// not burn the real one (a typo shouldn't force another email); the 6 digits
+// can't be brute-forced because confirmations are limited to 10 an hour per
+// account (routes.go).
 func (s *AuthService) VerifyEmail(ctx context.Context, userID, code string) error {
 	user, err := s.AuthRepository.GetUserByID(ctx, userID)
 	if err != nil || user == nil {
@@ -248,8 +252,7 @@ func (s *AuthService) VerifyEmail(ctx context.Context, userID, code string) erro
 		return err
 	}
 	if !valid {
-		_ = s.AuthRepository.InvalidateActiveOTPs(ctx, emailAddr, emailVerifyPurpose)
-		return errors.New("that code is wrong or has expired — request a new one")
+		return errors.New("that code is wrong or has expired — check it, or request a new one")
 	}
 	if err := s.AuthRepository.MarkEmailVerified(ctx, userID); err != nil {
 		return err

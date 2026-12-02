@@ -1,3 +1,4 @@
+export { useCooldown } from './useCooldown';
 export { useDebounced } from './useDebounced';
 export { useHideOnScrollDown } from './useHideOnScrollDown';
 export { useIsScrolled } from './useIsScrolled';
