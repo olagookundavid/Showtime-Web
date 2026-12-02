@@ -280,7 +280,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
                 (/arena), so this is a plain link, not a router one: the
                 browser loads it as a new page, still on this site. */}
             <a href="/arena" className={navItem(false)}>
-              EA Sports League
+              E-Sports League
             </a>
 
             {/* Store: one link into the store layout, which holds the
