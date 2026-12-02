@@ -28,7 +28,7 @@ export const ArenaAdminSeasons = () => {
         accessor: 'name',
         sortable: true,
         cell: (s) => (
-          <Link to={`/admin/seasons/${s.id}`} className="font-bold text-sffl-red hover:underline">
+          <Link to={`/arena/admin/seasons/${s.id}`} className="font-bold text-sffl-red hover:underline">
             {s.name}
           </Link>
         ),
@@ -53,7 +53,7 @@ export const ArenaAdminSeasons = () => {
           <RowActions
             label={`Actions for ${s.name}`}
             actions={[
-              { label: 'Open', icon: ArrowTopRightOnSquareIcon, onSelect: () => navigate(`/admin/seasons/${s.id}`) },
+              { label: 'Open', icon: ArrowTopRightOnSquareIcon, onSelect: () => navigate(`/arena/admin/seasons/${s.id}`) },
               { label: 'Edit', icon: PencilSquareIcon, onSelect: () => setEditing(s) },
             ]}
           />
@@ -107,7 +107,7 @@ export const ArenaAdminSeasons = () => {
         <SeasonFormModal
           suggestedNumber={nextNumber}
           onClose={() => setCreating(false)}
-          onSaved={(s) => navigate(`/admin/seasons/${s.id}`)}
+          onSaved={(s) => navigate(`/arena/admin/seasons/${s.id}`)}
         />
       )}
       {editing && <SeasonFormModal season={editing} onClose={() => setEditing(null)} />}

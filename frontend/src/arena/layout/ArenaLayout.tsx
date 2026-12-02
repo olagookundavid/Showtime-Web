@@ -1,16 +1,13 @@
 import { useMemo } from 'react';
 import { ArrowLeftIcon, ArrowRightEndOnRectangleIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, DashboardShell, Select, buttonClass } from '../../components';
+import { ButtonLink, DashboardShell, Select } from '../../components';
 import { useAuth } from '../../contexts';
 import { arenaBottomNav, arenaSectionsFor } from './arenaNav';
 import { useArenaMe } from '../hooks';
 import { useArenaScope } from '../scope';
 
-/** True when Arena is being served from inside the Showtime site, where "/" is the Showtime home page. */
-const INSIDE_SHOWTIME = /(^|\.)showtimeflag\.football$|^showtime-web-omega\.vercel\.app$/.test(window.location.hostname);
-
 const BRAND = {
-  logoSrc: `${import.meta.env.BASE_URL}logo.svg`,
+  logoSrc: '/images/branding/clubs-arena-logo.svg',
   name: (
     <>
       CLUBS<span className="text-sffl-red">ARENA</span>
@@ -44,14 +41,14 @@ export const ArenaLayout = () => {
   const me = useArenaMe();
   const sections = useMemo(() => arenaSectionsFor(user, me.data), [user, me.data]);
   const badges = useMemo(
-    () => ({ '/me/contracts': me.data?.open_offers ?? 0, '/manage/transfers': me.data?.pending_releases ?? 0 }),
+    () => ({ '/arena/me/contracts': me.data?.open_offers ?? 0, '/arena/manage/transfers': me.data?.pending_releases ?? 0 }),
     [me.data],
   );
 
   return (
     <DashboardShell
       sections={sections}
-      homePath="/"
+      homePath="/arena"
       brandLabel="Pro Clubs, connected"
       navLabel="Clubs Arena"
       drawerLabel="Clubs Arena menu"
@@ -65,17 +62,13 @@ export const ArenaLayout = () => {
       plainBackground
       topBarActions={
         <>
-          {INSIDE_SHOWTIME && (
-            // A plain link: "/" must leave Arena for the Showtime site, not stay in Arena's router.
-            <a href="/" className={buttonClass('ghost', 'sm', false, '', 'light', 'square')}>
-              <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Showtime</span>
-              <span className="sr-only sm:hidden">Back to Showtime</span>
-            </a>
-          )}
+          <ButtonLink shape="square" to="/" size="sm" variant="ghost" icon={ArrowLeftIcon}>
+            <span className="hidden sm:inline">Showtime</span>
+            <span className="sr-only sm:hidden">Back to Showtime</span>
+          </ButtonLink>
           <DivisionPicker />
           {!isAuthenticated && (
-            <ButtonLink shape="square" to="/login" size="sm" variant="navy" icon={ArrowRightEndOnRectangleIcon} className="ml-2">
+            <ButtonLink shape="square" to="/arena/login" size="sm" variant="navy" icon={ArrowRightEndOnRectangleIcon} className="ml-2">
               Log in
             </ButtonLink>
           )}

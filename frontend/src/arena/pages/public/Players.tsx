@@ -61,7 +61,7 @@ export const ArenaPlayers = () => {
             {players.map((p) => (
               <li key={`${p.player_id}-${p.club_id}`}>
                 <Link
-                  to={`/players/${p.player_id}`}
+                  to={`/arena/players/${p.player_id}`}
                   className="block h-full border border-gray-200 bg-white p-4 transition-colors hover:border-sffl-red focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5"
                 >
                   <div className="flex items-center gap-3">

@@ -116,7 +116,7 @@ export const ArenaManageTeamSheets = () => {
             title="No upcoming matches"
             description="You can pick a team sheet once the organiser has scheduled your next fixture."
             action={
-              <ButtonLink shape="square" to="/matches" variant="outline">
+              <ButtonLink shape="square" to="/arena/matches" variant="outline">
                 See all matches
               </ButtonLink>
             }
@@ -182,7 +182,7 @@ export const ArenaManageTeamSheets = () => {
 
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Looking for something else? Browse the{' '}
-            <Link to="/matches" className="font-bold text-sffl-red hover:underline">
+            <Link to="/arena/matches" className="font-bold text-sffl-red hover:underline">
               full match list
             </Link>
             .

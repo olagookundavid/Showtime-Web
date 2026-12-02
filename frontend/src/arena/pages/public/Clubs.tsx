@@ -29,7 +29,7 @@ export const ArenaClubs = () => {
               return (
                 <li key={c.id}>
                   <Link
-                    to={`/clubs/${c.slug}`}
+                    to={`/arena/clubs/${c.slug}`}
                     className="block h-full border border-gray-200 bg-white p-4 transition-colors hover:border-sffl-red dark:border-white/10 dark:bg-white/5"
                   >
                     <div className="flex items-center gap-3">

@@ -161,7 +161,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        <DashboardPageHeader title="Season" subtitle="Loading the season." back={{ to: '/admin/seasons', label: 'Seasons' }} />
+        <DashboardPageHeader title="Season" subtitle="Loading the season." back={{ to: '/arena/admin/seasons', label: 'Seasons' }} />
         <Spinner label="Loading season" />
       </div>
     );
@@ -170,7 +170,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (error || !season) {
     return (
       <div className="flex flex-col gap-6">
-        <DashboardPageHeader title="Season" subtitle="This season could not be opened." back={{ to: '/admin/seasons', label: 'Seasons' }} />
+        <DashboardPageHeader title="Season" subtitle="This season could not be opened." back={{ to: '/arena/admin/seasons', label: 'Seasons' }} />
         <Panel title="Something went wrong">
           <EmptyState
             icon={TrophyIcon}
@@ -181,7 +181,7 @@ export const ArenaAdminSeasonDetail = () => {
                 <Button shape="square" variant="outline" onClick={() => refetch()}>
                   Try again
                 </Button>
-                <ButtonLink shape="square" to="/admin/seasons">All seasons</ButtonLink>
+                <ButtonLink shape="square" to="/arena/admin/seasons">All seasons</ButtonLink>
               </div>
             }
           />
@@ -206,7 +206,7 @@ export const ArenaAdminSeasonDetail = () => {
       <DashboardPageHeader
         title={season.name}
         subtitle="Set up this season's divisions, clubs and fixtures, and move it through its stages."
-        back={{ to: '/admin/seasons', label: 'Seasons' }}
+        back={{ to: '/arena/admin/seasons', label: 'Seasons' }}
         actions={
           !completed && (
             <Button shape="square" icon={PlusIcon} onClick={() => setAddingDivision(true)}>

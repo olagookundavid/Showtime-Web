@@ -7,10 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "dev:arena": "vite --mode arena",
-    "build:arena": "tsc -b && vite build --mode arena",
-    "preview:arena": "vite preview --mode arena"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

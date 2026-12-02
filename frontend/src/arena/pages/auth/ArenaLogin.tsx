@@ -12,7 +12,7 @@ export const ArenaLogin = () => {
   const [loading, setLoading] = useState(false);
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const returnUrl = useReturnUrl();
+  const returnUrl = useReturnUrl('/arena');
 
   useEffect(() => {
     if (isAuthenticated) navigate(returnUrl, { replace: true });
@@ -28,7 +28,7 @@ export const ArenaLogin = () => {
       navigate(returnUrl, { replace: true });
     } else if (result.mustReset) {
       toast.error(result.error || 'Please reset your temporary password.');
-      navigate('/forgot-password', { state: { email } });
+      navigate('/arena/forgot-password', { state: { email } });
     } else {
       toast.error(result.error || 'Those details did not match an account.');
     }
@@ -41,7 +41,7 @@ export const ArenaLogin = () => {
       footer={
         <>
           New to Clubs Arena?{' '}
-          <Link to={withReturnUrl('/signup', returnUrl)} className="font-bold text-sffl-red hover:underline">
+          <Link to={withReturnUrl('/arena/signup', returnUrl)} className="font-bold text-sffl-red hover:underline">
             Create an account
           </Link>
         </>
@@ -55,7 +55,7 @@ export const ArenaLogin = () => {
           <Input shape="square" id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <div className="text-right">
-          <Link to="/forgot-password" className="text-sm font-bold text-sffl-red hover:underline">
+          <Link to="/arena/forgot-password" className="text-sm font-bold text-sffl-red hover:underline">
             Forgot your password?
           </Link>
         </div>
