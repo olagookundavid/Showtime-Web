@@ -1,26 +1,11 @@
 import { useMemo } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ArrowLeftIcon, ArrowRightEndOnRectangleIcon, Bars3Icon, Cog6ToothIcon, UserCircleIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, DashboardUserMenu, Select, buttonClass, navLinkClass, type DashboardUserMenuLink } from '../../components';
+import { ButtonLink, DashboardUserMenu, buttonClass, navLinkClass, type DashboardUserMenuLink } from '../../components';
 import { useAuth } from '../../contexts';
-import { useArenaScope } from '../scope';
 
 /** True when Arena is being served from inside the Showtime site, where "/" is the Showtime home page. */
 const INSIDE_SHOWTIME = /(^|\.)showtimeflag\.football$|^showtime-web-omega\.vercel\.app$/.test(window.location.hostname);
-
-const DivisionPicker = () => {
-  const { divisions, divisionId, setDivisionId } = useArenaScope();
-  if (divisions.length < 2) return null;
-  return (
-    <Select shape="square" tone="dark" aria-label="Division" value={divisionId} onChange={(e) => setDivisionId(e.target.value)} className="w-28 sm:w-44">
-      {divisions.map((d) => (
-        <option key={d.id} value={d.id}>
-          {d.name}
-        </option>
-      ))}
-    </Select>
-  );
-};
 
 interface ArenaNavbarProps {
   primaryLinks: { to: string; label: string; end?: boolean }[];
@@ -29,7 +14,7 @@ interface ArenaNavbarProps {
   onLogout: () => void;
 }
 
-/** The top bar every Arena page sits under: brand, primary links, division picker and account menu — Showtime's Navbar, tailored to Arena. */
+/** The top bar every Arena page sits under: brand, primary links and account menu — Showtime's Navbar, tailored to Arena. */
 export const ArenaNavbar = ({ primaryLinks, canSeeAdmin, onOpenMenu, onLogout }: ArenaNavbarProps) => {
   const { isAuthenticated } = useAuth();
   const accountMenuLinks = useMemo<DashboardUserMenuLink[]>(() => {
@@ -68,7 +53,6 @@ export const ArenaNavbar = ({ primaryLinks, canSeeAdmin, onOpenMenu, onLogout }:
               <span>Showtime</span>
             </a>
           )}
-          <DivisionPicker />
           {isAuthenticated ? (
             <DashboardUserMenu onLogout={onLogout} links={accountMenuLinks} compact />
           ) : (
