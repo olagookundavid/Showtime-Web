@@ -12,7 +12,6 @@ import {
 } from "@heroicons/react/24/outline";
 import {
   Button,
-  DashboardPageHeader,
   DataTable,
   Spinner,
   type Column,
@@ -20,6 +19,7 @@ import {
 import { arenaApi } from "../../../services";
 import type { ArenaPlayerSeasonStats } from "../../../types";
 import {
+  ArenaPageIntro,
   Crest,
   EmptyState,
   FormBadges,
@@ -27,6 +27,9 @@ import {
   Panel,
   PitchBoard,
   PlayerFace,
+  Reveal,
+  Stagger,
+  StaggerItem,
   StatTile,
   type PitchSlot,
 } from "../../components";
@@ -125,76 +128,90 @@ export const ArenaClubProfile = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
+      <ArenaPageIntro
         title={club.name}
         subtitle="The squad, the form, and everything the club plays for."
         back={{ to: "/clubs", label: "All clubs" }}
       />
 
-      <section className="flex flex-wrap items-center gap-4 bg-sffl-navy p-5 text-white sm:p-8">
-        <Crest club={club} size="xl" />
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
-            <span className="h-px w-6 bg-sffl-red" aria-hidden="true" />
-            Pro Clubs · {club.division_name || "No division yet"}
-          </p>
-          <h2 className="mt-1 wrap-break-word text-3xl font-extrabold uppercase sm:text-5xl">
-            {club.name}
-          </h2>
-          <p className="mt-1 text-sm text-white/75">
-            {club.squad_size} {club.squad_size === 1 ? "player" : "players"}
-            {club.founded_year ? ` · Est. ${club.founded_year}` : ""}
-          </p>
-        </div>
-        <Button
-          shape="square"
-          variant={following ? "secondary" : "primary"}
-          tone="dark"
-          icon={following ? CheckIcon : ShieldCheckIcon}
-          loading={pending}
-          onClick={() => (following ? clear() : choose(club.id))}
-          aria-pressed={following}
-        >
-          {following ? "Following as my club" : "Follow as my club"}
-        </Button>
-      </section>
+      <Reveal>
+        <section className="flex flex-wrap items-center gap-4 bg-sffl-navy p-5 text-white sm:p-8">
+          <Crest club={club} size="xl" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
+              <span className="h-px w-6 bg-sffl-red" aria-hidden="true" />
+              Pro Clubs · {club.division_name || "No division yet"}
+            </p>
+            <h2 className="mt-1 wrap-break-word text-3xl font-extrabold uppercase sm:text-5xl">
+              {club.name}
+            </h2>
+            <p className="mt-1 text-sm text-white/75">
+              {club.squad_size} {club.squad_size === 1 ? "player" : "players"}
+              {club.founded_year ? ` · Est. ${club.founded_year}` : ""}
+            </p>
+          </div>
+          <Button
+            shape="square"
+            variant={following ? "secondary" : "primary"}
+            tone="dark"
+            icon={following ? CheckIcon : ShieldCheckIcon}
+            loading={pending}
+            onClick={() => (following ? clear() : choose(club.id))}
+            aria-pressed={following}
+          >
+            {following ? "Following as my club" : "Follow as my club"}
+          </Button>
+        </section>
+      </Reveal>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="League position"
-          value={standing ? ordinal(standing.rank) : "-"}
-          note={club.division_name}
-          icon={TrophyIcon}
-        />
-        <StatTile
-          label="Points"
-          value={standing?.points ?? 0}
-          note={
-            standing
-              ? `${standing.won} wins, ${standing.drawn} draws, ${standing.lost} losses`
-              : undefined
-          }
-          icon={StarIcon}
-        />
-        <StatTile
-          label="Goals scored"
-          value={standing?.gf ?? 0}
-          note={
-            standing
-              ? `${standing.gd > 0 ? "+" : ""}${standing.gd} goal difference`
-              : undefined
-          }
-          icon={ChartBarIcon}
-        />
-        <StatTile
-          label="Squad size"
-          value={club.squad_size}
-          note="Registered players"
-          icon={UserGroupIcon}
-        />
-      </div>
+      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StaggerItem>
+          <StatTile
+            label="League position"
+            value={standing ? ordinal(standing.rank) : "-"}
+            note={club.division_name}
+            icon={TrophyIcon}
+            accent="gold"
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Points"
+            value={standing?.points ?? 0}
+            note={
+              standing
+                ? `${standing.won} wins, ${standing.drawn} draws, ${standing.lost} losses`
+                : undefined
+            }
+            icon={StarIcon}
+            accent="gold"
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Goals scored"
+            value={standing?.gf ?? 0}
+            note={
+              standing
+                ? `${standing.gd > 0 ? "+" : ""}${standing.gd} goal difference`
+                : undefined
+            }
+            icon={ChartBarIcon}
+            accent="gold"
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Squad size"
+            value={club.squad_size}
+            note="Registered players"
+            icon={UserGroupIcon}
+            accent="gold"
+          />
+        </StaggerItem>
+      </Stagger>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Reveal className="grid gap-6 lg:grid-cols-2">
         <Panel title="Starting XI" className="min-w-0">
           {xi && formation ? (
             <>
@@ -242,18 +259,20 @@ export const ArenaClubProfile = () => {
             )}
           </Panel>
         </div>
-      </div>
+      </Reveal>
 
-      <Panel title="Squad statistics" flush>
-        <DataTable
-          data={squad.length ? squad : NO_SQUAD}
-          columns={columns}
-          searchable={false}
-          paginated={false}
-          getRowId={(p) => p.player_id}
-          emptyMessage="No players registered yet."
-        />
-      </Panel>
+      <Reveal>
+        <Panel title="Squad statistics" flush>
+          <DataTable
+            data={squad.length ? squad : NO_SQUAD}
+            columns={columns}
+            searchable={false}
+            paginated={false}
+            getRowId={(p) => p.player_id}
+            emptyMessage="No players registered yet."
+          />
+        </Panel>
+      </Reveal>
     </div>
   );
 };

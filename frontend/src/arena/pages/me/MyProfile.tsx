@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { DocumentTextIcon, PencilSquareIcon, ShieldCheckIcon, Squares2X2Icon, UserCircleIcon } from '@heroicons/react/24/outline';
-import { Button, ButtonLink, DashboardPageHeader, Field, Input, Modal, Select, Spinner } from '../../../components';
+import { Button, ButtonLink, Field, Input, Modal, Select, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMyPlayerInput, ArenaPlayer, ArenaPlatform } from '../../../types';
-import { Crest, EmptyState, Panel, PlayerFace } from '../../components';
+import { Crest, EmptyState, Panel, PlayerFace, Reveal } from '../../components';
 import { arenaKeys, useArenaMe, useDivisionClubs, useFollowedClub } from '../../hooks';
 import { errorMessage, PLATFORMS, POSITIONS } from '../../utils';
 
@@ -72,54 +72,56 @@ export const ArenaMyProfile = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="My Profile" subtitle="Your player profile, the club you follow, and what is waiting for you." />
-
       {!player ? (
-        <Panel title="Create your player profile">
-          <p className="mb-4 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
-            Clubs can only send contract offers to players with a profile. It takes a minute, and you can change it later.
-          </p>
-          <ProfileForm id="create-profile" value={form} onChange={setForm} onSubmit={() => save.mutate(form)} />
-          <Button shape="square" type="submit" form="create-profile" variant="navy" className="mt-5" loading={save.isPending}>
-            Create my profile
-          </Button>
-        </Panel>
-      ) : (
-        <Panel title="Player profile">
-          <div className="flex flex-wrap items-center gap-4">
-            <PlayerFace name={player.gamertag} src={player.avatar_url} size="lg" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xl font-extrabold text-sffl-navy dark:text-white">{player.gamertag}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {player.primary_position} · {PLATFORMS.find((p) => p.value === player.platform)?.label}
-                {player.ea_id ? ` · EA ID ${player.ea_id}` : ''}
-              </p>
-              <p className="mt-1 text-sm font-bold text-sffl-navy dark:text-white">
-                {player.club_id ? (
-                  <Link to={`/clubs/${player.club_slug}`} className="hover:underline">
-                    {player.club_name}{player.shirt_number ? `, number ${player.shirt_number}` : ''}
-                  </Link>
-                ) : (
-                  'Free agent: clubs can offer you a contract'
-                )}
-              </p>
-            </div>
-            <Button shape="square"
-              variant="outline"
-              size="sm"
-              icon={PencilSquareIcon}
-              onClick={() => {
-                setForm(toForm(player));
-                setEditing(true);
-              }}
-            >
-              Edit profile
+        <Reveal>
+          <Panel title="Create your player profile">
+            <p className="mb-4 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
+              Clubs can only send contract offers to players with a profile. It takes a minute, and you can change it later.
+            </p>
+            <ProfileForm id="create-profile" value={form} onChange={setForm} onSubmit={() => save.mutate(form)} />
+            <Button shape="square" type="submit" form="create-profile" variant="navy" className="mt-5" loading={save.isPending}>
+              Create my profile
             </Button>
-          </div>
-        </Panel>
+          </Panel>
+        </Reveal>
+      ) : (
+        <Reveal>
+          <Panel title="Player profile">
+            <div className="flex flex-wrap items-center gap-4">
+              <PlayerFace name={player.gamertag} src={player.avatar_url} size="lg" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xl font-extrabold text-sffl-navy dark:text-white">{player.gamertag}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {player.primary_position} · {PLATFORMS.find((p) => p.value === player.platform)?.label}
+                  {player.ea_id ? ` · EA ID ${player.ea_id}` : ''}
+                </p>
+                <p className="mt-1 text-sm font-bold text-sffl-navy dark:text-white">
+                  {player.club_id ? (
+                    <Link to={`/clubs/${player.club_slug}`} className="hover:underline">
+                      {player.club_name}{player.shirt_number ? `, number ${player.shirt_number}` : ''}
+                    </Link>
+                  ) : (
+                    'Free agent: clubs can offer you a contract'
+                  )}
+                </p>
+              </div>
+              <Button shape="square"
+                variant="outline"
+                size="sm"
+                icon={PencilSquareIcon}
+                onClick={() => {
+                  setForm(toForm(player));
+                  setEditing(true);
+                }}
+              >
+                Edit profile
+              </Button>
+            </div>
+          </Panel>
+        </Reveal>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Reveal className="grid gap-6 lg:grid-cols-2">
         <Panel title="Contract offers">
           {data && data.open_offers > 0 ? (
             <div>
@@ -167,7 +169,7 @@ export const ArenaMyProfile = () => {
             </div>
           </Panel>
         )}
-      </div>
+      </Reveal>
 
       {!player && !data?.managed_club && (
         <p className="flex items-center gap-2 text-sm text-gray-500">

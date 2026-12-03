@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowUturnLeftIcon, CalendarDaysIcon, ClipboardDocumentCheckIcon, PencilSquareIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-import { ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, RowActions, Spinner, type Column } from '../../../components';
+import { ConfirmDialog, ConfirmSummary, DataTable, RowActions, Spinner, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaReportableMatch } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge, type StatusTone } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge, type StatusTone } from '../../components';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
 
 const NO_MATCHES: ArenaReportableMatch[] = [];
@@ -116,39 +116,38 @@ export const ArenaMyResults = () => {
   if (!data?.club) {
     return (
       <div className="space-y-6">
-        <DashboardPageHeader title="Report Results" subtitle="Tell us the score of your club's matches." />
-        <Panel title="You're not on a club yet">
-          <EmptyState
-            icon={ShieldCheckIcon}
-            title="Only players and managers can report a result"
-            description="Once you sign for a club, or manage one, its matches appear here. Browse the clubs, then ask a manager for an offer."
-            action={
-              <Link to="/clubs" className="font-bold text-sffl-red underline">
-                Browse clubs
-              </Link>
-            }
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="You're not on a club yet">
+            <EmptyState
+              icon={ShieldCheckIcon}
+              title="Only players and managers can report a result"
+              description="Once you sign for a club, or manage one, its matches appear here. Browse the clubs, then ask a manager for an offer."
+              action={
+                <Link to="/clubs" className="font-bold text-sffl-red underline">
+                  Browse clubs
+                </Link>
+              }
+            />
+          </Panel>
+        </Reveal>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
-        title="Report Results"
-        subtitle={`Tell us the score of ${data.club.name}'s matches after you play them. An organiser checks each report before it counts.`}
-      />
-      <Panel title={`${data.club.name}: matches without a result`} flush>
-        <DataTable
-          data={data.matches.length ? data.matches : NO_MATCHES}
-          columns={columns}
-          searchable={false}
-          paginated={false}
-          getRowId={(m) => m.id}
-          emptyMessage="Nothing is waiting for a result. When your club has a match that needs one, it appears here."
-        />
-      </Panel>
+      <Reveal>
+        <Panel title={`${data.club.name}: matches without a result`} flush>
+          <DataTable
+            data={data.matches.length ? data.matches : NO_MATCHES}
+            columns={columns}
+            searchable={false}
+            paginated={false}
+            getRowId={(m) => m.id}
+            emptyMessage="Nothing is waiting for a result. When your club has a match that needs one, it appears here."
+          />
+        </Panel>
+      </Reveal>
       <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
         <CalendarDaysIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         Both clubs can report the same match. If your scores agree it is quick for the organiser to confirm. Goals, assists and ratings are optional.

@@ -1,4 +1,4 @@
-# Clubs Arena. Public pages are crawlable; signed-in areas are not.
+# E-Sports League. Public pages are crawlable; signed-in areas are not.
 User-agent: *
 Allow: /
 Disallow: /admin

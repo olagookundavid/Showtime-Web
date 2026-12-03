@@ -1,3 +1,4 @@
+export { ArenaPageIntro } from './ArenaPageIntro';
 export { Crest } from './Crest';
 export { DivisionGate } from './DivisionGate';
 export { EmptyState } from './EmptyState';
@@ -15,3 +16,4 @@ export { contractTone } from './contractTone';
 export type { StatusTone } from './StatusBadge';
 export { ReportsPanel } from './ReportsPanel';
 export { ResultEntryForm } from './ResultEntryForm';
+export { Reveal, Stagger, StaggerItem, useCountUp } from './motion';

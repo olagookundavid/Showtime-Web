@@ -41,7 +41,7 @@ interface DashboardShellProps {
   outletContext?: unknown;
   /** Extra top-bar controls, placed before the theme button (the player portal's notification bell). */
   topBarActions?: ReactNode;
-  /** Another product's logo and name (Clubs Arena). Showtime's when left out. */
+  /** Another product's logo and name (the E-Sports League). Showtime's when left out. */
   brand?: DashboardBrandConfig;
   /** A flat background instead of Showtime's stadium photo and red/navy tints. */
   plainBackground?: boolean;

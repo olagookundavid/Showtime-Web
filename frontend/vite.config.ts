@@ -4,13 +4,13 @@ import tailwindcss from '@tailwindcss/vite'
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
 
 /**
- * Clubs Arena is a second site built from this same folder: `vite --mode arena`
+ * The E-Sports League is a second site built from this same folder: `vite --mode arena`
  * (or `npm run dev:arena` / `build:arena`) uses arena.html as its entry and
  * public-arena/ for its static files, so nothing of Showtime ships with it and
- * nothing of Arena ships with Showtime.
+ * nothing of the E-Sports League ships with Showtime.
  *
- * Arena lives under /arena/ (base and build folder), because the Showtime site
- * forwards showtimeflag.football/arena/* to the Arena deployment (vercel.json).
+ * The E-Sports League lives under /arena/ (base and build folder), because the Showtime site
+ * forwards showtimeflag.football/arena/* to the E-Sports League deployment (vercel.json).
  * That keeps visitors on one domain, and signed in once.
  */
 const ARENA_BASE = '/arena/'

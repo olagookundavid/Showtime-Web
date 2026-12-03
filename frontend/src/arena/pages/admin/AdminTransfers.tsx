@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowsRightLeftIcon, DocumentTextIcon, XCircleIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, type Column } from '../../../components';
+import { ButtonLink, ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, type Column } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaContract, ArenaContractStatus } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge, contractTone } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge, contractTone } from '../../components';
 import { useArenaScope } from '../../scope';
 import { CONTRACT_STATUS_LABEL, errorMessage, formatDateOnly, formatNaira, squadRoleLabel } from '../../utils';
 import { TransferDetailModal } from './TransferDetailModal';
@@ -104,30 +104,30 @@ export const ArenaAdminTransfers = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Transfers" subtitle="Every contract offered this season, and where each one stands. Fees are recorded only; nothing is charged." />
-
-      <Panel title="Transfer window">
-        {season ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
-              <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                {season.name} <StatusBadge tone={season.transfer_window_open ? 'success' : 'neutral'}>{season.transfer_window_open ? 'Window open' : 'Window closed'}</StatusBadge>
-              </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {season.transfer_window_open ? 'Managers can make offers and players can sign them.' : 'Contracts can only be made or signed while the window is open.'}
-              </p>
+      <Reveal>
+        <Panel title="Transfer window">
+          {season ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  {season.name} <StatusBadge tone={season.transfer_window_open ? 'success' : 'neutral'}>{season.transfer_window_open ? 'Window open' : 'Window closed'}</StatusBadge>
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {season.transfer_window_open ? 'Managers can make offers and players can sign them.' : 'Contracts can only be made or signed while the window is open.'}
+                </p>
+              </div>
+              {canView('arena_seasons') && (
+                <ButtonLink shape="square" to={`/admin/seasons/${season.id}`} variant="secondary" icon={ArrowsRightLeftIcon}>
+                  {season.transfer_window_open ? 'Close the window' : 'Open the window'}
+                </ButtonLink>
+              )}
             </div>
-            {canView('arena_seasons') && (
-              <ButtonLink shape="square" to={`/admin/seasons/${season.id}`} variant="secondary" icon={ArrowsRightLeftIcon}>
-                {season.transfer_window_open ? 'Close the window' : 'Open the window'}
-              </ButtonLink>
-            )}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-600 dark:text-gray-400">There is no season yet, so there is no transfer window.</p>
-        )}
-        {season && !canView('arena_seasons') && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">The window is switched on the season's page, which needs Seasons access.</p>}
-      </Panel>
+          ) : (
+            <p className="text-sm text-gray-600 dark:text-gray-400">There is no season yet, so there is no transfer window.</p>
+          )}
+          {season && !canView('arena_seasons') && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">The window is switched on the season's page, which needs Seasons access.</p>}
+        </Panel>
+      </Reveal>
 
       <div className="w-full sm:max-w-xs">
         <Field label="Show" htmlFor="transfers-status">
@@ -142,22 +142,26 @@ export const ArenaAdminTransfers = () => {
       </div>
 
       {!isLoading && contracts.length === 0 && status === 'all' ? (
-        <Panel title="No contracts yet">
-          <EmptyState
-            icon={ArrowsRightLeftIcon}
-            title="No offers have been made this season"
-            description="Club managers make offers to players from their own Transfers page, while the transfer window is open. They will all appear here."
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="No contracts yet">
+            <EmptyState
+              icon={ArrowsRightLeftIcon}
+              title="No offers have been made this season"
+              description="Club managers make offers to players from their own Transfers page, while the transfer window is open. They will all appear here."
+            />
+          </Panel>
+        </Reveal>
       ) : (
-        <DataTable
-          data={contracts}
-          columns={columns}
-          loading={isLoading}
-          getRowId={(k) => k.id}
-          searchPlaceholder="Search by player or club"
-          emptyMessage={status === 'open' ? 'No offers are waiting on anyone right now.' : 'No contracts match this filter.'}
-        />
+        <Reveal>
+          <DataTable
+            data={contracts}
+            columns={columns}
+            loading={isLoading}
+            getRowId={(k) => k.id}
+            searchPlaceholder="Search by player or club"
+            emptyMessage={status === 'open' ? 'No offers are waiting on anyone right now.' : 'No contracts match this filter.'}
+          />
+        </Reveal>
       )}
 
       {viewing && <TransferDetailModal contract={viewing} onClose={() => setViewing(null)} />}

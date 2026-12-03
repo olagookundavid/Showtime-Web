@@ -13,11 +13,11 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
-import { Button, ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
+import { Button, ButtonLink, Spinner } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
-import { EmptyState, Panel, StatTile } from '../../components';
+import { EmptyState, Panel, Reveal, Stagger, StaggerItem, StatTile } from '../../components';
 import { useReportQueue } from '../../hooks';
 import { errorMessage } from '../../utils';
 import { SEASON_STATUS, isPlayed, seasonKeys } from './seasonHelpers';
@@ -147,22 +147,14 @@ export const ArenaAdminHome = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardPageHeader
-        title="Organiser Dashboard"
-        subtitle={
-          canSeasons
-            ? 'Follow the checklist to get a season running, then jump to anything you look after.'
-            : 'Jump to the parts of Clubs Arena you look after.'
-        }
-        actions={
-          canSeasons &&
-          (season ? (
-            <ButtonLink shape="square" to={seasonPath} variant="outline" icon={CalendarDaysIcon}>
-              Open {season.name}
-            </ButtonLink>
-          ) : null)
-        }
-      />
+      {canSeasons && season && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-gray-600 dark:text-gray-400">Follow the checklist to get a season running, then jump to anything you look after.</p>
+          <ButtonLink shape="square" to={seasonPath} variant="outline" icon={CalendarDaysIcon}>
+            Open {season.name}
+          </ButtonLink>
+        </div>
+      )}
 
       {canResults && pendingReports > 0 && (
         <div role="status" className="flex flex-col gap-2 border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-sky-500/30 dark:bg-sky-500/10">
@@ -179,77 +171,92 @@ export const ArenaAdminHome = () => {
       {loading ? (
         <Spinner label="Loading your season" />
       ) : loadError ? (
-        <Panel title="Season">
-          <EmptyState
-            icon={TrophyIcon}
-            title="Your season could not be loaded"
-            description={errorMessage(loadError)}
-            action={
-              <Button shape="square"
-                variant="outline"
-                onClick={() => {
-                  void seasonsQuery.refetch();
-                  void detailQuery.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            }
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="Season">
+            <EmptyState
+              icon={TrophyIcon}
+              title="Your season could not be loaded"
+              description={errorMessage(loadError)}
+              action={
+                <Button shape="square"
+                  variant="outline"
+                  onClick={() => {
+                    void seasonsQuery.refetch();
+                    void detailQuery.refetch();
+                  }}
+                >
+                  Try again
+                </Button>
+              }
+            />
+          </Panel>
+        </Reveal>
       ) : canSeasons && !season ? (
-        <Panel title="Get started">
-          <EmptyState
-            icon={TrophyIcon}
-            title="No season yet"
-            description="A season holds your divisions, clubs and fixtures. Create the first one and this page will walk you through the rest."
-            action={
-              <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
-                Create the first season
-              </ButtonLink>
-            }
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="Get started">
+            <EmptyState
+              icon={TrophyIcon}
+              title="No season yet"
+              description="A season holds your divisions, clubs and fixtures. Create the first one and this page will walk you through the rest."
+              action={
+                <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
+                  Create the first season
+                </ButtonLink>
+              }
+            />
+          </Panel>
+        </Reveal>
       ) : season ? (
         <>
-          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-            <StatTile icon={TrophyIcon} label="Season" value={SHORT_STATUS[season.status]} note={season.name} />
-            <StatTile
-              icon={ShieldCheckIcon}
-              label="Clubs"
-              value={registered ?? placed}
-              note={registered !== undefined ? `${placed} in divisions` : 'In divisions'}
-            />
-            <StatTile
-              icon={CalendarDaysIcon}
-              label="Matches played"
-              value={matchesLoaded ? `${played} / ${leagueMatches.length}` : '...'}
-              note={matchesLoaded && leagueMatches.length === 0 ? 'No fixtures yet' : 'League matches'}
-            />
-            {canTransfers && (
+          <Stagger className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+            <StaggerItem>
+              <StatTile icon={TrophyIcon} label="Season" value={SHORT_STATUS[season.status]} note={season.name} />
+            </StaggerItem>
+            <StaggerItem>
               <StatTile
-                icon={ArrowsRightLeftIcon}
-                label="Open offers"
-                value={offersQuery.data?.length ?? (offersQuery.isError ? '-' : '...')}
-                note={season.transfer_window_open ? 'Window open' : 'Window closed'}
+                icon={ShieldCheckIcon}
+                label="Clubs"
+                value={registered ?? placed}
+                note={registered !== undefined ? `${placed} in divisions` : 'In divisions'}
               />
+            </StaggerItem>
+            <StaggerItem>
+              <StatTile
+                icon={CalendarDaysIcon}
+                label="Matches played"
+                value={matchesLoaded ? `${played} / ${leagueMatches.length}` : '...'}
+                note={matchesLoaded && leagueMatches.length === 0 ? 'No fixtures yet' : 'League matches'}
+              />
+            </StaggerItem>
+            {canTransfers && (
+              <StaggerItem>
+                <StatTile
+                  icon={ArrowsRightLeftIcon}
+                  label="Open offers"
+                  value={offersQuery.data?.length ?? (offersQuery.isError ? '-' : '...')}
+                  note={season.transfer_window_open ? 'Window open' : 'Window closed'}
+                />
+              </StaggerItem>
             )}
-          </div>
+          </Stagger>
 
           {finished ? (
-            <Panel title="Season complete">
-              <EmptyState
-                icon={TrophyIcon}
-                title={`${season.name} is finished`}
-                description="Its tables and results are final. Create the next season when you are ready to start again."
-                action={
-                  <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
-                    Create the next season
-                  </ButtonLink>
-                }
-              />
-            </Panel>
+            <Reveal>
+              <Panel title="Season complete">
+                <EmptyState
+                  icon={TrophyIcon}
+                  title={`${season.name} is finished`}
+                  description="Its tables and results are final. Create the next season when you are ready to start again."
+                  action={
+                    <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
+                      Create the next season
+                    </ButtonLink>
+                  }
+                />
+              </Panel>
+            </Reveal>
           ) : (
+            <Reveal>
             <Panel title="Setup checklist">
               <p className="-mt-2 mb-4 text-sm text-gray-600 dark:text-gray-400" aria-live="polite">
                 {doneCount} of {steps.length} steps done for {season.name}.
@@ -303,29 +310,32 @@ export const ArenaAdminHome = () => {
                 })}
               </ol>
             </Panel>
+            </Reveal>
           )}
         </>
       ) : null}
 
       {links.length > 0 && (
-        <Panel title="Quick links">
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {links.map((l) => (
-              <li key={l.to}>
-                <Link
-                  to={l.to}
-                  className="flex min-h-11 items-center gap-3 border border-gray-200 p-4 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:hover:bg-white/5"
-                >
-                  <l.icon className="h-6 w-6 shrink-0 text-sffl-red" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-extrabold text-sffl-navy dark:text-white">{l.label}</span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-400">{l.description}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <Reveal>
+          <Panel title="Quick links">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {links.map((l) => (
+                <li key={l.to}>
+                  <Link
+                    to={l.to}
+                    className="flex min-h-11 items-center gap-3 border border-gray-200 p-4 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:hover:bg-white/5"
+                  >
+                    <l.icon className="h-6 w-6 shrink-0 text-sffl-red" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold text-sffl-navy dark:text-white">{l.label}</span>
+                      <span className="block text-xs text-gray-600 dark:text-gray-400">{l.description}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </Reveal>
       )}
     </div>
   );

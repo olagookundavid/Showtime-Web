@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MagnifyingGlassIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-import { DashboardPageHeader, Field, Input } from '../../../components';
-import { Crest, DivisionGate, EmptyState } from '../../components';
+import { Field, Input } from '../../../components';
+import { Crest, DivisionGate, EmptyState, Stagger, StaggerItem } from '../../components';
 import { useDivisionClubs, useStandings } from '../../hooks';
 
 /** Every club in the division as a card with its position and points. */
@@ -15,7 +15,6 @@ export const ArenaClubs = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Clubs" subtitle="Every club in the division, with its squad, form and fixtures." />
       <Field label="Search clubs" htmlFor="club-search" className="max-w-md">
         <Input shape="square" id="club-search" icon={MagnifyingGlassIcon} placeholder="Club name" value={search} onChange={(e) => setSearch(e.target.value)} />
       </Field>
@@ -23,15 +22,16 @@ export const ArenaClubs = () => {
         {shown.length === 0 ? (
           <EmptyState icon={ShieldCheckIcon} title="No clubs found" description={search ? 'Try a different name.' : 'Clubs appear here once the organisers register them.'} />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <Stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => {
               const row = rows.get(c.id);
               return (
-                <li key={c.id}>
+                <StaggerItem key={c.id}>
                   <Link
                     to={`/clubs/${c.slug}`}
-                    className="block h-full border border-gray-200 bg-white p-4 transition-colors hover:border-sffl-red dark:border-white/10 dark:bg-white/5"
+                    className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-white/5 sm:pl-5"
                   >
+                    <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />
                     <div className="flex items-center gap-3">
                       <Crest club={c} size="lg" />
                       <div className="min-w-0">
@@ -54,10 +54,10 @@ export const ArenaClubs = () => {
                       ))}
                     </dl>
                   </Link>
-                </li>
+                </StaggerItem>
               );
             })}
-          </ul>
+          </Stagger>
         )}
       </DivisionGate>
     </div>

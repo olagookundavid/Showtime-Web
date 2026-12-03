@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline';
-import { DashboardPageHeader, Field, Input, Select } from '../../../components';
-import { DivisionGate, EmptyState, PlayerFace } from '../../components';
+import { Field, Input, Select } from '../../../components';
+import { DivisionGate, EmptyState, PlayerFace, Stagger, StaggerItem } from '../../components';
 import { useDivisionClubs, usePlayerStats } from '../../hooks';
 import type { ArenaPlayerSeasonStats } from '../../../types';
 
@@ -27,7 +27,6 @@ export const ArenaPlayers = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Player Stats" subtitle="The numbers behind the names. Find the standout performers." />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_12rem]">
         <Field label="Search players" htmlFor="player-search">
           <Input shape="square" id="player-search" icon={MagnifyingGlassIcon} placeholder="Gamertag or club" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -57,13 +56,14 @@ export const ArenaPlayers = () => {
             description={search || clubId ? 'Try another name or club.' : 'Players appear here once clubs have registered their squads.'}
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <Stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {players.map((p) => (
-              <li key={`${p.player_id}-${p.club_id}`}>
+              <StaggerItem key={`${p.player_id}-${p.club_id}`}>
                 <Link
                   to={`/players/${p.player_id}`}
-                  className="block h-full border border-gray-200 bg-white p-4 transition-colors hover:border-sffl-red focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5"
+                  className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5 sm:pl-5"
                 >
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />
                   <div className="flex items-center gap-3">
                     <PlayerFace name={p.gamertag} src={p.avatar_url} />
                     <div className="min-w-0 flex-1">
@@ -89,9 +89,9 @@ export const ArenaPlayers = () => {
                     ))}
                   </dl>
                 </Link>
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </Stagger>
         )}
       </DivisionGate>
     </div>

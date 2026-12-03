@@ -1,4 +1,4 @@
-// Clubs Arena (EA FC Pro Clubs tournament). These mirror the JSON the
+// E-Sports League (EA FC Pro Clubs tournament). These mirror the JSON the
 // /api/v1/arena endpoints return; keep them in step with backend/internal/arena.
 
 export type ArenaSeasonStatus = "setup" | "active" | "playoffs" | "completed";

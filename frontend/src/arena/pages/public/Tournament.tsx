@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDaysIcon, FlagIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
-import { DashboardPageHeader, DataTable, type Column } from '../../../components';
+import { DataTable, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
-import { Crest, DivisionGate, EmptyState, MatchRow, Panel, StatusBadge } from '../../components';
+import { Crest, DivisionGate, EmptyState, MatchRow, Panel, Reveal, Stagger, StaggerItem, StatusBadge } from '../../components';
 import { useArenaScope } from '../../scope';
 import { useBracket, useOverview } from '../../hooks';
 import { formatDateOnly, WEEKDAYS } from '../../utils';
@@ -27,22 +27,23 @@ export const ArenaTournament = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Tournament" subtitle="How the competition works, who is in it, and the road to the final." />
       <DivisionGate query={overview}>
         {season && division && (
           <>
-            <section className="bg-sffl-navy p-6 text-white sm:p-8">
-              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
-                <span className="h-px w-8 bg-sffl-red" aria-hidden="true" />
-                {season.name}
-              </p>
-              <h2 className="mt-1 text-3xl font-extrabold uppercase sm:text-5xl">Build the competition. <span className="text-sffl-gold">Win the Arena.</span></h2>
-              <p className="mt-2 text-white/75">
-                {season.starts_on ? `${formatDateOnly(season.starts_on)}${season.ends_on ? ` to ${formatDateOnly(season.ends_on)}` : ''}` : 'Dates to be announced'}
-              </p>
-            </section>
+            <Reveal>
+              <section className="bg-sffl-navy p-6 text-white sm:p-8">
+                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
+                  <span className="h-px w-8 bg-sffl-red" aria-hidden="true" />
+                  {season.name}
+                </p>
+                <h2 className="mt-1 text-3xl font-extrabold uppercase sm:text-5xl">Build the competition. <span className="text-sffl-gold">Win the Arena.</span></h2>
+                <p className="mt-2 text-white/75">
+                  {season.starts_on ? `${formatDateOnly(season.starts_on)}${season.ends_on ? ` to ${formatDateOnly(season.ends_on)}` : ''}` : 'Dates to be announced'}
+                </p>
+              </section>
+            </Reveal>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <Stagger className="grid gap-3 md:grid-cols-3">
               {[
                 {
                   icon: UserGroupIcon,
@@ -68,64 +69,82 @@ export const ArenaTournament = () => {
                         : 'This division is decided by the league table alone.',
                 },
               ].map(({ icon: Icon, label, title, text }) => (
-                <div key={label} className="border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
-                    <Icon className="h-4 w-4 text-sffl-red" aria-hidden="true" />
-                    {label}
-                  </p>
-                  <p className="mt-2 text-xl font-extrabold text-sffl-navy dark:text-white">{title}</p>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{text}</p>
-                </div>
+                <StaggerItem key={label}>
+                  <div className="border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+                      <Icon className="h-4 w-4 text-sffl-red" aria-hidden="true" />
+                      {label}
+                    </p>
+                    <p className="mt-2 text-xl font-extrabold text-sffl-navy dark:text-white">{title}</p>
+                    <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{text}</p>
+                  </div>
+                </StaggerItem>
               ))}
-            </div>
+            </Stagger>
 
             {divisions.length > 1 && (
-              <Panel title="Divisions">
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {divisions.map((d) => (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        onClick={() => setDivisionId(d.id)}
-                        aria-pressed={d.id === division.id}
-                        className={`w-full min-h-11 border p-4 text-left transition-colors ${d.id === division.id ? 'border-sffl-red bg-red-50 dark:bg-sffl-red/10' : 'border-gray-200 hover:border-sffl-red dark:border-white/10'}`}
-                      >
-                        <span className="block font-extrabold text-sffl-navy dark:text-white">{d.name}</span>
-                        <span className="block text-sm text-gray-600 dark:text-gray-400">{d.description || `${d.club_count} clubs`}</span>
-                        <span className="mt-1 block text-xs font-bold text-gray-500">{d.club_count} clubs{d.id === division.id ? ' · Showing' : ''}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
+              <Reveal>
+                <Panel title="Divisions">
+                  <ul className="grid gap-3 sm:grid-cols-2">
+                    {divisions.map((d) => (
+                      <li key={d.id}>
+                        <button
+                          type="button"
+                          onClick={() => setDivisionId(d.id)}
+                          aria-pressed={d.id === division.id}
+                          className={`w-full min-h-11 border p-4 text-left transition-colors ${d.id === division.id ? 'border-sffl-red bg-red-50 dark:bg-sffl-red/10' : 'border-gray-200 hover:border-sffl-red dark:border-white/10'}`}
+                        >
+                          <span className="block font-extrabold text-sffl-navy dark:text-white">{d.name}</span>
+                          <span className="block text-sm text-gray-600 dark:text-gray-400">{d.description || `${d.club_count} clubs`}</span>
+                          <span className="mt-1 block text-xs font-bold text-gray-500">{d.club_count} clubs{d.id === division.id ? ' · Showing' : ''}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </Reveal>
             )}
 
             {division.playoff_spots > 0 && (
-              <Panel title="The playoffs" flush>
-                {bracket.data && (bracket.data.semis.length > 0 || bracket.data.final) ? (
-                  <>
-                    {bracket.data.champion && (
-                      <p className="mx-4 mb-3 inline-flex items-center gap-2 bg-sffl-gold px-3 py-2 font-bold text-sffl-navy sm:mx-5">
-                        <TrophyIcon className="h-5 w-5" aria-hidden="true" />
-                        <Crest club={bracket.data.champion} size="sm" />
-                        {bracket.data.champion.name} are the champions
-                      </p>
-                    )}
-                    {bracket.data.semis.map((m) => <MatchRow key={m.id} match={m} />)}
-                    {bracket.data.final && <MatchRow match={bracket.data.final} />}
-                  </>
-                ) : (
-                  <EmptyState icon={FlagIcon} title="The bracket isn't set yet" description="Once every league match has a result, the top clubs go into the playoffs and the bracket appears here." />
-                )}
-              </Panel>
+              <Reveal>
+                <Panel title="The playoffs" flush accent="gold">
+                  {bracket.data && (bracket.data.semis.length > 0 || bracket.data.final) ? (
+                    <>
+                      {bracket.data.champion && (
+                        <p className="mx-4 mb-3 inline-flex items-center gap-2 bg-sffl-gold px-3 py-2 font-bold text-sffl-navy sm:mx-5">
+                          <TrophyIcon className="h-5 w-5" aria-hidden="true" />
+                          <Crest club={bracket.data.champion} size="sm" />
+                          {bracket.data.champion.name} are the champions
+                        </p>
+                      )}
+                      <Stagger>
+                        {bracket.data.semis.map((m) => (
+                          <StaggerItem key={m.id}>
+                            <MatchRow match={m} />
+                          </StaggerItem>
+                        ))}
+                        {bracket.data.final && (
+                          <StaggerItem>
+                            <MatchRow match={bracket.data.final} />
+                          </StaggerItem>
+                        )}
+                      </Stagger>
+                    </>
+                  ) : (
+                    <EmptyState icon={FlagIcon} title="The bracket isn't set yet" description="Once every league match has a result, the top clubs go into the playoffs and the bracket appears here." />
+                  )}
+                </Panel>
+              </Reveal>
             )}
           </>
         )}
       </DivisionGate>
 
-      <Panel title="All seasons" flush>
-        <DataTable data={seasons.data ?? NO_SEASONS} columns={seasonColumns} searchable={false} paginated={false} loading={seasons.isLoading} getRowId={(s) => s.id} emptyMessage="No seasons yet." compact />
-      </Panel>
+      <Reveal>
+        <Panel title="All seasons" flush>
+          <DataTable data={seasons.data ?? NO_SEASONS} columns={seasonColumns} searchable={false} paginated={false} loading={seasons.isLoading} getRowId={(s) => s.id} emptyMessage="No seasons yet." compact />
+        </Panel>
+      </Reveal>
     </div>
   );
 };

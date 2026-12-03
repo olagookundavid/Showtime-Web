@@ -51,7 +51,7 @@ const put = async <T>(url: string, body?: unknown): Promise<T> => (await api.put
 const del = async <T = { ok: boolean }>(url: string): Promise<T> => (await api.delete<T>(url)).data;
 
 /**
- * Every Clubs Arena endpoint. Public reads take an optional division id; leave it
+ * Every E-Sports League endpoint. Public reads take an optional division id; leave it
  * out for the current season's first division.
  */
 export const arenaApi = {

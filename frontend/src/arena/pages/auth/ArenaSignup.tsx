@@ -39,7 +39,7 @@ export const ArenaSignup = () => {
 
   return (
     <AuthCard
-      title="Join Clubs Arena"
+      title="Join the E-Sports League"
       subtitle="One account for your player profile, your club and your contracts."
       footer={
         <>

@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, Input, Select, Textarea, type Column } from '../../components';
+import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DataTable, Field, Input, Select, Textarea, type Column } from '../../components';
 import { arenaApi } from '../../services';
 import type { ArenaClubRef, ArenaResultForm, ArenaResultInput, ArenaResultReport, ArenaStatLine } from '../../types';
+import { ArenaPageIntro } from './ArenaPageIntro';
 import { Crest } from './Crest';
 import { Panel } from './Panel';
+import { Reveal } from './motion';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../utils';
 import { ReportsPanel } from './ReportsPanel';
 
@@ -406,7 +408,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
+      <ArenaPageIntro
         title={fixture}
         subtitle={
           reporting
@@ -438,8 +440,9 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
         </p>
       )}
 
-      <Panel title="Final score">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-6">
+      <Reveal>
+        <Panel title="Final score">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-6">
           {([['home', form.home.club, homeScore, setHomeScore], ['away', form.away.club, awayScore, setAwayScore]] as const).map(([side, club, value, set], i) => (
             <div key={side} className={`flex min-w-0 flex-col items-center gap-2 text-center ${i === 1 ? 'order-3' : 'order-1'}`}>
               <Crest club={club} size="lg" />
@@ -480,7 +483,8 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
             )}
           </div>
         )}
-      </Panel>
+        </Panel>
+      </Reveal>
 
       {forfeit ? (
         <p className="flex items-start gap-2 border border-gray-200 p-4 text-sm text-gray-700 dark:border-white/10 dark:text-gray-300">
@@ -513,11 +517,13 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
       )}
 
       {reporting && (
-        <Panel title="Anything the organiser should know?">
-          <Field label="Note (optional)" htmlFor="report-note" hint="For example, a disconnection or a dispute. 500 characters at most.">
-            <Textarea shape="square" id="report-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-        </Panel>
+        <Reveal>
+          <Panel title="Anything the organiser should know?">
+            <Field label="Note (optional)" htmlFor="report-note" hint="For example, a disconnection or a dispute. 500 characters at most.">
+              <Textarea shape="square" id="report-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+          </Panel>
+        </Reveal>
       )}
 
       <div className="space-y-3 border-t border-gray-200 pt-4 dark:border-white/10">
