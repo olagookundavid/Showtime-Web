@@ -1,8 +1,8 @@
 /*
- * Clubs Arena's look. It loads the shared base styles and brand colours
- * (sffl-navy, sffl-red, sffl-gold) as is, so Arena reads as unmistakably
+ * The E-Sports League's look. It loads the shared base styles and brand colours
+ * (sffl-navy, sffl-red, sffl-gold) as is, so it reads as unmistakably
  * Showtime rather than its own sub-brand — only the body font and a couple
- * of neutral tones are Arena's own.
+ * of neutral tones are its own.
  */
 @import "../index.css";
 

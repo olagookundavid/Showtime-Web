@@ -52,7 +52,7 @@ export type FeatureKey =
   | "vouchers"
   | "voucher_redeem"
   | "administrator_tools"
-  // Clubs Arena (the EA FC product); see backend/internal/arena.
+  // E-Sports League (the EA FC product); see backend/internal/arena.
   | "arena_seasons"
   | "arena_clubs"
   | "arena_results"

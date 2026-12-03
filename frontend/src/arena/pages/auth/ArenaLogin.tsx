@@ -40,7 +40,7 @@ export const ArenaLogin = () => {
       subtitle="Log in to manage your club, sign contracts and follow your team."
       footer={
         <>
-          New to Clubs Arena?{' '}
+          New to the E-Sports League?{' '}
           <Link to={withReturnUrl('/signup', returnUrl)} className="font-bold text-sffl-red hover:underline">
             Create an account
           </Link>

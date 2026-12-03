@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowRightIcon, CalendarDaysIcon, ExclamationTriangleIcon, UserCircleIcon } from '@heroicons/react/24/outline';
-import { Button, ButtonLink, ConfirmDialog, DashboardPageHeader, Spinner } from '../../../components';
+import { Button, ButtonLink, ConfirmDialog, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch, ArenaSheetEditor } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
 import { useArenaMe } from '../../hooks';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
 import { manageKeys } from './ContractShared';
@@ -69,12 +69,9 @@ export const ArenaManageTeamSheets = () => {
     else setChosen(id);
   };
 
-  const header = <DashboardPageHeader title="Team Sheets" subtitle="Pick your starting XI, captain and substitutes for each upcoming match." />;
-
   if (fixturesQ.isLoading) {
     return (
       <div className="space-y-6">
-        {header}
         <Spinner label="Loading your matches" />
       </div>
     );
@@ -83,23 +80,22 @@ export const ArenaManageTeamSheets = () => {
   if (fixturesQ.isError) {
     return (
       <div className="space-y-6">
-        {header}
-        <Panel title="We couldn't load your matches">
-          <EmptyState
-            icon={ExclamationTriangleIcon}
-            title="Something went wrong"
-            description={errorMessage(fixturesQ.error)}
-            action={<Button shape="square" onClick={() => fixturesQ.refetch()}>Try again</Button>}
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="We couldn't load your matches">
+            <EmptyState
+              icon={ExclamationTriangleIcon}
+              title="Something went wrong"
+              description={errorMessage(fixturesQ.error)}
+              action={<Button shape="square" onClick={() => fixturesQ.refetch()}>Try again</Button>}
+            />
+          </Panel>
+        </Reveal>
       </div>
     );
   }
 
   return (
     <div className="space-y-6 pb-mobile-nav-2x">
-      {header}
-
       {clubId && (
         <div role="status" className="flex items-start gap-3 border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
           <UserCircleIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
@@ -110,20 +106,23 @@ export const ArenaManageTeamSheets = () => {
       )}
 
       {fixtures.length === 0 ? (
-        <Panel title="Upcoming matches">
-          <EmptyState
-            icon={CalendarDaysIcon}
-            title="No upcoming matches"
-            description="You can pick a team sheet once the organiser has scheduled your next fixture."
-            action={
-              <ButtonLink shape="square" to="/matches" variant="outline">
-                See all matches
-              </ButtonLink>
-            }
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="Upcoming matches">
+            <EmptyState
+              icon={CalendarDaysIcon}
+              title="No upcoming matches"
+              description="You can pick a team sheet once the organiser has scheduled your next fixture."
+              action={
+                <ButtonLink shape="square" to="/matches" variant="outline">
+                  See all matches
+                </ButtonLink>
+              }
+            />
+          </Panel>
+        </Reveal>
       ) : (
         <>
+          <Reveal>
           <Panel title="Choose a match">
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {visible.map((m) => {
@@ -164,18 +163,21 @@ export const ArenaManageTeamSheets = () => {
               </div>
             )}
           </Panel>
+          </Reveal>
 
           {editorQ.isLoading ? (
             <Spinner label="Loading your team sheet" />
           ) : editorQ.isError || !editorQ.data ? (
-            <Panel title="We couldn't load this team sheet">
-              <EmptyState
-                icon={ExclamationTriangleIcon}
-                title="Something went wrong"
-                description={errorMessage(editorQ.error)}
-                action={<Button shape="square" onClick={() => editorQ.refetch()}>Try again</Button>}
-              />
-            </Panel>
+            <Reveal>
+              <Panel title="We couldn't load this team sheet">
+                <EmptyState
+                  icon={ExclamationTriangleIcon}
+                  title="Something went wrong"
+                  description={errorMessage(editorQ.error)}
+                  action={<Button shape="square" onClick={() => editorQ.refetch()}>Try again</Button>}
+                />
+              </Panel>
+            </Reveal>
           ) : (
             <SheetEditorView key={`${selectedId}:${clubId ?? ''}`} editor={editorQ.data} clubId={clubId} onDirtyChange={setDirty} />
           )}

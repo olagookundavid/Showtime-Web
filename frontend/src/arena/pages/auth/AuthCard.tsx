@@ -3,12 +3,12 @@ import { HeroPitchArt } from '../../components';
 
 const LOGO = `${import.meta.env.BASE_URL}logo.svg`;
 
-/** The sign-in pages' frame: the form on the left, the Clubs Arena brand on the right (full width on phones). */
+/** The sign-in pages' frame: the form on the left, the E-Sports League brand on the right (full width on phones). */
 export const AuthCard = ({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) => (
   <div className="grid min-h-dvh bg-white dark:bg-black lg:grid-cols-2">
     <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-16">
       <div className="w-full max-w-md">
-        <img src={LOGO} alt="Clubs Arena" className="mb-6 h-14 w-14 lg:hidden" />
+        <img src={LOGO} alt="E-Sports League" className="mb-6 h-14 w-14 lg:hidden" />
         <h1 className="text-3xl font-extrabold text-sffl-navy dark:text-white">{title}</h1>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{subtitle}</p>
         <div className="mt-6">{children}</div>
@@ -22,7 +22,7 @@ export const AuthCard = ({ title, subtitle, children, footer }: { title: string;
         <img src={LOGO} alt="" className="h-14 w-14" />
         <p className="mt-6 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
           <span className="h-px w-8 bg-sffl-red" aria-hidden="true" />
-          Clubs Arena
+          E-Sports League
         </p>
         <h2 className="mt-4 text-4xl font-extrabold uppercase leading-none">
           Your club. Your game. <span className="text-sffl-gold">Your glory.</span>

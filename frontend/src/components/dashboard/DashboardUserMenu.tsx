@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRightOnRectangleIcon,
@@ -6,6 +6,14 @@ import {
   ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 import { useAuth } from "../../contexts";
+
+export interface DashboardUserMenuLink {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+}
+
+const DEFAULT_LINKS: DashboardUserMenuLink[] = [{ to: "/", label: "Back to site", icon: ArrowUturnLeftIcon }];
 
 // Same item styling as RowActions' menu.
 const itemClass = (danger = false) =>
@@ -24,12 +32,23 @@ const initialsOf = (name: string) =>
     .join("");
 
 /**
- * The top bar's account dropdown: the user's name and role with a chevron, and a
- * menu holding "Back to site" and "Log out". Logging out is handed to the
- * layout, which asks for confirmation first. Closes on an outside tap, Escape,
- * Tab, and after a pick.
+ * The top bar's account dropdown: an avatar trigger (plus the user's name and
+ * role beside it, unless `compact`) and a menu holding `links` (defaults to
+ * "Back to site") then "Log out". Logging out is handed to the layout, which
+ * asks for confirmation first. Closes on an outside tap, Escape, Tab, and
+ * after a pick.
  */
-export const DashboardUserMenu = ({ onLogout }: { onLogout: () => void }) => {
+export const DashboardUserMenu = ({
+  onLogout,
+  links = DEFAULT_LINKS,
+  compact = false,
+}: {
+  onLogout: () => void;
+  /** Links shown above the separator/Log out. Defaults to "Back to site" (→ "/"); pass a different list (or []) to replace it. */
+  links?: DashboardUserMenuLink[];
+  /** Avatar + chevron only in the trigger, no name/role beside it — matches the public Navbar's account button. */
+  compact?: boolean;
+}) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -94,12 +113,14 @@ export const DashboardUserMenu = ({ onLogout }: { onLogout: () => void }) => {
         >
           {initialsOf(user.name)}
         </span>
-        <span className="hidden sm:flex flex-col items-start min-w-0 text-left leading-tight">
-          <span className="max-w-40 truncate text-sm font-bold text-sffl-navy dark:text-white transition-colors">
-            {user.name}
+        {!compact && (
+          <span className="hidden sm:flex flex-col items-start min-w-0 text-left leading-tight">
+            <span className="max-w-40 truncate text-sm font-bold text-sffl-navy dark:text-white transition-colors">
+              {user.name}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400 transition-colors">{roleLabel}</span>
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400 transition-colors">{roleLabel}</span>
-        </span>
+        )}
         <ChevronDownIcon
           aria-hidden="true"
           className={`w-4 h-4 shrink-0 text-gray-500 dark:text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
@@ -116,11 +137,13 @@ export const DashboardUserMenu = ({ onLogout }: { onLogout: () => void }) => {
             </p>
           </div>
           <div ref={menuRef} id={menuId} role="menu" aria-label="Account" onKeyDown={onMenuKeyDown}>
-            <Link role="menuitem" to="/" onClick={() => setOpen(false)} className={itemClass()}>
-              <ArrowUturnLeftIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Back to site
-            </Link>
-            <div role="separator" className="my-1 border-t border-gray-200 dark:border-gray-700" />
+            {links.map((link) => (
+              <Link key={link.to} role="menuitem" to={link.to} onClick={() => setOpen(false)} className={itemClass()}>
+                <link.icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                {link.label}
+              </Link>
+            ))}
+            {links.length > 0 && <div role="separator" className="my-1 border-t border-gray-200 dark:border-gray-700" />}
             <button
               type="button"
               role="menuitem"

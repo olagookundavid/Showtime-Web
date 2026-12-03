@@ -16,7 +16,6 @@ import {
   Button,
   ConfirmDialog,
   ConfirmSummary,
-  DashboardPageHeader,
   DataTable,
   Field,
   Input,
@@ -28,7 +27,7 @@ import {
 import { useDebounced } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaContract, ArenaPlayer } from '../../../types';
-import { EmptyState, Panel, PlayerFace, StatusBadge, contractTone } from '../../components';
+import { EmptyState, Panel, PlayerFace, Reveal, StatusBadge, contractTone } from '../../components';
 import { arenaKeys, useArenaMe } from '../../hooks';
 import {
   CONTRACT_STATUS_LABEL,
@@ -218,24 +217,25 @@ export const ArenaManageTransfers = () => {
   );
 
   const loadError = contractsQ.isError && (
-    <Panel title="We couldn't load your transfers">
-      <EmptyState
-        title="Something went wrong"
-        description={errorMessage(contractsQ.error, 'Your transfers could not be loaded. Please try again.')}
-        action={<Button shape="square" onClick={() => contractsQ.refetch()}>Try again</Button>}
-      />
-    </Panel>
+    <Reveal>
+      <Panel title="We couldn't load your transfers">
+        <EmptyState
+          title="Something went wrong"
+          description={errorMessage(contractsQ.error, 'Your transfers could not be loaded. Please try again.')}
+          action={<Button shape="square" onClick={() => contractsQ.refetch()}>Try again</Button>}
+        />
+      </Panel>
+    </Reveal>
   );
 
   const agents = agentsQ.data ?? NO_PLAYERS;
 
   return (
     <div className="space-y-6 pb-mobile-nav-2x">
-      <DashboardPageHeader
-        title="Transfers"
-        subtitle="Offer contracts to players, and answer other clubs who want one of yours."
-        actions={makeOfferButton}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-600 dark:text-gray-400">Offer contracts to players, and answer other clubs who want one of yours.</p>
+        {makeOfferButton}
+      </div>
 
       {closed && (
         <div role="status" className="flex items-start gap-3 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
@@ -259,79 +259,85 @@ export const ArenaManageTransfers = () => {
 
       {tab === 'offers' &&
         (loadError || (
-          <Panel title="Offers I've made" flush={made.length > 0 || contractsQ.isLoading}>
-            {made.length === 0 && !contractsQ.isLoading ? (
-              <EmptyState
-                icon={PaperAirplaneIcon}
-                title="You haven't made any offers yet"
-                description="Offer a contract to a free agent, or to a player at another club, to grow your squad."
-                action={makeOfferButton}
-              />
-            ) : (
-              <>
-                <div className="px-4 sm:px-5">
-                  <FeeNote />
-                </div>
-                <DataTable data={made} columns={offerColumns} getRowId={(c) => c.id} loading={contractsQ.isLoading} searchPlaceholder="Search your offers" emptyMessage="No offers found." />
-              </>
-            )}
-          </Panel>
+          <Reveal>
+            <Panel title="Offers I've made" flush={made.length > 0 || contractsQ.isLoading}>
+              {made.length === 0 && !contractsQ.isLoading ? (
+                <EmptyState
+                  icon={PaperAirplaneIcon}
+                  title="You haven't made any offers yet"
+                  description="Offer a contract to a free agent, or to a player at another club, to grow your squad."
+                  action={makeOfferButton}
+                />
+              ) : (
+                <>
+                  <div className="px-4 sm:px-5">
+                    <FeeNote />
+                  </div>
+                  <DataTable data={made} columns={offerColumns} getRowId={(c) => c.id} loading={contractsQ.isLoading} searchPlaceholder="Search your offers" emptyMessage="No offers found." />
+                </>
+              )}
+            </Panel>
+          </Reveal>
         ))}
 
       {tab === 'requests' &&
         (loadError || (
-          <Panel title="Release requests" flush={requests.length > 0 || contractsQ.isLoading}>
-            {requests.length === 0 && !contractsQ.isLoading ? (
-              <EmptyState
-                icon={UserGroupIcon}
-                title="No release requests"
-                description="When another club offers a contract to one of your players, it shows up here for you to approve or decline."
-              />
-            ) : (
-              <>
-                <p className="mb-3 px-4 text-sm text-gray-600 sm:px-5 dark:text-gray-400">
-                  These clubs want to sign players from your squad. Approving only lets the player see the offer. The decision is theirs, and they stay with you until they sign.
-                </p>
-                <DataTable data={requests} columns={requestColumns} getRowId={(c) => c.id} loading={contractsQ.isLoading} searchPlaceholder="Search requests" emptyMessage="No requests found." />
-              </>
-            )}
-          </Panel>
+          <Reveal>
+            <Panel title="Release requests" flush={requests.length > 0 || contractsQ.isLoading}>
+              {requests.length === 0 && !contractsQ.isLoading ? (
+                <EmptyState
+                  icon={UserGroupIcon}
+                  title="No release requests"
+                  description="When another club offers a contract to one of your players, it shows up here for you to approve or decline."
+                />
+              ) : (
+                <>
+                  <p className="mb-3 px-4 text-sm text-gray-600 sm:px-5 dark:text-gray-400">
+                    These clubs want to sign players from your squad. Approving only lets the player see the offer. The decision is theirs, and they stay with you until they sign.
+                  </p>
+                  <DataTable data={requests} columns={requestColumns} getRowId={(c) => c.id} loading={contractsQ.isLoading} searchPlaceholder="Search requests" emptyMessage="No requests found." />
+                </>
+              )}
+            </Panel>
+          </Reveal>
         ))}
 
       {tab === 'free' && (
-        <Panel title="Free agents" flush>
-          <div className="space-y-3 px-4 pb-3 sm:px-5">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Players with no club. They get your offer straight away. To sign someone from another club, use Make an offer and search for them.
-            </p>
-            <Field label="Search free agents" htmlFor="free-agent-search">
-              <Input shape="square"
-                id="free-agent-search"
-                icon={MagnifyingGlassIcon}
-                value={agentSearch}
-                onChange={(e) => setAgentSearch(e.target.value)}
-                placeholder="Search by gamertag"
-                autoComplete="off"
+        <Reveal>
+          <Panel title="Free agents" flush>
+            <div className="space-y-3 px-4 pb-3 sm:px-5">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Players with no club. They get your offer straight away. To sign someone from another club, use Make an offer and search for them.
+              </p>
+              <Field label="Search free agents" htmlFor="free-agent-search">
+                <Input shape="square"
+                  id="free-agent-search"
+                  icon={MagnifyingGlassIcon}
+                  value={agentSearch}
+                  onChange={(e) => setAgentSearch(e.target.value)}
+                  placeholder="Search by gamertag"
+                  autoComplete="off"
+                />
+              </Field>
+            </div>
+            {!agentsQ.isLoading && agents.length === 0 && !agentsQ.isError ? (
+              <EmptyState
+                icon={UserGroupIcon}
+                title={agentTerm ? `No free agents match "${agentTerm}"` : 'There are no free agents right now'}
+                description={agentTerm ? 'Check the spelling, or search every player with Make an offer.' : 'Players released by their clubs will appear here.'}
+                action={makeOfferButton}
               />
-            </Field>
-          </div>
-          {!agentsQ.isLoading && agents.length === 0 && !agentsQ.isError ? (
-            <EmptyState
-              icon={UserGroupIcon}
-              title={agentTerm ? `No free agents match "${agentTerm}"` : 'There are no free agents right now'}
-              description={agentTerm ? 'Check the spelling, or search every player with Make an offer.' : 'Players released by their clubs will appear here.'}
-              action={makeOfferButton}
-            />
-          ) : agentsQ.isError ? (
-            <EmptyState
-              title="Something went wrong"
-              description={errorMessage(agentsQ.error)}
-              action={<Button shape="square" onClick={() => agentsQ.refetch()}>Try again</Button>}
-            />
-          ) : (
-            <DataTable data={agents} columns={agentColumns} getRowId={(p) => p.id} loading={agentsQ.isLoading} searchable={false} emptyMessage="No free agents found." />
-          )}
-        </Panel>
+            ) : agentsQ.isError ? (
+              <EmptyState
+                title="Something went wrong"
+                description={errorMessage(agentsQ.error)}
+                action={<Button shape="square" onClick={() => agentsQ.refetch()}>Try again</Button>}
+              />
+            ) : (
+              <DataTable data={agents} columns={agentColumns} getRowId={(p) => p.id} loading={agentsQ.isLoading} searchable={false} emptyMessage="No free agents found." />
+            )}
+          </Panel>
+        </Reveal>
       )}
 
       {makeFor && (

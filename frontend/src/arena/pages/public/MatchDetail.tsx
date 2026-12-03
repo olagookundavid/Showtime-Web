@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import {
-  DashboardPageHeader,
   DataTable,
   Spinner,
   type Column,
@@ -15,7 +14,14 @@ import type {
   ArenaPlayerStat,
   ArenaSheetView,
 } from "../../../types";
-import { Crest, EmptyState, Panel, StatusBadge } from "../../components";
+import {
+  ArenaPageIntro,
+  Crest,
+  EmptyState,
+  Panel,
+  Reveal,
+  StatusBadge,
+} from "../../components";
 import { formatKickoffTime, formatLongDate, matchRound } from "../../utils";
 
 const TeamBlock = ({ club }: { club: ArenaClubRef | null }) =>
@@ -178,97 +184,105 @@ export const ArenaMatchDetail = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
+      <ArenaPageIntro
         title={`${match.home?.name ?? "To be decided"} v ${match.away?.name ?? "To be decided"}`}
         subtitle={`${match.division_name ?? ""} · ${matchRound(match)}`}
         back={{ to: "/matches", label: "All matches" }}
       />
 
-      <section className="border border-gray-200 bg-white p-5 sm:p-8 dark:border-white/10 dark:bg-white/5">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
-          <TeamBlock club={match.home} />
-          <div className="text-center">
-            <p className="tabular text-4xl font-black text-sffl-navy sm:text-6xl dark:text-white">
-              {played ? `${match.home_score} : ${match.away_score}` : "VS"}
-            </p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-gray-500">
-              {match.status === "forfeit"
-                ? "Forfeit"
-                : played
-                  ? "Full time"
-                  : match.status === "postponed"
-                    ? "Postponed"
-                    : "Upcoming"}
-            </p>
-            {winner && (
-              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                {winner} won on penalties
+      <Reveal>
+        <section className="border border-gray-200 bg-white p-5 sm:p-8 dark:border-white/10 dark:bg-white/5">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
+            <TeamBlock club={match.home} />
+            <div className="text-center">
+              <p className="tabular text-4xl font-black text-sffl-navy sm:text-6xl dark:text-white">
+                {played ? `${match.home_score} : ${match.away_score}` : "VS"}
               </p>
-            )}
-          </div>
-          <TeamBlock club={match.away} />
-        </div>
-      </section>
-
-      <Panel title="Match facts">
-        <dl className="divide-y divide-gray-100 text-sm dark:divide-white/10">
-          {[
-            ["Date", formatLongDate(match.kickoff_at)],
-            [
-              "Kick-off",
-              match.kickoff_at
-                ? `${formatKickoffTime(match.kickoff_at)} WAT`
-                : "To be confirmed",
-            ],
-            ["Competition", match.division_name ?? ""],
-            ["Round", matchRound(match)],
-            ...(played
-              ? [
-                  [
-                    "Result",
-                    match.home_score === match.away_score && !winner
-                      ? "Draw"
-                      : `${(match.home_score ?? 0) > (match.away_score ?? 0) ? match.home?.name : (match.home_score ?? 0) < (match.away_score ?? 0) ? match.away?.name : winner} win`,
-                  ],
-                ]
-              : []),
-          ].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4 py-3">
-              <dt className="text-gray-500 dark:text-gray-400">{k}</dt>
-              <dd className="text-right font-bold text-sffl-navy dark:text-white">
-                {v}
-              </dd>
+              <p className="mt-1 text-xs font-bold uppercase tracking-widest text-gray-500">
+                {match.status === "forfeit"
+                  ? "Forfeit"
+                  : played
+                    ? "Full time"
+                    : match.status === "postponed"
+                      ? "Postponed"
+                      : "Upcoming"}
+              </p>
+              {winner && (
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                  {winner} won on penalties
+                </p>
+              )}
             </div>
-          ))}
-        </dl>
-        {!played && (
-          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-            The score and match report will appear here after the result is
-            confirmed.
-          </p>
-        )}
-      </Panel>
+            <TeamBlock club={match.away} />
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <Panel title="Match facts">
+          <dl className="divide-y divide-gray-100 text-sm dark:divide-white/10">
+            {[
+              ["Date", formatLongDate(match.kickoff_at)],
+              [
+                "Kick-off",
+                match.kickoff_at
+                  ? `${formatKickoffTime(match.kickoff_at)} WAT`
+                  : "To be confirmed",
+              ],
+              ["Competition", match.division_name ?? ""],
+              ["Round", matchRound(match)],
+              ...(played
+                ? [
+                    [
+                      "Result",
+                      match.home_score === match.away_score && !winner
+                        ? "Draw"
+                        : `${(match.home_score ?? 0) > (match.away_score ?? 0) ? match.home?.name : (match.home_score ?? 0) < (match.away_score ?? 0) ? match.away?.name : winner} win`,
+                    ],
+                  ]
+                : []),
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 py-3">
+                <dt className="text-gray-500 dark:text-gray-400">{k}</dt>
+                <dd className="text-right font-bold text-sffl-navy dark:text-white">
+                  {v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {!played && (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+              The score and match report will appear here after the result is
+              confirmed.
+            </p>
+          )}
+        </Panel>
+      </Reveal>
 
       {(homeSheet || awaySheet) && (
-        <Panel title="Team sheets">
-          <div className="grid gap-6 sm:grid-cols-2">
-            <LineupList sheet={homeSheet} club={match.home} />
-            <LineupList sheet={awaySheet} club={match.away} />
-          </div>
-        </Panel>
+        <Reveal>
+          <Panel title="Team sheets">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <LineupList sheet={homeSheet} club={match.home} />
+              <LineupList sheet={awaySheet} club={match.away} />
+            </div>
+          </Panel>
+        </Reveal>
       )}
 
       {played && (query.data?.stats.length ?? 0) > 0 && (
-        <Panel title="Player stats" flush>
-          <DataTable
-            data={query.data?.stats ?? NO_STATS}
-            columns={columns}
-            searchable={false}
-            paginated={false}
-            getRowId={(s) => `${s.player_id}`}
-            compact
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="Player stats" flush>
+            <DataTable
+              data={query.data?.stats ?? NO_STATS}
+              columns={columns}
+              searchable={false}
+              paginated={false}
+              getRowId={(s) => `${s.player_id}`}
+              compact
+            />
+          </Panel>
+        </Reveal>
       )}
     </div>
   );

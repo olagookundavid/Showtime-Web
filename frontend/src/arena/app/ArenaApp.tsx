@@ -1,10 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider, ThemeProvider } from '../../contexts';
 import { ErrorBoundary, Loader, ScrollToTop } from '../../components';
 import { ArenaScopeProvider } from '../scope';
-import { ArenaLayout } from '../layout';
+import { ArenaAdminLayout, ArenaManageLayout, ArenaMeLayout, ArenaPublicLayout, ArenaShell } from '../layout';
 import { RequireFeature, RequireManager, RequireSignIn } from '../guards';
 import { ArenaLogin, ArenaSignup } from '../pages/auth';
 
@@ -51,54 +52,64 @@ const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const ArenaApp = () => (
   <ThemeProvider>
     <AuthProvider>
-      <Toaster position="top-center" toastOptions={{ style: { background: '#111923', color: '#fff' } }} />
-      <BrowserRouter basename={BASENAME}>
-        <ScrollToTop />
-        <ErrorBoundary>
-          <ArenaScopeProvider>
-            <Suspense fallback={<Loader />}>
-              <Routes>
-                <Route path="/login" element={<ArenaLogin />} />
-                <Route path="/signup" element={<ArenaSignup />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
+      <MotionConfig reducedMotion="user">
+        <Toaster position="top-center" toastOptions={{ style: { background: '#111923', color: '#fff' } }} />
+        <BrowserRouter basename={BASENAME}>
+          <ScrollToTop />
+          <ErrorBoundary>
+            <ArenaScopeProvider>
+              <Suspense fallback={<Loader />}>
+                <Routes>
+                  <Route path="/login" element={<ArenaLogin />} />
+                  <Route path="/signup" element={<ArenaSignup />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
 
-                <Route element={<ArenaLayout />}>
-                  <Route index element={<Overview />} />
-                  <Route path="matches" element={<Matches />} />
-                  <Route path="matches/:id" element={<MatchDetail />} />
-                  <Route path="standings" element={<Standings />} />
-                  <Route path="players" element={<Players />} />
-                  <Route path="players/:id" element={<PlayerProfile />} />
-                  <Route path="clubs" element={<Clubs />} />
-                  <Route path="clubs/:slug" element={<ClubProfile />} />
-                  <Route path="tournament" element={<Tournament />} />
+                  <Route element={<ArenaShell />}>
+                    <Route element={<ArenaPublicLayout />}>
+                      <Route index element={<Overview />} />
+                      <Route path="matches" element={<Matches />} />
+                      <Route path="matches/:id" element={<MatchDetail />} />
+                      <Route path="standings" element={<Standings />} />
+                      <Route path="players" element={<Players />} />
+                      <Route path="players/:id" element={<PlayerProfile />} />
+                      <Route path="clubs" element={<Clubs />} />
+                      <Route path="clubs/:slug" element={<ClubProfile />} />
+                      <Route path="tournament" element={<Tournament />} />
+                    </Route>
 
-                  <Route path="me" element={<RequireSignIn actionText="see your profile"><MyProfile /></RequireSignIn>} />
-                  <Route path="me/contracts" element={<RequireSignIn actionText="see your contract offers"><MyContracts /></RequireSignIn>} />
-                  <Route path="me/results" element={<RequireSignIn actionText="report your results"><MyResults /></RequireSignIn>} />
-                  <Route path="me/results/:matchId" element={<RequireSignIn actionText="report a result"><MyResultReport /></RequireSignIn>} />
+                    <Route element={<ArenaMeLayout />}>
+                      <Route path="me" element={<RequireSignIn actionText="see your profile"><MyProfile /></RequireSignIn>} />
+                      <Route path="me/contracts" element={<RequireSignIn actionText="see your contract offers"><MyContracts /></RequireSignIn>} />
+                      <Route path="me/results" element={<RequireSignIn actionText="report your results"><MyResults /></RequireSignIn>} />
+                      <Route path="me/results/:matchId" element={<RequireSignIn actionText="report a result"><MyResultReport /></RequireSignIn>} />
+                    </Route>
 
-                  <Route path="manage" element={<RequireManager><ManageClub /></RequireManager>} />
-                  <Route path="manage/transfers" element={<RequireManager><ManageTransfers /></RequireManager>} />
-                  <Route path="manage/teamsheets" element={<RequireManager><ManageTeamSheets /></RequireManager>} />
+                    <Route element={<ArenaManageLayout />}>
+                      <Route path="manage" element={<RequireManager><ManageClub /></RequireManager>} />
+                      <Route path="manage/transfers" element={<RequireManager><ManageTransfers /></RequireManager>} />
+                      <Route path="manage/teamsheets" element={<RequireManager><ManageTeamSheets /></RequireManager>} />
+                    </Route>
 
-                  <Route path="admin" element={<RequireFeature features={[...ARENA_FEATURES]}><AdminHome /></RequireFeature>} />
-                  <Route path="admin/seasons" element={<RequireFeature features={['arena_seasons']}><AdminSeasons /></RequireFeature>} />
-                  <Route path="admin/seasons/:id" element={<RequireFeature features={['arena_seasons']}><AdminSeasonDetail /></RequireFeature>} />
-                  <Route path="admin/clubs" element={<RequireFeature features={['arena_clubs']}><AdminClubs /></RequireFeature>} />
-                  <Route path="admin/clubs/:id" element={<RequireFeature features={['arena_clubs']}><AdminClubDetail /></RequireFeature>} />
-                  <Route path="admin/players" element={<RequireFeature features={['arena_clubs']}><AdminPlayers /></RequireFeature>} />
-                  <Route path="admin/results" element={<RequireFeature features={['arena_results']}><AdminResults /></RequireFeature>} />
-                  <Route path="admin/results/:matchId" element={<RequireFeature features={['arena_results']}><AdminResultEntry /></RequireFeature>} />
-                  <Route path="admin/transfers" element={<RequireFeature features={['arena_transfers']}><AdminTransfers /></RequireFeature>} />
+                    <Route element={<ArenaAdminLayout />}>
+                      <Route path="admin" element={<RequireFeature features={[...ARENA_FEATURES]}><AdminHome /></RequireFeature>} />
+                      <Route path="admin/seasons" element={<RequireFeature features={['arena_seasons']}><AdminSeasons /></RequireFeature>} />
+                      <Route path="admin/seasons/:id" element={<RequireFeature features={['arena_seasons']}><AdminSeasonDetail /></RequireFeature>} />
+                      <Route path="admin/clubs" element={<RequireFeature features={['arena_clubs']}><AdminClubs /></RequireFeature>} />
+                      <Route path="admin/clubs/:id" element={<RequireFeature features={['arena_clubs']}><AdminClubDetail /></RequireFeature>} />
+                      <Route path="admin/players" element={<RequireFeature features={['arena_clubs']}><AdminPlayers /></RequireFeature>} />
+                      <Route path="admin/results" element={<RequireFeature features={['arena_results']}><AdminResults /></RequireFeature>} />
+                      <Route path="admin/results/:matchId" element={<RequireFeature features={['arena_results']}><AdminResultEntry /></RequireFeature>} />
+                      <Route path="admin/transfers" element={<RequireFeature features={['arena_transfers']}><AdminTransfers /></RequireFeature>} />
+                    </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </ArenaScopeProvider>
-        </ErrorBoundary>
-      </BrowserRouter>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </ArenaScopeProvider>
+          </ErrorBoundary>
+        </BrowserRouter>
+      </MotionConfig>
     </AuthProvider>
   </ThemeProvider>
 );

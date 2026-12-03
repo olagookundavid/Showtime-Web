@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { CheckCircleIcon, DocumentTextIcon, EyeIcon, XCircleIcon } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, DashboardPageHeader, DataTable, Field, Input, Modal, RowActions, Spinner, Textarea, type Column } from '../../../components';
+import { Button, Checkbox, ConfirmDialog, DataTable, Field, Input, Modal, RowActions, Spinner, Textarea, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaContract } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge, contractTone } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge, contractTone } from '../../components';
 import { arenaKeys, useArenaMe } from '../../hooks';
 import { CONTRACT_STATUS_LABEL, errorMessage, formatDateOnly, formatDateTime, formatNaira, squadRoleLabel } from '../../utils';
 
@@ -190,27 +190,30 @@ export const ArenaMyContracts = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="My Contracts" subtitle="Offers from clubs. Read the terms, then sign or turn them down." />
       {!player ? (
-        <Panel title="You need a player profile first">
-          <EmptyState
-            icon={DocumentTextIcon}
-            title="Clubs can't send you offers yet"
-            description="Create your player profile so managers can find you and offer you a contract."
-            action={<Link to="/me" className="font-bold text-sffl-red underline">Create my profile</Link>}
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="You need a player profile first">
+            <EmptyState
+              icon={DocumentTextIcon}
+              title="Clubs can't send you offers yet"
+              description="Create your player profile so managers can find you and offer you a contract."
+              action={<Link to="/me" className="font-bold text-sffl-red underline">Create my profile</Link>}
+            />
+          </Panel>
+        </Reveal>
       ) : (
-        <Panel title="Contract offers" flush>
-          <DataTable
-            data={query.data?.length ? query.data : NO_CONTRACTS}
-            columns={columns}
-            searchable={false}
-            paginated={false}
-            getRowId={(c) => c.id}
-            emptyMessage="No offers yet. When a club offers you a contract it will appear here."
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="Contract offers" flush>
+            <DataTable
+              data={query.data?.length ? query.data : NO_CONTRACTS}
+              columns={columns}
+              searchable={false}
+              paginated={false}
+              getRowId={(c) => c.id}
+              emptyMessage="No offers yet. When a club offers you a contract it will appear here."
+            />
+          </Panel>
+        </Reveal>
       )}
       {open && player && <OfferModal contract={open} gamertag={player.gamertag} onClose={() => setOpen(null)} />}
     </div>

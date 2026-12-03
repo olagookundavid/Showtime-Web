@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowTopRightOnSquareIcon, PencilSquareIcon, PlusIcon, TrophyIcon } from '@heroicons/react/24/outline';
-import { Button, DashboardPageHeader, DataTable, RowActions, type Column } from '../../../components';
+import { Button, DataTable, RowActions, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
-import { EmptyState, Panel, StatusBadge } from '../../components';
+import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
 import { errorMessage } from '../../utils';
 import { SeasonFormModal } from './SeasonFormModal';
 import { SEASON_STATUS, seasonDates, seasonKeys } from './seasonHelpers';
@@ -65,43 +65,42 @@ export const ArenaAdminSeasons = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardPageHeader
-        title="Seasons"
-        subtitle="Create a season, then open it to add divisions, put clubs in them and make the fixtures."
-        actions={
-          <Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>
-            New season
-          </Button>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-600 dark:text-gray-400">Create a season, then open it to add divisions, put clubs in them and make the fixtures.</p>
+        <Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>
+          New season
+        </Button>
+      </div>
 
-      <Panel title="All seasons" flush>
-        {error ? (
-          <EmptyState
-            icon={TrophyIcon}
-            title="Seasons could not be loaded"
-            description={errorMessage(error)}
-            action={<Button shape="square" variant="outline" onClick={() => refetch()}>Try again</Button>}
-          />
-        ) : !isLoading && seasons.length === 0 ? (
-          <EmptyState
-            icon={TrophyIcon}
-            title="No seasons yet"
-            description="A season holds your divisions, clubs and fixtures. Create the first one to get started."
-            action={<Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>Create the first season</Button>}
-          />
-        ) : (
-          <DataTable
-            data={seasons}
-            columns={columns}
-            loading={isLoading}
-            getRowId={(s) => s.id}
-            searchable={false}
-            paginated={false}
-            emptyMessage="No seasons yet."
-          />
-        )}
-      </Panel>
+      <Reveal>
+        <Panel title="All seasons" flush>
+          {error ? (
+            <EmptyState
+              icon={TrophyIcon}
+              title="Seasons could not be loaded"
+              description={errorMessage(error)}
+              action={<Button shape="square" variant="outline" onClick={() => refetch()}>Try again</Button>}
+            />
+          ) : !isLoading && seasons.length === 0 ? (
+            <EmptyState
+              icon={TrophyIcon}
+              title="No seasons yet"
+              description="A season holds your divisions, clubs and fixtures. Create the first one to get started."
+              action={<Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>Create the first season</Button>}
+            />
+          ) : (
+            <DataTable
+              data={seasons}
+              columns={columns}
+              loading={isLoading}
+              getRowId={(s) => s.id}
+              searchable={false}
+              paginated={false}
+              emptyMessage="No seasons yet."
+            />
+          )}
+        </Panel>
+      </Reveal>
 
       {creating && (
         <SeasonFormModal

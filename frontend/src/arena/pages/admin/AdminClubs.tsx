@@ -17,7 +17,6 @@ import {
   Checkbox,
   ConfirmDialog,
   ConfirmSummary,
-  DashboardPageHeader,
   DataTable,
   RowActions,
   Select,
@@ -25,7 +24,7 @@ import {
 } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaClub } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
 import { useArenaScope } from '../../scope';
 import { errorMessage } from '../../utils';
 import { ClubFormModal } from './ClubForm';
@@ -190,27 +189,34 @@ export const ArenaAdminClubs = () => {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader title="Clubs" subtitle="Register the clubs in the tournament, choose their divisions and give each one a manager." actions={addButton} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-600 dark:text-gray-400">Register the clubs in the tournament, choose their divisions and give each one a manager.</p>
+        {addButton}
+      </div>
 
       {!isLoading && !filtered && clubs.length === 0 ? (
-        <Panel title="No clubs yet">
-          <EmptyState
-            icon={ShieldCheckIcon}
-            title="Register your first club"
-            description="Clubs take part in a division's league. Register a club here, then add its players and give it a manager who will pick the team."
-            action={addButton}
-          />
-        </Panel>
+        <Reveal>
+          <Panel title="No clubs yet">
+            <EmptyState
+              icon={ShieldCheckIcon}
+              title="Register your first club"
+              description="Clubs take part in a division's league. Register a club here, then add its players and give it a manager who will pick the team."
+              action={addButton}
+            />
+          </Panel>
+        </Reveal>
       ) : (
-        <DataTable
-          data={clubs}
-          columns={columns}
-          loading={isLoading}
-          getRowId={(c) => c.id}
-          searchPlaceholder="Search clubs by name or code"
-          headerActions={toolbar}
-          emptyMessage={filtered ? 'No clubs match these filters. Clear a filter to see more.' : 'No clubs found.'}
-        />
+        <Reveal>
+          <DataTable
+            data={clubs}
+            columns={columns}
+            loading={isLoading}
+            getRowId={(c) => c.id}
+            searchPlaceholder="Search clubs by name or code"
+            headerActions={toolbar}
+            emptyMessage={filtered ? 'No clubs match these filters. Clear a filter to see more.' : 'No clubs found.'}
+          />
+        </Reveal>
       )}
 
       {form && <ClubFormModal club={form.club} onClose={() => setForm(null)} />}

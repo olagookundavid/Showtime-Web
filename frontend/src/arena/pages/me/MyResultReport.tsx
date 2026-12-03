@@ -1,9 +1,9 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
+import { ButtonLink, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
-import { EmptyState, Panel, ResultEntryForm } from '../../components';
+import { ArenaPageIntro, EmptyState, Panel, Reveal, ResultEntryForm } from '../../components';
 import { errorMessage } from '../../utils';
 
 /** The report screen for one of the user's club's matches. */
@@ -26,15 +26,17 @@ export const ArenaMyResultReport = () => {
   if (!data) {
     return (
       <div className="space-y-6">
-        <DashboardPageHeader title="Report Result" subtitle="This match could not be opened." back={{ to: '/me/results', label: 'Report Results' }} />
-        <Panel title="Match unavailable">
-          <EmptyState
-            icon={ClipboardDocumentListIcon}
-            title="You can't report this match"
-            description={error ? errorMessage(error) : 'Only the players and the manager of the two clubs can report its result.'}
-            action={<ButtonLink shape="square" to="/me/results">Back to your matches</ButtonLink>}
-          />
-        </Panel>
+        <ArenaPageIntro title="Report Result" subtitle="This match could not be opened." back={{ to: '/me/results', label: 'Report Results' }} />
+        <Reveal>
+          <Panel title="Match unavailable">
+            <EmptyState
+              icon={ClipboardDocumentListIcon}
+              title="You can't report this match"
+              description={error ? errorMessage(error) : 'Only the players and the manager of the two clubs can report its result.'}
+              action={<ButtonLink shape="square" to="/me/results">Back to your matches</ButtonLink>}
+            />
+          </Panel>
+        </Reveal>
       </div>
     );
   }

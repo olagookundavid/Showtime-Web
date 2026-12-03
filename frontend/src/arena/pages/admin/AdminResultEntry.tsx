@@ -1,9 +1,9 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
+import { ButtonLink, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
-import { EmptyState, Panel, ResultEntryForm } from '../../components';
+import { ArenaPageIntro, EmptyState, Panel, Reveal, ResultEntryForm } from '../../components';
 import { errorMessage } from '../../utils';
 
 export const ArenaAdminResultEntry = () => {
@@ -30,15 +30,17 @@ export const ArenaAdminResultEntry = () => {
   if (!data) {
     return (
       <div className="space-y-6">
-        <DashboardPageHeader title="Enter Result" subtitle="This match could not be opened." back={{ to: '/admin/results', label: 'Results' }} />
-        <Panel title="Match unavailable">
-          <EmptyState
-            icon={ClipboardDocumentListIcon}
-            title="We couldn't open this match"
-            description={error ? errorMessage(error) : 'It may not exist any more, or it is still waiting for its clubs to be decided.'}
-            action={<ButtonLink shape="square" to="/admin/results">Back to results</ButtonLink>}
-          />
-        </Panel>
+        <ArenaPageIntro title="Enter Result" subtitle="This match could not be opened." back={{ to: '/admin/results', label: 'Results' }} />
+        <Reveal>
+          <Panel title="Match unavailable">
+            <EmptyState
+              icon={ClipboardDocumentListIcon}
+              title="We couldn't open this match"
+              description={error ? errorMessage(error) : 'It may not exist any more, or it is still waiting for its clubs to be decided.'}
+              action={<ButtonLink shape="square" to="/admin/results">Back to results</ButtonLink>}
+            />
+          </Panel>
+        </Reveal>
       </div>
     );
   }

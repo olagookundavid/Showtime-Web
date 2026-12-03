@@ -20,82 +20,104 @@ import {
   ShieldCheckIcon as ShieldCheckSolid,
   TableCellsIcon as TableCellsSolid,
 } from '@heroicons/react/24/solid';
-import type { DashboardBottomNavItem, DashboardNavSection } from '../../components';
+import type { ComponentType } from 'react';
+import type { DashboardBottomNavItem } from '../../components';
 import type { User } from '../../contexts';
-import { accessFor } from '../../config/featureAccess';
+import type { FeatureKey } from '../../config/featureAccess';
 import type { ArenaMe } from '../../types';
 
-/** The sidebar: the competition for everyone, then what each person's account unlocks. */
-export const arenaSectionsFor = (user: User | null, me: ArenaMe | undefined): DashboardNavSection[] => {
-  const sections: DashboardNavSection[] = [
-    {
-      title: 'Competition',
-      links: [
-        { name: 'Overview', path: '/', icon: HomeIcon, end: true, description: 'The season at a glance.' },
-        { name: 'Matches', path: '/matches', icon: CalendarDaysIcon, description: 'Every fixture and result.' },
-        { name: 'Standings', path: '/standings', icon: TableCellsIcon, description: 'The league table.' },
-        { name: 'Player Stats', path: '/players', icon: ChartBarIcon, description: 'Goals, assists and ratings.' },
-        { name: 'Clubs', path: '/clubs', icon: ShieldCheckIcon, description: 'Every club and its squad.' },
-        { name: 'Tournament', path: '/tournament', icon: TrophyIcon, description: 'Format, divisions and the playoffs.' },
-      ],
-    },
-  ];
-  if (!user) return sections;
+export interface ArenaNavItem {
+  to: string;
+  /** Exact-match only (the root "/" and "/manage" index links need this). */
+  end?: boolean;
+  /** The hero's eyebrow label while this page is active — also the "More" drawer's section heading. */
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  icon?: ComponentType<{ className?: string }>;
+  /** Detail-route patterns (e.g. "/matches/:id") that should still count as this section being active. */
+  matchPaths?: string[];
+}
 
-  const mine: DashboardNavSection = {
-    title: 'My Arena',
-    links: [
-      { name: 'My Profile', path: '/me', icon: UserCircleIcon, end: true, description: 'Your player profile and followed club.' },
-    ],
-  };
+const COMPETITION_EYEBROW = 'E-Sports League';
+const MY_ARENA_EYEBROW = 'My Arena';
+const ORGANISER_EYEBROW = 'League Admin';
+
+/** The competition: what any visitor sees, signed in or not. */
+export const ARENA_PUBLIC_NAV: ArenaNavItem[] = [
+  { to: '/', end: true, eyebrow: COMPETITION_EYEBROW, title: 'Overview', subtitle: 'The season at a glance.', icon: HomeIcon },
+  { to: '/matches', eyebrow: COMPETITION_EYEBROW, title: 'Matches', subtitle: 'Every fixture and result.', icon: CalendarDaysIcon, matchPaths: ['/matches/:id'] },
+  { to: '/standings', eyebrow: COMPETITION_EYEBROW, title: 'Standings', subtitle: 'The league table.', icon: TableCellsIcon },
+  { to: '/players', eyebrow: COMPETITION_EYEBROW, title: 'Player Stats', subtitle: 'Goals, assists and ratings.', icon: ChartBarIcon, matchPaths: ['/players/:id'] },
+  { to: '/clubs', eyebrow: COMPETITION_EYEBROW, title: 'Clubs', subtitle: 'Every club and its squad.', icon: ShieldCheckIcon, matchPaths: ['/clubs/:slug'] },
+  { to: '/tournament', eyebrow: COMPETITION_EYEBROW, title: 'Tournament', subtitle: 'Format, divisions and the playoffs.', icon: TrophyIcon },
+];
+
+/** A signed-in visitor's own profile, contracts and results reporting. */
+export const arenaMeNavFor = (me: ArenaMe | undefined): ArenaNavItem[] => {
+  const nav: ArenaNavItem[] = [
+    { to: '/me', end: true, eyebrow: MY_ARENA_EYEBROW, title: 'My Profile', subtitle: 'Your player profile and followed club.', icon: UserCircleIcon },
+  ];
   // Anyone who plays for or manages a club can report its results.
   if (me?.player?.club_id || me?.managed_club) {
-    mine.links.push({ name: 'Report Results', path: '/me/results', icon: ClipboardDocumentCheckIcon, description: "Send in the score of your club's matches." });
+    nav.push({ to: '/me/results', eyebrow: MY_ARENA_EYEBROW, title: 'Report Results', subtitle: "Send in the score of your club's matches.", icon: ClipboardDocumentCheckIcon, matchPaths: ['/me/results/:matchId'] });
   }
-  sections.push(mine);
+  nav.push({ to: '/me/contracts', eyebrow: MY_ARENA_EYEBROW, title: 'My Contracts', subtitle: 'Offers from clubs, to sign or turn down.', icon: DocumentTextIcon });
+  return nav;
+};
 
+/** A club manager's own squad, team sheets and transfers. */
+export const arenaManageNavFor = (me: ArenaMe | undefined): ArenaNavItem[] => {
+  const eyebrow = me?.managed_club?.name ?? 'Club Management';
+  const nav: ArenaNavItem[] = [
+    { to: '/manage', end: true, eyebrow, title: 'My Club', subtitle: 'Your squad and what needs doing.', icon: Squares2X2Icon },
+    { to: '/manage/teamsheets', eyebrow, title: 'Team Sheets', subtitle: 'Pick your XI for each match.', icon: ClipboardDocumentListIcon },
+  ];
   if (me?.managed_club) {
-    sections.push({
-      title: me.managed_club.name,
-      links: [
-        { name: 'My Club', path: '/manage', icon: Squares2X2Icon, end: true, description: 'Your squad and what needs doing.' },
-        { name: 'Team Sheets', path: '/manage/teamsheets', icon: ClipboardDocumentListIcon, description: 'Pick your XI for each match.' },
-      ],
-    });
+    nav.push({ to: '/manage/transfers', eyebrow, title: 'Transfers', subtitle: 'Offer contracts and answer release requests.', icon: ArrowsRightLeftIcon });
   }
+  return nav;
+};
 
-  const can = (f: Parameters<typeof accessFor>[1]) => accessFor(user, f) !== 'none';
-  const organiser: DashboardNavSection = { title: 'Organiser', links: [] };
-  if (can('arena_seasons') || can('arena_clubs') || can('arena_results') || can('arena_transfers')) {
-    organiser.links.push({ name: 'Dashboard', path: '/admin', icon: Cog6ToothIcon, end: true, description: 'What needs doing this season.' });
+/** An organiser's tools, narrowed to whichever Arena features they hold. */
+export const arenaAdminNavFor = (canView: (feature: FeatureKey) => boolean): ArenaNavItem[] => {
+  const nav: ArenaNavItem[] = [
+    { to: '/admin', end: true, eyebrow: ORGANISER_EYEBROW, title: 'Dashboard', subtitle: 'What needs doing this season.', icon: Cog6ToothIcon },
+  ];
+  if (canView('arena_seasons')) {
+    nav.push({ to: '/admin/seasons', eyebrow: ORGANISER_EYEBROW, title: 'Seasons', subtitle: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, matchPaths: ['/admin/seasons/:id'] });
   }
-  if (can('arena_seasons')) organiser.links.push({ name: 'Seasons', path: '/admin/seasons', icon: TrophyIcon, description: 'Seasons, divisions, fixtures and playoffs.' });
-  if (can('arena_clubs')) {
-    organiser.links.push({ name: 'Clubs', path: '/admin/clubs', icon: ShieldCheckIcon, description: 'Register clubs and assign managers.' });
-    organiser.links.push({ name: 'Players', path: '/admin/players', icon: UserGroupIcon, description: 'Players and their registrations.' });
+  if (canView('arena_clubs')) {
+    nav.push({ to: '/admin/clubs', eyebrow: ORGANISER_EYEBROW, title: 'Clubs', subtitle: 'Register clubs and assign managers.', icon: ShieldCheckIcon, matchPaths: ['/admin/clubs/:id'] });
+    nav.push({ to: '/admin/players', eyebrow: ORGANISER_EYEBROW, title: 'Players', subtitle: 'Players and their registrations.', icon: UserGroupIcon });
   }
-  if (can('arena_results')) organiser.links.push({ name: 'Results', path: '/admin/results', icon: ClipboardDocumentListIcon, description: 'Enter scores, and confirm the ones clubs report.' });
-  if (organiser.links.length) sections.push(organiser);
+  if (canView('arena_results')) {
+    nav.push({ to: '/admin/results', eyebrow: ORGANISER_EYEBROW, title: 'Results', subtitle: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, matchPaths: ['/admin/results/:matchId'] });
+  }
+  if (canView('arena_transfers')) {
+    nav.push({ to: '/admin/transfers', eyebrow: ORGANISER_EYEBROW, title: 'Transfers', subtitle: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon });
+  }
+  return nav;
+};
 
-  // Transfers are not needed to run the competition (an organiser can register
-  // players directly), so they sit last, apart from everything above.
-  const transfers: DashboardNavSection = {
-    title: 'Transfers (optional)',
-    links: [{ name: 'My Contracts', path: '/me/contracts', icon: DocumentTextIcon, description: 'Offers from clubs, to sign or turn down.' }],
-  };
-  if (me?.managed_club) {
-    transfers.links.push({ name: 'Transfers', path: '/manage/transfers', icon: ArrowsRightLeftIcon, description: 'Offer contracts and answer release requests.' });
-  }
-  sections.push(transfers);
+/** The navbar's always-visible links, plus the manager entry point into Manage. Overview is left out (the logo already links there), and so are My Arena and Admin (they're in the account dropdown). */
+export const arenaPrimaryLinksFor = (user: User | null, me: ArenaMe | undefined) => {
+  const links: { to: string; label: string; end?: boolean }[] = ARENA_PUBLIC_NAV.filter((n) => n.to !== '/').map((n) => ({ to: n.to, label: n.title, end: n.end }));
+  if (user && me?.managed_club) links.push({ to: '/manage', label: 'Manage' });
+  return links;
+};
 
-  if (can('arena_transfers')) {
-    sections.push({
-      title: 'Organiser transfers (optional)',
-      links: [{ name: 'Transfers', path: '/admin/transfers', icon: ArrowsRightLeftIcon, description: 'Every contract and the transfer window.' }],
-    });
-  }
-
-  return sections;
+/**
+ * Every link the signed-in user can reach, grouped by `eyebrow` — the "More"
+ * drawer's full menu (phones and the navbar's collapsed state alike).
+ */
+export const arenaFullNavFor = (user: User | null, me: ArenaMe | undefined, canView: (feature: FeatureKey) => boolean): ArenaNavItem[] => {
+  if (!user) return ARENA_PUBLIC_NAV;
+  const nav = [...ARENA_PUBLIC_NAV, ...arenaMeNavFor(me)];
+  if (me?.managed_club) nav.push(...arenaManageNavFor(me));
+  const canOrganise = (['arena_seasons', 'arena_clubs', 'arena_results', 'arena_transfers'] as const).some(canView);
+  if (canOrganise) nav.push(...arenaAdminNavFor(canView));
+  return nav;
 };
 
 export const arenaBottomNav: DashboardBottomNavItem[] = [
