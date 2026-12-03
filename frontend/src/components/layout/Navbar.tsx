@@ -276,13 +276,12 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
               Fantasy
             </Link>
 
-            <Link
-              to="/arena"
-              aria-current={isActive("/arena") ? "page" : undefined}
-              className={navItem(isActive("/arena"))}
-            >
+            {/* Clubs Arena is a separate app served under this same domain
+                (/arena), so this is a plain link, not a router one: the
+                browser loads it as a new page, still on this site. */}
+            <a href="/arena" className={navItem(false)}>
               E-Sports League
-            </Link>
+            </a>
 
             {/* Store: one link into the store layout, which holds the
                 Gameday Tickets and Showtime Store tabs. */}

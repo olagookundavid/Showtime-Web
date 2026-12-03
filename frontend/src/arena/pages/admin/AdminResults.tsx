@@ -109,7 +109,7 @@ export const ArenaAdminResults = () => {
         accessor: 'fixture',
         sortable: true,
         cell: (m) => (
-          <Link to={`/arena/admin/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/admin/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
             {m.home && <Crest club={m.home} size="sm" />}
             <span className="max-w-64 truncate">{m.fixture}</span>
             {m.away && <Crest club={m.away} size="sm" />}
@@ -151,7 +151,7 @@ export const ArenaAdminResults = () => {
                   icon: PencilSquareIcon,
                   disabled: m.state === 'waiting',
                   hint: m.state === 'waiting' ? 'Waiting for the earlier round to finish' : undefined,
-                  onSelect: () => navigate(`/arena/admin/results/${m.id}`),
+                  onSelect: () => navigate(`/admin/results/${m.id}`),
                 },
                 { label: 'Clear result', icon: TrashIcon, danger: true, disabled: !played, hint: played ? undefined : 'There is no result to clear', onSelect: () => setClearing(m) },
               ]}
@@ -172,7 +172,7 @@ export const ArenaAdminResults = () => {
             icon={ClipboardDocumentListIcon}
             title="There is nothing to enter results for yet"
             description="Results belong to fixtures, and fixtures belong to a division. Set up a season, add a division and generate its fixtures first."
-            action={<ButtonLink shape="square" to="/arena/admin/seasons">Go to Seasons</ButtonLink>}
+            action={<ButtonLink shape="square" to="/admin/seasons">Go to Seasons</ButtonLink>}
           />
         </Panel>
       </div>
@@ -239,7 +239,7 @@ export const ArenaAdminResults = () => {
             icon={CalendarDaysIcon}
             title="This division has no fixtures yet"
             description="Generate the league fixtures from the season's page, then come back to enter results as matches are played."
-            action={<ButtonLink shape="square" to="/arena/admin/seasons">Go to Seasons</ButtonLink>}
+            action={<ButtonLink shape="square" to="/admin/seasons">Go to Seasons</ButtonLink>}
           />
         </Panel>
       ) : (

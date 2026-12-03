@@ -19,7 +19,7 @@ export const ArenaPlayerProfile = () => {
       {
         header: 'Opponent',
         cell: (l) => (
-          <Link to={`/arena/matches/${l.match_id}`} className="inline-flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/matches/${l.match_id}`} className="inline-flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
             {l.home_away === 'home' ? 'v' : 'at'} {l.opponent}
           </Link>
         ),
@@ -40,7 +40,7 @@ export const ArenaPlayerProfile = () => {
       <EmptyState
         icon={ExclamationTriangleIcon}
         title="We couldn't find that player"
-        action={<Link to="/arena/players" className="font-bold text-sffl-red underline">Back to player stats</Link>}
+        action={<Link to="/players" className="font-bold text-sffl-red underline">Back to player stats</Link>}
       />
     );
   }
@@ -51,7 +51,7 @@ export const ArenaPlayerProfile = () => {
       <DashboardPageHeader
         title={player.gamertag}
         subtitle={player.club_id ? `${player.primary_position} at ${player.club_name}${player.shirt_number ? `, number ${player.shirt_number}` : ''}` : `${player.primary_position}, currently a free agent`}
-        back={{ to: '/arena/players', label: 'Player stats' }}
+        back={{ to: '/players', label: 'Player stats' }}
       />
       <section className="flex flex-wrap items-center gap-4 border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
         <PlayerFace name={player.gamertag} src={player.avatar_url} size="lg" />
@@ -63,7 +63,7 @@ export const ArenaPlayerProfile = () => {
           </p>
         </div>
         {player.club_id && (
-          <Link to={`/arena/clubs/${player.club_slug}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/clubs/${player.club_slug}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-sffl-navy hover:underline dark:text-white">
             <Crest club={{ name: player.club_name ?? '', short: player.club_short ?? '', color: player.club_color ?? '#4e7050', crest_url: '' }} size="sm" />
             {player.club_name}
           </Link>

@@ -96,7 +96,7 @@ export const ArenaMyProfile = () => {
               </p>
               <p className="mt-1 text-sm font-bold text-sffl-navy dark:text-white">
                 {player.club_id ? (
-                  <Link to={`/arena/clubs/${player.club_slug}`} className="hover:underline">
+                  <Link to={`/clubs/${player.club_slug}`} className="hover:underline">
                     {player.club_name}{player.shirt_number ? `, number ${player.shirt_number}` : ''}
                   </Link>
                 ) : (
@@ -126,14 +126,14 @@ export const ArenaMyProfile = () => {
               <p className="text-sm text-gray-700 dark:text-gray-300">
                 You have <span className="font-black">{data.open_offers}</span> {data.open_offers === 1 ? 'offer' : 'offers'} waiting for your answer.
               </p>
-              <ButtonLink shape="square" to="/arena/me/contracts" variant="navy" size="sm" icon={DocumentTextIcon} className="mt-3">Review offers</ButtonLink>
+              <ButtonLink shape="square" to="/me/contracts" variant="navy" size="sm" icon={DocumentTextIcon} className="mt-3">Review offers</ButtonLink>
             </div>
           ) : (
             <EmptyState
               icon={DocumentTextIcon}
               title="No offers waiting"
               description={player ? 'When a club offers you a contract it appears here and in My Contracts.' : 'Create your player profile so clubs can find you.'}
-              action={<ButtonLink shape="square" to="/arena/me/contracts" variant="outline" size="sm">My contracts</ButtonLink>}
+              action={<ButtonLink shape="square" to="/me/contracts" variant="outline" size="sm">My contracts</ButtonLink>}
             />
           )}
         </Panel>
@@ -143,13 +143,13 @@ export const ArenaMyProfile = () => {
             <div className="flex flex-wrap items-center gap-3">
               <Crest club={followedClub} size="lg" />
               <div className="min-w-0 flex-1">
-                <Link to={`/arena/clubs/${followedClub.slug}`} className="block truncate text-lg font-extrabold text-sffl-navy hover:underline dark:text-white">{followedClub.name}</Link>
+                <Link to={`/clubs/${followedClub.slug}`} className="block truncate text-lg font-extrabold text-sffl-navy hover:underline dark:text-white">{followedClub.name}</Link>
                 <p className="text-xs text-gray-500">The club you follow</p>
               </div>
               <Button shape="square" variant="secondary" size="sm" loading={followed.pending} onClick={followed.clear}>Stop following</Button>
             </div>
           ) : (
-            <EmptyState icon={ShieldCheckIcon} title="You aren't following a club" description="Follow one to see its position and form on the overview." action={<ButtonLink shape="square" to="/arena/clubs" variant="navy" size="sm">Choose a club</ButtonLink>} />
+            <EmptyState icon={ShieldCheckIcon} title="You aren't following a club" description="Follow one to see its position and form on the overview." action={<ButtonLink shape="square" to="/clubs" variant="navy" size="sm">Choose a club</ButtonLink>} />
           )}
         </Panel>
 
@@ -163,7 +163,7 @@ export const ArenaMyProfile = () => {
                   {data.pending_releases > 0 ? `${data.pending_releases} release ${data.pending_releases === 1 ? 'request needs' : 'requests need'} your answer.` : 'Manage your squad, transfers and team sheets.'}
                 </p>
               </div>
-              <ButtonLink shape="square" to="/arena/manage" variant="navy" icon={Squares2X2Icon}>Open my club</ButtonLink>
+              <ButtonLink shape="square" to="/manage" variant="navy" icon={Squares2X2Icon}>Open my club</ButtonLink>
             </div>
           </Panel>
         )}

@@ -240,7 +240,7 @@ export const SheetEditorView = ({ editor, clubId, onDirtyChange }: SheetEditorVi
       {roster.length < SLOTS && !readOnly && (
         <Callout tone="warning" icon={ExclamationTriangleIcon} title="Your squad is too small">
           You have {roster.length} {roster.length === 1 ? 'player' : 'players'} and need at least {SLOTS}.{' '}
-          <Link to="/arena/manage/transfers?tab=free" className="font-bold underline">
+          <Link to="/manage/transfers?tab=free" className="font-bold underline">
             Sign players
           </Link>
         </Callout>

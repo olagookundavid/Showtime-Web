@@ -95,7 +95,7 @@ export const DivisionClubsModal = ({ division, divisions, onClose }: DivisionClu
           icon={ShieldCheckIcon}
           title="No clubs registered yet"
           description="Register your clubs first, then come back to put them in this division."
-          action={<ButtonLink shape="square" to="/arena/admin/clubs">Register clubs</ButtonLink>}
+          action={<ButtonLink shape="square" to="/admin/clubs">Register clubs</ButtonLink>}
         />
       ) : (
         <>

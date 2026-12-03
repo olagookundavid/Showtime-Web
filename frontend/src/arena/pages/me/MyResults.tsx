@@ -51,7 +51,7 @@ export const ArenaMyResults = () => {
         header: 'Match',
         sortValue: (m) => fixtureOf(m),
         cell: (m) => (
-          <Link to={`/arena/me/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/me/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
             {m.home && <Crest club={m.home} size="sm" />}
             <span className="max-w-64 truncate">{fixtureOf(m)}</span>
             {m.away && <Crest club={m.away} size="sm" />}
@@ -93,7 +93,7 @@ export const ArenaMyResults = () => {
                 icon: PencilSquareIcon,
                 disabled: !m.can_report,
                 hint: m.can_report ? undefined : m.lock_reason,
-                onSelect: () => navigate(`/arena/me/results/${m.id}`),
+                onSelect: () => navigate(`/me/results/${m.id}`),
               },
               {
                 label: 'Withdraw report',
@@ -123,7 +123,7 @@ export const ArenaMyResults = () => {
             title="Only players and managers can report a result"
             description="Once you sign for a club, or manage one, its matches appear here. Browse the clubs, then ask a manager for an offer."
             action={
-              <Link to="/arena/clubs" className="font-bold text-sffl-red underline">
+              <Link to="/clubs" className="font-bold text-sffl-red underline">
                 Browse clubs
               </Link>
             }

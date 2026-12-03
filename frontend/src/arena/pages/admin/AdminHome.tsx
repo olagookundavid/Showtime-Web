@@ -44,11 +44,11 @@ const pickCurrent = (seasons: ArenaSeason[]): ArenaSeason | undefined => {
 };
 
 const QUICK_LINKS: { to: string; label: string; description: string; icon: ComponentType<{ className?: string }>; feature: 'arena_seasons' | 'arena_clubs' | 'arena_results' | 'arena_transfers' }[] = [
-  { to: '/arena/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
-  { to: '/arena/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
-  { to: '/arena/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
-  { to: '/arena/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
-  { to: '/arena/admin/transfers', label: 'Transfers', description: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
+  { to: '/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
+  { to: '/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
+  { to: '/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
+  { to: '/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
+  { to: '/admin/transfers', label: 'Transfers', description: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
 ];
 
 export const ArenaAdminHome = () => {
@@ -96,14 +96,14 @@ export const ArenaAdminHome = () => {
       return (matchQueries[i]?.data?.matches ?? []).some((m) => m.stage === 'league');
     });
 
-  const seasonPath = season ? `/arena/admin/seasons/${season.id}` : '/arena/admin/seasons';
+  const seasonPath = season ? `/admin/seasons/${season.id}` : '/admin/seasons';
   const steps: Step[] = season
     ? [
         {
           title: 'Create a season',
           description: `${season.name} exists.`,
           done: true,
-          actions: [{ to: '/arena/admin/seasons', label: 'All seasons' }],
+          actions: [{ to: '/admin/seasons', label: 'All seasons' }],
         },
         {
           title: 'Add divisions',
@@ -115,7 +115,7 @@ export const ArenaAdminHome = () => {
           title: 'Register clubs and put them in divisions',
           description: `${registered !== undefined ? `${registered} registered, ` : ''}${placed} in divisions. You need at least 2 clubs in a division.`,
           done: placed >= 2,
-          actions: [...(canClubs ? [{ to: '/arena/admin/clubs', label: 'Register clubs' }] : []), { to: seasonPath, label: 'Choose division clubs' }],
+          actions: [...(canClubs ? [{ to: '/admin/clubs', label: 'Register clubs' }] : []), { to: seasonPath, label: 'Choose division clubs' }],
         },
         {
           title: 'Make fixtures',
@@ -170,7 +170,7 @@ export const ArenaAdminHome = () => {
             <ClipboardDocumentCheckIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             {pendingReports === 1 ? '1 score reported by a club is waiting for you to confirm.' : `${pendingReports} scores reported by clubs are waiting for you to confirm.`}
           </p>
-          <ButtonLink shape="square" variant="info" size="sm" to="/arena/admin/results">
+          <ButtonLink shape="square" variant="info" size="sm" to="/admin/results">
             Review reports
           </ButtonLink>
         </div>
@@ -204,7 +204,7 @@ export const ArenaAdminHome = () => {
             title="No season yet"
             description="A season holds your divisions, clubs and fixtures. Create the first one and this page will walk you through the rest."
             action={
-              <ButtonLink shape="square" to="/arena/admin/seasons" icon={PlusIcon}>
+              <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
                 Create the first season
               </ButtonLink>
             }
@@ -243,7 +243,7 @@ export const ArenaAdminHome = () => {
                 title={`${season.name} is finished`}
                 description="Its tables and results are final. Create the next season when you are ready to start again."
                 action={
-                  <ButtonLink shape="square" to="/arena/admin/seasons" icon={PlusIcon}>
+                  <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
                     Create the next season
                   </ButtonLink>
                 }

@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, ThemeProvider, FontProvider, CartProvider } from "./contexts";
 import { ProtectedRoute, FeatureGuard, Layout, AboutLayout, FantasyLayout, StoreLayout, TicketsLayout, ScrollToTop, CanonicalLink, Loader, ErrorBoundary, AdSenseScript, PageViewTracker } from "./components";
-import { RequireFeature, RequireManager, RequireSignIn } from "./arena/guards";
 import {
   Landing,
   AboutShowtimeFlag,
@@ -406,50 +405,6 @@ const SellerSales = lazy(() =>
     default: m.SellerSales,
   })),
 );
-
-// Clubs Arena ("E-Sports League") pages load on demand so a visitor only
-// downloads the area they open. Each imports its own file (not the folder's
-// barrel) so every page keeps its own chunk.
-const arenaPage = <K extends string>(
-  loader: () => Promise<Record<K, React.ComponentType>>,
-  name: K,
-) => lazy(() => loader().then((m) => ({ default: m[name] })));
-
-const ArenaLayout = arenaPage(() => import("./arena/layout/ArenaLayout"), "ArenaLayout");
-const ArenaRouteScope = arenaPage(() => import("./arena/layout/ArenaRouteScope"), "ArenaRouteScope");
-const ArenaLogin = arenaPage(() => import("./arena/pages/auth/ArenaLogin"), "ArenaLogin");
-const ArenaSignup = arenaPage(() => import("./arena/pages/auth/ArenaSignup"), "ArenaSignup");
-
-const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
-const ArenaMatches = arenaPage(() => import("./arena/pages/public/Matches"), "ArenaMatches");
-const ArenaMatchDetail = arenaPage(() => import("./arena/pages/public/MatchDetail"), "ArenaMatchDetail");
-const ArenaStandings = arenaPage(() => import("./arena/pages/public/Standings"), "ArenaStandings");
-const ArenaPlayers = arenaPage(() => import("./arena/pages/public/Players"), "ArenaPlayers");
-const ArenaPlayerProfile = arenaPage(() => import("./arena/pages/public/PlayerProfile"), "ArenaPlayerProfile");
-const ArenaClubs = arenaPage(() => import("./arena/pages/public/Clubs"), "ArenaClubs");
-const ArenaClubProfile = arenaPage(() => import("./arena/pages/public/ClubProfile"), "ArenaClubProfile");
-const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
-
-const ArenaMyProfile = arenaPage(() => import("./arena/pages/me/MyProfile"), "ArenaMyProfile");
-const ArenaMyContracts = arenaPage(() => import("./arena/pages/me/MyContracts"), "ArenaMyContracts");
-const ArenaMyResults = arenaPage(() => import("./arena/pages/me/MyResults"), "ArenaMyResults");
-const ArenaMyResultReport = arenaPage(() => import("./arena/pages/me/MyResultReport"), "ArenaMyResultReport");
-
-const ArenaManageClub = arenaPage(() => import("./arena/pages/manage/ManageClub"), "ArenaManageClub");
-const ArenaManageTransfers = arenaPage(() => import("./arena/pages/manage/ManageTransfers"), "ArenaManageTransfers");
-const ArenaManageTeamSheets = arenaPage(() => import("./arena/pages/manage/ManageTeamSheets"), "ArenaManageTeamSheets");
-
-const ArenaAdminHome = arenaPage(() => import("./arena/pages/admin/AdminHome"), "ArenaAdminHome");
-const ArenaAdminSeasons = arenaPage(() => import("./arena/pages/admin/AdminSeasons"), "ArenaAdminSeasons");
-const ArenaAdminSeasonDetail = arenaPage(() => import("./arena/pages/admin/AdminSeasonDetail"), "ArenaAdminSeasonDetail");
-const ArenaAdminClubs = arenaPage(() => import("./arena/pages/admin/AdminClubs"), "ArenaAdminClubs");
-const ArenaAdminClubDetail = arenaPage(() => import("./arena/pages/admin/AdminClubDetail"), "ArenaAdminClubDetail");
-const ArenaAdminPlayers = arenaPage(() => import("./arena/pages/admin/AdminPlayers"), "ArenaAdminPlayers");
-const ArenaAdminResults = arenaPage(() => import("./arena/pages/admin/AdminResults"), "ArenaAdminResults");
-const ArenaAdminResultEntry = arenaPage(() => import("./arena/pages/admin/AdminResultEntry"), "ArenaAdminResultEntry");
-const ArenaAdminTransfers = arenaPage(() => import("./arena/pages/admin/AdminTransfers"), "ArenaAdminTransfers");
-
-const ARENA_FEATURES = ["arena_seasons", "arena_clubs", "arena_results", "arena_transfers"] as const;
 
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
@@ -1196,46 +1151,6 @@ function App() {
                     >
                       <Route index element={<SellerLogSale />} />
                       <Route path="sales" element={<SellerSales />} />
-                    </Route>
-
-                    {/* Clubs Arena ("E-Sports League") Routes */}
-                    <Route path="/arena" element={<ArenaRouteScope />}>
-                      <Route path="login" element={<ArenaLogin />} />
-                      <Route path="signup" element={<ArenaSignup />} />
-                      <Route path="forgot-password" element={<ForgotPassword />} />
-
-                      <Route element={<ArenaLayout />}>
-                        <Route index element={<ArenaOverview />} />
-                        <Route path="matches" element={<ArenaMatches />} />
-                        <Route path="matches/:id" element={<ArenaMatchDetail />} />
-                        <Route path="standings" element={<ArenaStandings />} />
-                        <Route path="players" element={<ArenaPlayers />} />
-                        <Route path="players/:id" element={<ArenaPlayerProfile />} />
-                        <Route path="clubs" element={<ArenaClubs />} />
-                        <Route path="clubs/:slug" element={<ArenaClubProfile />} />
-                        <Route path="tournament" element={<ArenaTournament />} />
-
-                        <Route path="me" element={<RequireSignIn actionText="see your profile"><ArenaMyProfile /></RequireSignIn>} />
-                        <Route path="me/contracts" element={<RequireSignIn actionText="see your contract offers"><ArenaMyContracts /></RequireSignIn>} />
-                        <Route path="me/results" element={<RequireSignIn actionText="report your results"><ArenaMyResults /></RequireSignIn>} />
-                        <Route path="me/results/:matchId" element={<RequireSignIn actionText="report a result"><ArenaMyResultReport /></RequireSignIn>} />
-
-                        <Route path="manage" element={<RequireManager><ArenaManageClub /></RequireManager>} />
-                        <Route path="manage/transfers" element={<RequireManager><ArenaManageTransfers /></RequireManager>} />
-                        <Route path="manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
-
-                        <Route path="admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
-                        <Route path="admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
-                        <Route path="admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
-                        <Route path="admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
-                        <Route path="admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
-                        <Route path="admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
-                        <Route path="admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
-                        <Route path="admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
-                        <Route path="admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
-
-                        <Route path="*" element={<Navigate to="/arena" replace />} />
-                      </Route>
                     </Route>
 
                     {/* Public vMix Broadcast Overlay (Transparent, standalone) */}

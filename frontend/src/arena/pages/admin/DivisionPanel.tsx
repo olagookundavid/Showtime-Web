@@ -173,7 +173,7 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
             actions.push({
               label: played ? 'Edit result' : 'Enter result',
               icon: ClipboardDocumentListIcon,
-              onSelect: () => navigate(`/arena/admin/results/${m.id}`),
+              onSelect: () => navigate(`/admin/results/${m.id}`),
               disabled: waiting,
               hint: waiting ? 'Both clubs must be known first.' : undefined,
             });

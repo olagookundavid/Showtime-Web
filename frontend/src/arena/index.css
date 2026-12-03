@@ -1,33 +1,21 @@
 /*
- * Clubs Arena's look. The shared base styles and brand colours (sffl-navy,
- * sffl-red, sffl-gold) are already loaded globally by the main app, so this
- * file only adds Arena's own tokens — only the body font and a couple of
- * neutral tones are Arena's own.
- *
- * Arena now lives inside the same bundle as the rest of Showtime, so any
- * override of a SHARED token or selector (the app font, dialog styling,
- * Tailwind's blue palette) must be scoped under body.arena-theme — a class
- * ArenaRouteScope toggles on <body> while an Arena route is active — instead
- * of :root or a bare selector, or it would apply to every other page too.
- * body (not a wrapping element) because Modal/ConfirmDialog render via a
- * portal to document.body, outside Arena's own route subtree.
+ * Clubs Arena's look. It loads the shared base styles and brand colours
+ * (sffl-navy, sffl-red, sffl-gold) as is, so Arena reads as unmistakably
+ * Showtime rather than its own sub-brand — only the body font and a couple
+ * of neutral tones are Arena's own.
  */
+@import "../index.css";
 
 @theme {
   --color-arena-ink: #172126;
   --color-arena-muted: #81878b;
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-}
-
-body.arena-theme {
-  --app-font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-sffl-gray: #f7f8fa;
 
   /* Shared components (ConfirmDialog's "info" tone — e.g. the logout prompt
      — and Button's "navy" variant's light-mode hover) reach for Tailwind's
      literal blue palette, which has nothing to do with any brand. Arena has
      no separate "info" colour of its own, so it borrows navy here instead,
-     confined to Arena pages alone — the rest of the site keeps blue. */
+     confined to this stylesheet alone — the rest of the site keeps blue. */
   --color-blue-100: color-mix(in srgb, var(--color-sffl-navy) 15%, white);
   --color-blue-400: color-mix(in srgb, var(--color-sffl-navy) 30%, white);
   --color-blue-500: var(--color-sffl-navy);
@@ -36,9 +24,14 @@ body.arena-theme {
   --color-blue-900: color-mix(in srgb, var(--color-sffl-navy) 80%, black);
 }
 
-body.arena-theme h1,
-body.arena-theme h2,
-body.arena-theme h3 {
+:root {
+  --app-font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-sffl-gray: #f7f8fa;
+}
+
+h1,
+h2,
+h3 {
   font-family: var(--font-display);
   letter-spacing: 0.01em;
 }
@@ -51,11 +44,11 @@ body.arena-theme h3 {
 /* Every dialog (ConfirmDialog included) gets the same red strip as Arena's
    cards, on the shared Modal's panel — [data-dialog] is the hook the shared
    stylesheet already uses to mean "a modal is open". */
-body.arena-theme [data-dialog] > div {
+[data-dialog] > div {
   position: relative;
 }
 
-body.arena-theme [data-dialog] > div::before {
+[data-dialog] > div::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;

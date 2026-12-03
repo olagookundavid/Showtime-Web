@@ -118,7 +118,7 @@ export const ArenaAdminTransfers = () => {
               </p>
             </div>
             {canView('arena_seasons') && (
-              <ButtonLink shape="square" to={`/arena/admin/seasons/${season.id}`} variant="secondary" icon={ArrowsRightLeftIcon}>
+              <ButtonLink shape="square" to={`/admin/seasons/${season.id}`} variant="secondary" icon={ArrowsRightLeftIcon}>
                 {season.transfer_window_open ? 'Close the window' : 'Open the window'}
               </ButtonLink>
             )}

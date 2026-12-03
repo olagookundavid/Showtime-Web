@@ -16,7 +16,7 @@ export const RequireFeature = ({ features, children }: { features: FeatureKey[];
   const { canView } = usePermissions();
   return (
     <RequireSignIn actionText="open the organiser area">
-      {features.some(canView) ? children : <Navigate to="/arena" replace />}
+      {features.some(canView) ? children : <Navigate to="/" replace />}
     </RequireSignIn>
   );
 };
@@ -32,7 +32,7 @@ export const RequireManager = ({ children }: { children: ReactNode }) => {
   const actingForClub = Boolean(params.get('club_id')) && canEdit('arena_clubs');
   return (
     <RequireSignIn actionText="manage your club">
-      {me.isLoading ? <Loader /> : me.data?.managed_club || actingForClub ? children : <Navigate to="/arena/me" replace />}
+      {me.isLoading ? <Loader /> : me.data?.managed_club || actingForClub ? children : <Navigate to="/me" replace />}
     </RequireSignIn>
   );
 };

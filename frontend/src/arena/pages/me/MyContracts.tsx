@@ -197,7 +197,7 @@ export const ArenaMyContracts = () => {
             icon={DocumentTextIcon}
             title="Clubs can't send you offers yet"
             description="Create your player profile so managers can find you and offer you a contract."
-            action={<Link to="/arena/me" className="font-bold text-sffl-red underline">Create my profile</Link>}
+            action={<Link to="/me" className="font-bold text-sffl-red underline">Create my profile</Link>}
           />
         </Panel>
       ) : (

@@ -19,7 +19,7 @@ export const ArenaSignup = () => {
   const [loading, setLoading] = useState(false);
   const { signup, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const returnUrl = useReturnUrl('/arena');
+  const returnUrl = useReturnUrl();
 
   useEffect(() => {
     if (isAuthenticated) navigate(returnUrl, { replace: true });
@@ -44,7 +44,7 @@ export const ArenaSignup = () => {
       footer={
         <>
           Already have an account?{' '}
-          <Link to={withReturnUrl('/arena/login', returnUrl)} className="font-bold text-sffl-red hover:underline">
+          <Link to={withReturnUrl('/login', returnUrl)} className="font-bold text-sffl-red hover:underline">
             Log in
           </Link>
         </>

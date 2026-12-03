@@ -21,7 +21,7 @@ import { formatKickoffTime, formatLongDate, matchRound } from "../../utils";
 const TeamBlock = ({ club }: { club: ArenaClubRef | null }) =>
   club ? (
     <Link
-      to={`/arena/clubs/${club.slug}`}
+      to={`/clubs/${club.slug}`}
       className="flex min-w-0 flex-col items-center gap-2 text-center"
     >
       <Crest club={club} size="xl" />
@@ -62,7 +62,7 @@ const LineupList = ({
                 {p.shirt_number ?? ""}
               </span>
               <Link
-                to={`/arena/players/${p.player_id}`}
+                to={`/players/${p.player_id}`}
                 className="min-w-0 truncate font-semibold text-sffl-navy hover:underline dark:text-white"
               >
                 {p.gamertag}
@@ -94,7 +94,7 @@ const statColumns = (
     header: "Player",
     cell: (s) => (
       <Link
-        to={`/arena/players/${s.player_id}`}
+        to={`/players/${s.player_id}`}
         className="inline-flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white"
       >
         {s.gamertag}
@@ -154,7 +154,7 @@ export const ArenaMatchDetail = () => {
         title="We couldn't find that match"
         description="It may have been removed, or the link is wrong."
         action={
-          <Link to="/arena/matches" className="font-bold text-sffl-red underline">
+          <Link to="/matches" className="font-bold text-sffl-red underline">
             Back to matches
           </Link>
         }
@@ -181,7 +181,7 @@ export const ArenaMatchDetail = () => {
       <DashboardPageHeader
         title={`${match.home?.name ?? "To be decided"} v ${match.away?.name ?? "To be decided"}`}
         subtitle={`${match.division_name ?? ""} · ${matchRound(match)}`}
-        back={{ to: "/arena/matches", label: "All matches" }}
+        back={{ to: "/matches", label: "All matches" }}
       />
 
       <section className="border border-gray-200 bg-white p-5 sm:p-8 dark:border-white/10 dark:bg-white/5">

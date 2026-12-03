@@ -133,7 +133,7 @@ export const ArenaAdminClubDetail = () => {
         accessor: 'gamertag',
         sortable: true,
         cell: (p) => (
-          <Link to={`/arena/players/${p.id}`} className="flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/players/${p.id}`} className="flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
             <span className="max-w-56 truncate">{p.gamertag}</span>
           </Link>
         ),
@@ -154,7 +154,7 @@ export const ArenaAdminClubDetail = () => {
           <RowActions
             label={`Actions for ${p.gamertag}`}
             actions={[
-              { label: 'Open profile', icon: EyeIcon, onSelect: () => navigate(`/arena/players/${p.id}`) },
+              { label: 'Open profile', icon: EyeIcon, onSelect: () => navigate(`/players/${p.id}`) },
               { label: 'Release from club', icon: UserMinusIcon, danger: true, onSelect: () => setReleasing(p), hint: 'They become a free agent' },
             ]}
           />
@@ -174,9 +174,9 @@ export const ArenaAdminClubDetail = () => {
   if (!club) {
     return (
       <div className="space-y-6">
-        <DashboardPageHeader title="Club" subtitle="This club could not be loaded." back={{ to: '/arena/admin/clubs', label: 'Clubs' }} />
+        <DashboardPageHeader title="Club" subtitle="This club could not be loaded." back={{ to: '/admin/clubs', label: 'Clubs' }} />
         <Panel title="Club not found">
-          <EmptyState title="We couldn't find this club" description="It may have been deleted. Go back to the list to pick another." action={<ButtonLink shape="square" to="/arena/admin/clubs">Back to clubs</ButtonLink>} />
+          <EmptyState title="We couldn't find this club" description="It may have been deleted. Go back to the list to pick another." action={<ButtonLink shape="square" to="/admin/clubs">Back to clubs</ButtonLink>} />
         </Panel>
       </div>
     );
@@ -190,7 +190,7 @@ export const ArenaAdminClubDetail = () => {
       <DashboardPageHeader
         title={club.name}
         subtitle={subtitle}
-        back={{ to: '/arena/admin/clubs', label: 'Clubs' }}
+        back={{ to: '/admin/clubs', label: 'Clubs' }}
         actions={
           <>
             <Button shape="square" variant="secondary" icon={PencilSquareIcon} onClick={() => setEditing(true)}>
@@ -219,7 +219,7 @@ export const ArenaAdminClubDetail = () => {
                   {club.color}
                 </span>
               </div>
-              <Link to={`/arena/clubs/${club.slug}`} className="inline-flex min-h-11 items-center text-sm font-bold text-sffl-red hover:underline">
+              <Link to={`/clubs/${club.slug}`} className="inline-flex min-h-11 items-center text-sm font-bold text-sffl-red hover:underline">
                 View public page
               </Link>
             </div>

@@ -67,3 +67,7 @@ jobs:
       - name: Build (tsc + vite)
         working-directory: frontend
         run: npm run build
+      # Clubs Arena is a second site built from the same folder.
+      - name: Build Clubs Arena (vite --mode arena)
+        working-directory: frontend
+        run: npx vite build --mode arena
