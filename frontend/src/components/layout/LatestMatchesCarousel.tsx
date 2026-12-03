@@ -1,13 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useQuery, useQueries } from "@tanstack/react-query";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
-import { getMatches } from "../../services";
-import type { Match } from "../../types";
+import { getMatches, getStandings } from "../../services";
+import type { Match, Standing } from "../../types";
 import { Loader } from "../ui/Loader";
 import { formatMatchTime } from "../../utils";
 
@@ -79,12 +79,41 @@ const useHeaderMatches = () => {
   return { matches, isLoading: loadingFinished || loadingUpcoming };
 };
 
+// Standings per competition, fetched once per distinct competition id among
+// the carousel's matches, so a team's season win-loss record can be looked
+// up next to its name. Shares cache with the Standings page (same queryKey).
+const useStandingsByCompetition = (competitionIds: string[]) => {
+  const results = useQueries({
+    queries: competitionIds.map((id) => ({
+      queryKey: ["publicStandings", id],
+      queryFn: () => getStandings(id),
+      staleTime: 60_000,
+    })),
+  });
+  const map = new Map<string, Standing[]>();
+  competitionIds.forEach((id, i) => map.set(id, results[i]?.data || []));
+  return map;
+};
+
 /**
  * The scrolling tile row of 5 upcoming (forward) + 5 played finished matches.
  * Uniform styling across all match cards.
  */
 export const LatestMatchesCarousel = () => {
   const { matches, isLoading } = useHeaderMatches();
+  const competitionIds = useMemo(
+    () =>
+      [...new Set(matches.map((m) => m.competition?.id).filter(Boolean))] as string[],
+    [matches],
+  );
+  const standingsByCompetition = useStandingsByCompetition(competitionIds);
+  const recordFor = (competitionId?: string, teamId?: string) => {
+    if (!competitionId || !teamId) return null;
+    const standing = standingsByCompetition
+      .get(competitionId)
+      ?.find((row) => row.team?.id === teamId);
+    return standing ? `${standing.won}-${standing.lost}` : null;
+  };
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -199,7 +228,7 @@ export const LatestMatchesCarousel = () => {
 
   if (isLoading) {
     return (
-      <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black h-14 flex items-center justify-center">
+      <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black h-21 flex items-center justify-center">
         <Loader />
       </div>
     );
@@ -212,7 +241,7 @@ export const LatestMatchesCarousel = () => {
   return (
     <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black relative select-none">
       <div className="max-w-shell mx-auto relative px-1 sm:px-4 flex flex-col justify-center">
-        <div className="relative flex items-center h-13 sm:h-14 w-full">
+        <div className="relative flex items-center h-19.5 sm:h-21 w-full">
           {/* Left Arrow */}
           <button
             type="button"
@@ -242,7 +271,7 @@ export const LatestMatchesCarousel = () => {
             onMouseLeave={handleMouseUpOrLeave}
             onMouseUp={handleMouseUpOrLeave}
             onClickCapture={handleClickCapture}
-            className="flex overflow-x-auto gap-2 py-1 px-4 sm:px-8 md:px-10 no-scrollbar w-full h-full items-center touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
+            className="flex overflow-x-auto gap-3 py-1.5 px-6 sm:px-12 md:px-15 no-scrollbar w-full h-full items-center touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
             style={{
               WebkitOverflowScrolling: "touch",
               scrollbarWidth: "none",
@@ -257,18 +286,26 @@ export const LatestMatchesCarousel = () => {
                 match.competition?.format === "PLAYOFFS" &&
                 ((!!match.home_team?.id && !match.away_team?.id) ||
                   (!match.home_team?.id && !!match.away_team?.id));
+              const homeRecord = recordFor(
+                match.competition?.id,
+                match.home_team?.id,
+              );
+              const awayRecord = recordFor(
+                match.competition?.id,
+                match.away_team?.id,
+              );
               return (
                 <Link
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className="flex-none w-32 sm:w-34 rounded-lg px-2 py-1 flex items-center justify-between gap-1.5 transition-all duration-300 cursor-pointer group h-11 bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none"
+                  className="flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group h-16.5 bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none"
                 >
-                  <div className="flex flex-col justify-center gap-0.5 flex-1 min-w-0">
+                  <div className="flex flex-col justify-center gap-0.75 flex-1 min-w-0">
                     {/* Home Team */}
-                    <div className="flex items-center gap-1 min-w-0 h-3.5 sm:h-3.75">
+                    <div className="flex items-center gap-1.5 min-w-0 h-5.25 sm:h-5.625">
                       {!match.home_team?.id && isBye ? (
-                        <span className="font-bold text-[10px] text-gray-400 italic uppercase truncate">
+                        <span className="font-bold text-[15px] text-gray-400 italic uppercase truncate">
                           BYE
                         </span>
                       ) : (
@@ -281,27 +318,32 @@ export const LatestMatchesCarousel = () => {
                                 match.home_team.name
                               }
                               draggable={false}
-                              className="w-3 h-3 sm:w-3.5 sm:h-3.5 object-contain shrink-0 pointer-events-none select-none"
+                              className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 object-contain shrink-0 pointer-events-none select-none"
                             />
                           ) : (
-                            <span className="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-white/10 rounded flex items-center justify-center text-[8px] text-gray-400 shrink-0">
+                            <span className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 bg-white/10 rounded flex items-center justify-center text-[12px] text-gray-400 shrink-0">
                               T1
                             </span>
                           )}
                           <span
-                            className="font-bold text-[10px] sm:text-[11px] text-white truncate leading-none"
+                            className="font-bold text-[15px] sm:text-[16.5px] text-white truncate leading-none flex-1 min-w-0"
                             title={match.home_team?.name}
                           >
                             {match.home_team?.short_name ||
                               match.home_team?.name}
                           </span>
+                          {homeRecord && (
+                            <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
+                              {homeRecord}
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
                     {/* Away Team */}
-                    <div className="flex items-center gap-1 min-w-0 h-3.5 sm:h-3.75">
+                    <div className="flex items-center gap-1.5 min-w-0 h-5.25 sm:h-5.625">
                       {!match.away_team?.id && isBye ? (
-                        <span className="font-bold text-[10px] text-gray-400 italic uppercase truncate">
+                        <span className="font-bold text-[15px] text-gray-400 italic uppercase truncate">
                           BYE
                         </span>
                       ) : (
@@ -314,49 +356,54 @@ export const LatestMatchesCarousel = () => {
                                 match.away_team.name
                               }
                               draggable={false}
-                              className="w-3 h-3 sm:w-3.5 sm:h-3.5 object-contain shrink-0 pointer-events-none select-none"
+                              className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 object-contain shrink-0 pointer-events-none select-none"
                             />
                           ) : (
-                            <span className="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-white/10 rounded flex items-center justify-center text-[8px] text-gray-400 shrink-0">
+                            <span className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 bg-white/10 rounded flex items-center justify-center text-[12px] text-gray-400 shrink-0">
                               T2
                             </span>
                           )}
                           <span
-                            className="font-bold text-[10px] sm:text-[11px] text-white truncate leading-none"
+                            className="font-bold text-[15px] sm:text-[16.5px] text-white truncate leading-none flex-1 min-w-0"
                             title={match.away_team?.name}
                           >
                             {match.away_team?.short_name ||
                               match.away_team?.name}
                           </span>
+                          {awayRecord && (
+                            <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
+                              {awayRecord}
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
                   </div>
                   {/* Action / Status / Score Column */}
                   {match.status === "FINISHED" ? (
-                    <div className="flex flex-col justify-center shrink-0 border-l border-white/10 pl-1 sm:pl-1.5 text-right min-w-3.5 sm:min-w-4 gap-0.5">
-                      <span className="font-black text-[10px] sm:text-[11px] text-white/95 tabular-nums leading-none h-3.5 sm:h-3.75 flex items-center justify-end">
+                    <div className="flex flex-col justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-right min-w-5.25 sm:min-w-6 gap-0.75">
+                      <span className="font-black text-[15px] sm:text-[16.5px] text-white/95 tabular-nums leading-none h-5.25 sm:h-5.625 flex items-center justify-end">
                         {match.home_score ?? 0}
                       </span>
-                      <span className="font-black text-[10px] sm:text-[11px] text-white/95 tabular-nums leading-none h-3.5 sm:h-3.75 flex items-center justify-end">
+                      <span className="font-black text-[15px] sm:text-[16.5px] text-white/95 tabular-nums leading-none h-5.25 sm:h-5.625 flex items-center justify-end">
                         {match.away_score ?? 0}
                       </span>
                     </div>
                   ) : isLive ? (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1 sm:pl-1.5 text-center min-w-5.5 sm:min-w-6.5">
-                      <span className="bg-sffl-red text-white text-[9px] font-black uppercase px-1 py-0.5 rounded animate-pulse">
+                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-8.25 sm:min-w-9.75">
+                      <span className="bg-sffl-red text-white text-[13.5px] font-black uppercase px-1.5 py-0.75 rounded animate-pulse">
                         LIVE
                       </span>
                     </div>
                   ) : isBye ? (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1 sm:pl-1.5 text-center min-w-5.5 sm:min-w-6.5">
-                      <span className="text-[9px] font-black text-emerald-400 uppercase">
+                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-8.25 sm:min-w-9.75">
+                      <span className="text-[13.5px] font-black text-emerald-400 uppercase">
                         BYE
                       </span>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1 sm:pl-1.5 text-center min-w-6.5 sm:min-w-7.5 leading-tight gap-0.5">
-                      <span className="text-[10px] font-bold text-gray-300 whitespace-nowrap">
+                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-9.75 sm:min-w-11.25 leading-tight gap-0.75">
+                      <span className="text-[15px] font-bold text-gray-300 whitespace-nowrap">
                         {match.date
                           ? new Date(match.date).toLocaleDateString(undefined, {
                               month: "short",
@@ -366,7 +413,7 @@ export const LatestMatchesCarousel = () => {
                       </span>
                       {match.start_time &&
                         formatMatchTime(match.start_time) !== "TBD" && (
-                          <span className="text-[9px] font-medium text-gray-400 whitespace-nowrap">
+                          <span className="text-[13.5px] font-medium text-gray-400 whitespace-nowrap">
                             {formatMatchTime(match.start_time)}
                           </span>
                         )}
