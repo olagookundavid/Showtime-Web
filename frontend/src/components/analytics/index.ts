@@ -1,4 +1,5 @@
 export { PageViewTracker } from './PageViewTracker';
+export { GoogleAnalytics } from './GoogleAnalytics';
 export { TrafficChart } from './TrafficChart';
 export { RankedBarList } from './RankedBarList';
 export { MetricCard } from './MetricCard';

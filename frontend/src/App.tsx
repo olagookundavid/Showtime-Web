@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, ThemeProvider, FontProvider, CartProvider } from "./contexts";
-import { ProtectedRoute, FeatureGuard, Layout, AboutLayout, FantasyLayout, StoreLayout, TicketsLayout, ScrollToTop, CanonicalLink, Loader, ErrorBoundary, AdSenseScript, PageViewTracker } from "./components";
+import { ProtectedRoute, FeatureGuard, Layout, AboutLayout, FantasyLayout, StoreLayout, TicketsLayout, ScrollToTop, CanonicalLink, Loader, ErrorBoundary, AdSenseScript, PageViewTracker, GoogleAnalytics } from "./components";
 import {
   Landing,
   AboutShowtimeFlag,
@@ -446,6 +446,8 @@ function App() {
                   page (see docs/analytics/README.md). */}
               <Analytics />
               <PageViewTracker />
+              {/* Google Tag Manager (GA4). Dormant until VITE_GTM_ID is set. */}
+              <GoogleAnalytics />
               <ErrorBoundary>
                 <Suspense fallback={<Loader />}>
                   <Routes>
