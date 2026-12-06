@@ -446,7 +446,7 @@ function App() {
                   page (see docs/analytics/README.md). */}
               <Analytics />
               <PageViewTracker />
-              {/* Google Tag Manager (GA4). Dormant until VITE_GTM_ID is set. */}
+              {/* Google Analytics 4. Dormant until VITE_GA_MEASUREMENT_ID is set. */}
               <GoogleAnalytics />
               <ErrorBoundary>
                 <Suspense fallback={<Loader />}>
