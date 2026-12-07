@@ -1,13 +1,15 @@
 import { Outlet } from 'react-router-dom';
+import { usePermissions } from '../../hooks';
 import { ArenaSectionHero } from './ArenaSectionHero';
-import { ARENA_PUBLIC_NAV } from './arenaNav';
+import { arenaPublicNavFor } from './arenaNav';
 
 /** Wraps every public Arena page with the marketing-style hero + competition nav. */
-export const ArenaPublicLayout = () => (
-  <div>
-    <ArenaSectionHero navItems={ARENA_PUBLIC_NAV} variant="marketing" showDivisionPicker />
-    <div className="mx-auto max-w-shell px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+export const ArenaPublicLayout = () => {
+  const { canView } = usePermissions();
+  return (
+    <div className="space-y-4 md:space-y-8">
+      <ArenaSectionHero navItems={arenaPublicNavFor(canView)} variant="marketing" showDivisionPicker />
       <Outlet />
     </div>
-  </div>
-);
+  );
+};

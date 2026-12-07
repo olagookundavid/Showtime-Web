@@ -41,24 +41,30 @@ export const ArenaSectionHero = ({ navItems, variant, showDivisionPicker = false
     navItems[0];
 
   return (
-    <PageHeader
-      eyebrow={active.eyebrow}
-      title={
-        <motion.span initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }}>
-          {active.title}
-        </motion.span>
-      }
-      subtitle={active.subtitle}
-      size={variant === 'operator' ? 'compact' : 'default'}
-      accent={variant === 'marketing' ? 'gold' : 'red'}
-      actions={showDivisionPicker && <DivisionPicker />}
-    >
-      {variant === 'marketing' && (
-        <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/10 sm:block" />
-      )}
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.15 }}>
-        <ArenaNavCarousel items={navItems} activeTo={active.to} />
-      </motion.div>
-    </PageHeader>
+    // Full-bleed to the real viewport edges — same technique as
+    // AboutLayout.tsx/FantasyLayout.tsx. -mt cancels Layout's <main> top
+    // padding so this sits flush under whatever chrome precedes it
+    // (navbar / scores strip).
+    <div className="relative -mt-3 w-[var(--viewport-w)] ml-[calc(50%_-_var(--viewport-w)/2)] md:-mt-8">
+      <PageHeader
+        eyebrow={active.eyebrow}
+        title={
+          <motion.span initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }}>
+            {active.title}
+          </motion.span>
+        }
+        subtitle={active.subtitle}
+        size={variant === 'operator' ? 'compact' : 'default'}
+        accent={variant === 'marketing' ? 'gold' : 'red'}
+        actions={showDivisionPicker && <DivisionPicker />}
+      >
+        {variant === 'marketing' && (
+          <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/10 sm:block" />
+        )}
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.15 }}>
+          <ArenaNavCarousel items={navItems} activeTo={active.to} />
+        </motion.div>
+      </PageHeader>
+    </div>
   );
 };

@@ -20,6 +20,7 @@ import {
   ShoppingBagIcon,
   NewspaperIcon,
   StarIcon,
+  BoltIcon,
   QuestionMarkCircleIcon,
   ChevronRightIcon,
   ChevronLeftIcon,
@@ -421,6 +422,28 @@ export const Layout = () => {
                         Fan Vote
                       </p>
                     </div>
+                  </Link>
+
+                  {/* E-Sports League */}
+                  <Link
+                    to="/arena"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="col-span-2 flex items-center justify-between p-3.5 bg-white dark:bg-gray-800 rounded-2xl border-2 border-sffl-red/30 dark:border-sffl-red/40 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-sffl-red/10 dark:bg-sffl-red/20 text-sffl-red flex items-center justify-center shrink-0">
+                        <BoltIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="font-black text-sm text-sffl-navy dark:text-white uppercase tracking-tight">
+                          E-Sports League
+                        </span>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                          Fixtures, standings and clubs
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRightIcon className="w-4 h-4 text-sffl-red shrink-0 ml-2" />
                   </Link>
                 </div>
               </div>

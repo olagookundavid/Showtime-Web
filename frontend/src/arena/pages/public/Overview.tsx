@@ -41,7 +41,7 @@ export const ArenaOverview = () => {
                       {data.champion.name} are the champions
                     </p>
                   ) : (
-                    <ButtonLink shape="square" to="/matches" tone="dark" variant="secondary" icon={ArrowUpRightIcon} iconPosition="right" className="mt-5">
+                    <ButtonLink shape="square" to="/arena/matches" tone="dark" variant="secondary" icon={ArrowUpRightIcon} iconPosition="right" className="mt-5">
                       Explore matches
                     </ButtonLink>
                   )}
@@ -72,7 +72,7 @@ export const ArenaOverview = () => {
 
             <Reveal className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-6">
-                <Panel title="Match centre" link={{ to: '/matches', label: 'All matches' }} flush>
+                <Panel title="Match centre" link={{ to: '/arena/matches', label: 'All matches' }} flush>
                   <div className="px-4 sm:px-5">
                     <Tabs
                       aria-label="Match centre"
@@ -105,18 +105,18 @@ export const ArenaOverview = () => {
                       icon={ShieldCheckIcon}
                       title="Pick your club"
                       description="Follow a club to see its position and form here every time you visit."
-                      action={<ButtonLink shape="square" to="/clubs" variant="navy" size="sm">Choose a club</ButtonLink>}
+                      action={<ButtonLink shape="square" to="/arena/clubs" variant="navy" size="sm">Choose a club</ButtonLink>}
                     />
                   )}
                 </Panel>
-                <Panel title="The goal getters" link={{ to: '/players', label: 'Player stats' }}>
+                <Panel title="The goal getters" link={{ to: '/arena/players', label: 'Player stats' }}>
                   {data.top_scorers.length === 0 ? (
                     <p className="py-4 text-sm text-gray-600 dark:text-gray-400">Goalscorers will appear here once results with player stats are in.</p>
                   ) : (
                     <ol className="-my-1">
                       {data.top_scorers.map((p, i) => (
                         <li key={`${p.player_id}-${p.club_id}`}>
-                          <Link to={`/players/${p.player_id}`} className="flex min-h-14 items-center gap-3 px-1 py-2 hover:bg-gray-50 dark:hover:bg-white/5">
+                          <Link to={`/arena/players/${p.player_id}`} className="flex min-h-14 items-center gap-3 px-1 py-2 hover:bg-gray-50 dark:hover:bg-white/5">
                             <span className="tabular w-5 text-center text-sm font-black text-gray-500">{i + 1}</span>
                             <PlayerFace name={p.gamertag} size="sm" />
                             <span className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ export const ArenaOverview = () => {
             </Reveal>
 
             <Reveal>
-              <Panel title="League standings" link={{ to: '/standings', label: 'Full table' }} flush accent="gold">
+              <Panel title="League standings" link={{ to: '/arena/standings', label: 'Full table' }} flush accent="gold">
                 <StandingsTable rows={data.standings} playoffSpots={data.scope.division?.playoff_spots} highlightClubId={clubId} />
                 <p className="px-4 py-3 text-xs text-gray-500 sm:px-5 dark:text-gray-400">
                   Your club is highlighted
@@ -148,7 +148,7 @@ export const ArenaOverview = () => {
 
             {data.upcoming.length > 0 && (
               <Reveal>
-                <Panel title="Next up on the pitch" link={{ to: '/matches', label: 'View schedule' }} flush>
+                <Panel title="Next up on the pitch" link={{ to: '/arena/matches', label: 'View schedule' }} flush>
                   {data.upcoming.slice(0, 3).map((m) => (
                     <MatchRow key={m.id} match={m} />
                   ))}
@@ -178,7 +178,7 @@ const MyClubCard = ({ clubId, standing }: { clubId: string; standing: ArenaStand
   }
   return (
     <div>
-      <Link to={`/clubs/${standing.club.slug}`} className="flex items-center gap-3">
+      <Link to={`/arena/clubs/${standing.club.slug}`} className="flex items-center gap-3">
         <Crest club={standing.club} size="lg" />
         <span className="min-w-0">
           <span className="block truncate text-lg font-extrabold text-sffl-navy dark:text-white">{standing.club.name}</span>
@@ -197,7 +197,7 @@ const MyClubCard = ({ clubId, standing }: { clubId: string; standing: ArenaStand
           </div>
         ))}
       </dl>
-      <ButtonLink shape="square" to={`/clubs/${standing.club.slug}`} variant="outline" size="sm" fullWidth className="mt-4">
+      <ButtonLink shape="square" to={`/arena/clubs/${standing.club.slug}`} variant="outline" size="sm" fullWidth className="mt-4">
         View club
       </ButtonLink>
     </div>

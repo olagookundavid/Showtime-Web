@@ -26,14 +26,14 @@ export const ArenaMyResultReport = () => {
   if (!data) {
     return (
       <div className="space-y-6">
-        <ArenaPageIntro title="Report Result" subtitle="This match could not be opened." back={{ to: '/me/results', label: 'Report Results' }} />
+        <ArenaPageIntro title="Report Result" subtitle="This match could not be opened." back={{ to: '/arena/me/results', label: 'Report Results' }} />
         <Reveal>
           <Panel title="Match unavailable">
             <EmptyState
               icon={ClipboardDocumentListIcon}
               title="You can't report this match"
               description={error ? errorMessage(error) : 'Only the players and the manager of the two clubs can report its result.'}
-              action={<ButtonLink shape="square" to="/me/results">Back to your matches</ButtonLink>}
+              action={<ButtonLink shape="square" to="/arena/me/results">Back to your matches</ButtonLink>}
             />
           </Panel>
         </Reveal>

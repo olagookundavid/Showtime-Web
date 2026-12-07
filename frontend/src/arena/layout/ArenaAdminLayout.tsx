@@ -7,11 +7,9 @@ import { arenaAdminNavFor } from './arenaNav';
 export const ArenaAdminLayout = () => {
   const { canView } = usePermissions();
   return (
-    <div>
+    <div className="space-y-4 md:space-y-8">
       <ArenaSectionHero navItems={arenaAdminNavFor(canView)} variant="operator" />
-      <div className="mx-auto max-w-shell px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <Outlet />
-      </div>
+      <Outlet />
     </div>
   );
 };

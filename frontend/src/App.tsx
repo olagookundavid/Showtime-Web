@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, ThemeProvider, FontProvider, CartProvider } from "./contexts";
 import { ProtectedRoute, FeatureGuard, Layout, AboutLayout, FantasyLayout, StoreLayout, TicketsLayout, ScrollToTop, CanonicalLink, Loader, ErrorBoundary, AdSenseScript, PageViewTracker } from "./components";
+import { RequireFeature, RequireManager, RequireSignIn } from "./arena/guards";
+import { ARENA_FEATURES } from "./config/featureAccess";
 import {
   Landing,
   AboutShowtimeFlag,
@@ -406,6 +408,49 @@ const SellerSales = lazy(() =>
   })),
 );
 
+// E-Sports League ("Arena") pages load on demand so a visitor only
+// downloads the area they open. Each imports its own file (not the
+// folder's barrel) so every page keeps its own chunk.
+const arenaPage = <K extends string>(
+  loader: () => Promise<Record<K, React.ComponentType>>,
+  name: K,
+) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const ArenaRouteScope = arenaPage(() => import("./arena/layout/ArenaRouteScope"), "ArenaRouteScope");
+const ArenaPublicLayout = arenaPage(() => import("./arena/layout/ArenaPublicLayout"), "ArenaPublicLayout");
+const ArenaMeLayout = arenaPage(() => import("./arena/layout/ArenaMeLayout"), "ArenaMeLayout");
+const ArenaManageLayout = arenaPage(() => import("./arena/layout/ArenaManageLayout"), "ArenaManageLayout");
+const ArenaAdminLayout = arenaPage(() => import("./arena/layout/ArenaAdminLayout"), "ArenaAdminLayout");
+
+const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
+const ArenaMatches = arenaPage(() => import("./arena/pages/public/Matches"), "ArenaMatches");
+const ArenaMatchDetail = arenaPage(() => import("./arena/pages/public/MatchDetail"), "ArenaMatchDetail");
+const ArenaStandings = arenaPage(() => import("./arena/pages/public/Standings"), "ArenaStandings");
+const ArenaPlayers = arenaPage(() => import("./arena/pages/public/Players"), "ArenaPlayers");
+const ArenaPlayerProfile = arenaPage(() => import("./arena/pages/public/PlayerProfile"), "ArenaPlayerProfile");
+const ArenaClubs = arenaPage(() => import("./arena/pages/public/Clubs"), "ArenaClubs");
+const ArenaClubProfile = arenaPage(() => import("./arena/pages/public/ClubProfile"), "ArenaClubProfile");
+const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
+
+const ArenaMyProfile = arenaPage(() => import("./arena/pages/me/MyProfile"), "ArenaMyProfile");
+const ArenaMyContracts = arenaPage(() => import("./arena/pages/me/MyContracts"), "ArenaMyContracts");
+const ArenaMyResults = arenaPage(() => import("./arena/pages/me/MyResults"), "ArenaMyResults");
+const ArenaMyResultReport = arenaPage(() => import("./arena/pages/me/MyResultReport"), "ArenaMyResultReport");
+
+const ArenaManageClub = arenaPage(() => import("./arena/pages/manage/ManageClub"), "ArenaManageClub");
+const ArenaManageTransfers = arenaPage(() => import("./arena/pages/manage/ManageTransfers"), "ArenaManageTransfers");
+const ArenaManageTeamSheets = arenaPage(() => import("./arena/pages/manage/ManageTeamSheets"), "ArenaManageTeamSheets");
+
+const ArenaAdminHome = arenaPage(() => import("./arena/pages/admin/AdminHome"), "ArenaAdminHome");
+const ArenaAdminSeasons = arenaPage(() => import("./arena/pages/admin/AdminSeasons"), "ArenaAdminSeasons");
+const ArenaAdminSeasonDetail = arenaPage(() => import("./arena/pages/admin/AdminSeasonDetail"), "ArenaAdminSeasonDetail");
+const ArenaAdminClubs = arenaPage(() => import("./arena/pages/admin/AdminClubs"), "ArenaAdminClubs");
+const ArenaAdminClubDetail = arenaPage(() => import("./arena/pages/admin/AdminClubDetail"), "ArenaAdminClubDetail");
+const ArenaAdminPlayers = arenaPage(() => import("./arena/pages/admin/AdminPlayers"), "ArenaAdminPlayers");
+const ArenaAdminResults = arenaPage(() => import("./arena/pages/admin/AdminResults"), "ArenaAdminResults");
+const ArenaAdminResultEntry = arenaPage(() => import("./arena/pages/admin/AdminResultEntry"), "ArenaAdminResultEntry");
+const ArenaAdminTransfers = arenaPage(() => import("./arena/pages/admin/AdminTransfers"), "ArenaAdminTransfers");
+
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
 import "./index.css";
@@ -729,6 +774,49 @@ function App() {
                           element={<PrivacyPolicy />}
                         />
                       </Route>
+
+                      {/* E-Sports League ("Arena") */}
+                      <Route element={<ArenaRouteScope />}>
+                        <Route element={<ArenaPublicLayout />}>
+                          <Route path="/arena" element={<ArenaOverview />} />
+                          <Route path="/arena/matches" element={<ArenaMatches />} />
+                          <Route path="/arena/matches/:id" element={<ArenaMatchDetail />} />
+                          <Route path="/arena/standings" element={<ArenaStandings />} />
+                          <Route path="/arena/players" element={<ArenaPlayers />} />
+                          <Route path="/arena/players/:id" element={<ArenaPlayerProfile />} />
+                          <Route path="/arena/clubs" element={<ArenaClubs />} />
+                          <Route path="/arena/clubs/:slug" element={<ArenaClubProfile />} />
+                          <Route path="/arena/tournament" element={<ArenaTournament />} />
+                        </Route>
+
+                        <Route element={<ArenaMeLayout />}>
+                          <Route path="/arena/me" element={<RequireSignIn actionText="see your profile"><ArenaMyProfile /></RequireSignIn>} />
+                          <Route path="/arena/me/contracts" element={<RequireSignIn actionText="see your contract offers"><ArenaMyContracts /></RequireSignIn>} />
+                          <Route path="/arena/me/results" element={<RequireSignIn actionText="report your results"><ArenaMyResults /></RequireSignIn>} />
+                          <Route path="/arena/me/results/:matchId" element={<RequireSignIn actionText="report a result"><ArenaMyResultReport /></RequireSignIn>} />
+                        </Route>
+
+                        <Route element={<ArenaManageLayout />}>
+                          <Route path="/arena/manage" element={<RequireManager><ArenaManageClub /></RequireManager>} />
+                          <Route path="/arena/manage/transfers" element={<RequireManager><ArenaManageTransfers /></RequireManager>} />
+                          <Route path="/arena/manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
+                        </Route>
+
+                        <Route element={<ArenaAdminLayout />}>
+                          <Route path="/arena/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
+                          <Route path="/arena/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
+                          <Route path="/arena/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
+                          <Route path="/arena/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
+                          <Route path="/arena/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
+                          <Route path="/arena/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
+                          <Route path="/arena/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
+                          <Route path="/arena/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
+                          <Route path="/arena/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
+                        </Route>
+
+                        <Route path="/arena/*" element={<Navigate to="/arena" replace />} />
+                      </Route>
+
                       <Route path="/sitemap" element={<Sitemap />} />
                     </Route>
 

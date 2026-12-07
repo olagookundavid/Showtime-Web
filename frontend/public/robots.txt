@@ -11,5 +11,8 @@ Disallow: /account
 Disallow: /wallet
 Disallow: /vouchers
 Disallow: /bar
+Disallow: /arena/me
+Disallow: /arena/manage
+Disallow: /arena/admin
 
 Sitemap: https://www.showtimeflag.football/sitemap.xml
