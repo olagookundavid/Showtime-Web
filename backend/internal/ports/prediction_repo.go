@@ -26,6 +26,9 @@ type RoundRow struct {
 	LastKickoff    *time.Time
 	Players        int
 	AcceptingPicks bool
+	// ClosesAt is when picks stop: the admin's time, else the first kickoff.
+	ClosesAt       *time.Time
+	ClosesAtCustom bool
 }
 
 // PendingRow is a finished match in a live round whose results aren't confirmed.
@@ -156,6 +159,8 @@ func (r *PostgresPredictionRepository) RoundSummaries(ctx context.Context, inclu
 		       MIN(` + kickoffSQL + `), MAX(` + kickoffSQL + `),
 		       (SELECT COUNT(DISTINCT p.user_id) FROM predictions p WHERE p.round_id = r.id)::int,
 		       COALESCE(BOOL_OR(m.status = 'SCHEDULED' AND ` + kickoffSQL + ` > NOW()), FALSE)
+		       AND COALESCE(r.closes_at, MIN(` + kickoffSQL + `), 'infinity'::timestamptz) > NOW(),
+		       COALESCE(r.closes_at, MIN(` + kickoffSQL + `)), (r.closes_at IS NOT NULL)
 		FROM prediction_rounds r
 		LEFT JOIN prediction_markets mk ON mk.round_id = r.id
 		LEFT JOIN matches m ON m.id = mk.match_id
@@ -172,7 +177,8 @@ func (r *PostgresPredictionRepository) RoundSummaries(ctx context.Context, inclu
 		var rr RoundRow
 		if err := rows.Scan(&rr.Round.ID, &rr.Round.Name, &rr.Round.EventDayID, &rr.Round.Status,
 			&rr.Round.BonusPicks, &rr.Round.Bankers, &rr.Round.TiebreakerMatchID,
-			&rr.MatchCount, &rr.FirstKickoff, &rr.LastKickoff, &rr.Players, &rr.AcceptingPicks); err != nil {
+			&rr.MatchCount, &rr.FirstKickoff, &rr.LastKickoff, &rr.Players, &rr.AcceptingPicks,
+			&rr.ClosesAt, &rr.ClosesAtCustom); err != nil {
 			return nil, err
 		}
 		out = append(out, rr)
@@ -183,9 +189,9 @@ func (r *PostgresPredictionRepository) RoundSummaries(ctx context.Context, inclu
 func (r *PostgresPredictionRepository) GetRound(ctx context.Context, id string) (*domain.PredictionRound, error) {
 	var pr domain.PredictionRound
 	err := r.db.QueryRow(ctx, `
-		SELECT id, name, event_day_id::text, status, bonus_picks, bankers, tiebreaker_match_id::text
+		SELECT id, name, event_day_id::text, status, bonus_picks, bankers, tiebreaker_match_id::text, closes_at
 		FROM prediction_rounds WHERE id::text = $1`, id).
-		Scan(&pr.ID, &pr.Name, &pr.EventDayID, &pr.Status, &pr.BonusPicks, &pr.Bankers, &pr.TiebreakerMatchID)
+		Scan(&pr.ID, &pr.Name, &pr.EventDayID, &pr.Status, &pr.BonusPicks, &pr.Bankers, &pr.TiebreakerMatchID, &pr.ClosesAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -197,19 +203,19 @@ func (r *PostgresPredictionRepository) GetRound(ctx context.Context, id string) 
 
 func (r *PostgresPredictionRepository) CreateRound(ctx context.Context, pr *domain.PredictionRound) error {
 	return r.db.QueryRow(ctx, `
-		INSERT INTO prediction_rounds (name, event_day_id, status, bonus_picks, bankers, tiebreaker_match_id)
-		VALUES ($1, $2::text::uuid, $3, $4, $5, $6::text::uuid)
+		INSERT INTO prediction_rounds (name, event_day_id, status, bonus_picks, bankers, tiebreaker_match_id, closes_at)
+		VALUES ($1, $2::text::uuid, $3, $4, $5, $6::text::uuid, $7)
 		RETURNING id::text`,
-		pr.Name, pr.EventDayID, pr.Status, pr.BonusPicks, pr.Bankers, pr.TiebreakerMatchID).Scan(&pr.ID)
+		pr.Name, pr.EventDayID, pr.Status, pr.BonusPicks, pr.Bankers, pr.TiebreakerMatchID, pr.ClosesAt).Scan(&pr.ID)
 }
 
 func (r *PostgresPredictionRepository) UpdateRound(ctx context.Context, pr *domain.PredictionRound) error {
 	_, err := r.db.Exec(ctx, `
 		UPDATE prediction_rounds
 		SET name = $2, event_day_id = $3::text::uuid, bonus_picks = $4, bankers = $5,
-		    tiebreaker_match_id = $6::text::uuid, updated_at = NOW()
+		    tiebreaker_match_id = $6::text::uuid, closes_at = $7, updated_at = NOW()
 		WHERE id::text = $1`,
-		pr.ID, pr.Name, pr.EventDayID, pr.BonusPicks, pr.Bankers, pr.TiebreakerMatchID)
+		pr.ID, pr.Name, pr.EventDayID, pr.BonusPicks, pr.Bankers, pr.TiebreakerMatchID, pr.ClosesAt)
 	return err
 }
 

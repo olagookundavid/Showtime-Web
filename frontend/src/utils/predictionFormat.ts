@@ -116,3 +116,31 @@ export const crowdOptionLabel = (market: PredictionMarketView, match: Prediction
             return key === 'OVER' ? 'Over' : 'Under';
     }
 };
+
+/**
+ * An ISO time as the "YYYY-MM-DDTHH:mm" a datetime-local box wants, in league
+ * time (Lagos) so it matches every other time on these pages.
+ */
+export const toLeagueInput = (iso: string | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: LAGOS,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+};
+
+/** The reverse: a datetime-local value read as league time (Lagos is UTC+1 all year). Null when blank or invalid. */
+export const fromLeagueInput = (text: string): string | null => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return null;
+    const d = new Date(`${text}:00+01:00`);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};

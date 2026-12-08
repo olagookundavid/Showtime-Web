@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func f(v float64) *float64 { return &v }
 
@@ -514,5 +517,30 @@ func TestCustomScenarioScoring(t *testing.T) {
 	}
 	if got := pp.PointsForMarket(m); got != 6 {
 		t.Errorf("PointsForMarket = %d, want 6", got)
+	}
+}
+
+func TestRoundClosesAtDefaultsToFirstKickoff(t *testing.T) {
+	kick := time.Date(2099, 1, 1, 13, 0, 0, 0, time.UTC)
+	custom := kick.Add(-2 * time.Hour)
+
+	if got := RoundClosesAt(nil, &kick); got == nil || !got.Equal(kick) {
+		t.Errorf("default close = %v, want the first kickoff %v", got, kick)
+	}
+	if got := RoundClosesAt(&custom, &kick); got == nil || !got.Equal(custom) {
+		t.Errorf("a set close = %v, want %v", got, custom)
+	}
+	if got := RoundClosesAt(nil, nil); got != nil {
+		t.Errorf("a round with no fixtures and no close time has no close, got %v", got)
+	}
+
+	if RoundClosed(nil, kick) {
+		t.Error("no close time means not closed")
+	}
+	if RoundClosed(&kick, kick.Add(-time.Second)) {
+		t.Error("closed a second early")
+	}
+	if !RoundClosed(&kick, kick) {
+		t.Error("must be closed at the close time")
 	}
 }

@@ -71,6 +71,10 @@ export interface PredictionRoundSummary {
     /** Distinct fans with at least one pick. */
     players: number;
     accepting_picks: boolean;
+    /** When picks stop for the whole round: the admin's time, else the first kickoff. */
+    closes_at?: string;
+    /** true when an admin set it by hand rather than the first-kickoff default. */
+    closes_at_custom: boolean;
 }
 
 export interface PredictionMatchFacts {
@@ -213,6 +217,8 @@ export interface CreatePredictionRoundRequest {
     bonus_picks?: number | null;
     bankers?: number | null;
     tiebreaker_match_id?: string | null;
+    /** ISO time picks close. Leave out for the default, the first kickoff. */
+    closes_at?: string | null;
 }
 
 export interface UpdatePredictionRoundRequest {
@@ -224,6 +230,9 @@ export interface UpdatePredictionRoundRequest {
     /** true clears the tie-breaker match / event day. */
     clear_tiebreaker?: boolean;
     clear_event_day?: boolean;
+    closes_at?: string | null;
+    /** true returns to the default (first kickoff). */
+    clear_closes_at?: boolean;
 }
 
 export interface GenerateMarketsRequest {

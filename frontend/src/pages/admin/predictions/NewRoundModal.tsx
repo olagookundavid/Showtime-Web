@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Field, Input, Modal, Button, Select } from '../../../components';
 import { adminPredictionKeys, adminPredictionsApi, getAllEventDays } from '../../../services';
-import { formatKickoff, parseWholeNumber } from '../../../utils';
+import { formatKickoff, fromLeagueInput, parseWholeNumber } from '../../../utils';
 import { useAdminPredictionWrite } from './useAdminPredictionWrite';
 
 interface Props {
@@ -20,6 +20,9 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
     const [bonus, setBonus] = useState('3');
     const [bankers, setBankers] = useState('1');
     const [tiebreakerId, setTiebreakerId] = useState('');
+    const [closeText, setCloseText] = useState('');
+    const closeIso = fromLeagueInput(closeText);
+    const closeBad = closeText !== '' && closeIso === null;
 
     const days = useQuery({ queryKey: ['adminEventDaysAll'], queryFn: getAllEventDays, enabled: open });
     const fixtures = useQuery({
@@ -30,7 +33,7 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
 
     const bonusN = parseWholeNumber(bonus, 0, 20);
     const bankersN = parseWholeNumber(bankers, 0, 10);
-    const valid = name.trim() !== '' && eventDayId !== '' && bonusN !== null && bankersN !== null;
+    const valid = name.trim() !== '' && eventDayId !== '' && bonusN !== null && bankersN !== null && !closeBad;
 
     const reset = () => {
         setName('');
@@ -39,6 +42,7 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
         setBonus('3');
         setBankers('1');
         setTiebreakerId('');
+        setCloseText('');
     };
 
     const create = async () => {
@@ -51,6 +55,7 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                     bonus_picks: bonusN,
                     bankers: bankersN,
                     tiebreaker_match_id: tiebreakerId || null,
+                    closes_at: closeIso,
                 }),
             'Round is live. Fans can pick now.',
             'Could not create the round',
@@ -121,6 +126,20 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                 )}
                 <Field label="Round name" htmlFor="round-name">
                     <Input id="round-name" value={name} maxLength={80} placeholder="e.g. Match day 4" onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Field
+                    label="Picks close (optional)"
+                    htmlFor="round-close"
+                    error={closeBad ? 'Enter a valid date and time.' : undefined}
+                    hint={
+                        fixtures.data && fixtures.data.length > 0 && closeText === ''
+                            ? `Leave blank to close at the first kickoff (${formatKickoff(
+                                  [...fixtures.data].map((m) => m.start_time).sort()[0],
+                              )}). League time (Lagos).`
+                            : 'Leave blank to close at the first kickoff of the day. League time (Lagos).'
+                    }
+                >
+                    <Input id="round-close" type="datetime-local" value={closeText} invalid={closeBad} onChange={(e) => setCloseText(e.target.value)} />
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
                     <Field

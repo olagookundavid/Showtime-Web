@@ -133,6 +133,8 @@ export {
     crowdShares,
     formatClock,
     formatKickoff,
+    toLeagueInput,
+    fromLeagueInput,
     kickoffCountdown,
     marketTitle,
     pickLabel,

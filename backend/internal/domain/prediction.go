@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 )
 
 // Fan predictions — pure logic: pick kinds, validation, live grading, scoring.
@@ -678,6 +679,25 @@ type PredictionRound struct {
 	BonusPicks        int     `json:"bonus_picks"`
 	Bankers           int     `json:"bankers"`
 	TiebreakerMatchID *string `json:"tiebreaker_match_id,omitempty"`
+	// ClosesAt is when picks stop for the whole round. Nil means the first
+	// kickoff of the round's matches (see RoundClosesAt).
+	ClosesAt *time.Time `json:"closes_at,omitempty"`
+}
+
+// RoundClosesAt is when picks stop for a round: the admin's chosen time, or
+// otherwise the first kickoff of its matches. Nil when neither is known (a round
+// with no fixtures yet). Each match still locks at its own kickoff if that is
+// earlier, so this can only shorten the window, never extend it.
+func RoundClosesAt(custom, firstKickoff *time.Time) *time.Time {
+	if custom != nil {
+		return custom
+	}
+	return firstKickoff
+}
+
+// RoundClosed reports whether the round has stopped taking picks.
+func RoundClosed(closesAt *time.Time, now time.Time) bool {
+	return closesAt != nil && !now.Before(*closesAt)
 }
 
 // Rules returns the round's per-fan card limits.

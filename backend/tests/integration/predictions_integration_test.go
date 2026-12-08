@@ -190,8 +190,11 @@ func TestPredictions_FullFlow(t *testing.T) {
 	svc, ctx := f.svc, f.ctx
 
 	// ── Build the round ────────────────────────────────────────────────────
+	// This flow checks per-match locking, so close the round after the last match
+	// rather than at the first kickoff (the default).
+	farFuture := time.Date(2099, 12, 31, 0, 0, 0, 0, time.UTC)
 	adminRound, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{
-		Name: "ZZPRED Gameweek 1", TiebreakerMatchID: &f.mDone,
+		Name: "ZZPRED Gameweek 1", TiebreakerMatchID: &f.mDone, ClosesAt: &farFuture,
 	})
 	if err != nil {
 		t.Fatalf("create round: %v", err)
@@ -846,5 +849,84 @@ func TestPredictions_CustomScenario(t *testing.T) {
 	}
 	if st := stateOf(); st.State != string(domain.StateLost) || st.Points != 0 {
 		t.Errorf("answer corrected = %+v, want LOST 0", st)
+	}
+}
+
+// Picks close for the whole round at its closing time, which defaults to the
+// first kickoff and can be set (and cleared) by the admin.
+func TestPredictions_RoundClosingTime(t *testing.T) {
+	f := newPredFx(t)
+	svc, ctx := f.svc, f.ctx
+
+	ed := f.one(`INSERT INTO event_days (title, date) VALUES ('ZZPRED Close Day', '2099-01-01') RETURNING id::text`)
+	f.exec(`UPDATE matches SET event_day_id = $1 WHERE id = $2`, ed, f.mOpen)
+	f.exec(`UPDATE matches SET date = '2098-01-01' WHERE id IN ($1, $2)`, f.mDone, f.mLog)
+	r, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{Name: "ZZPRED Closing", EventDayID: &ed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundID := r.Round.ID
+
+	// Default: closes at the first kickoff (2099-01-01 13:00), not custom.
+	if r.Round.ClosesAt == nil || r.Round.ClosesAtCustom || r.Round.ClosesAt.Year() != 2099 {
+		t.Fatalf("default close = %v custom=%v, want the first kickoff and not custom", r.Round.ClosesAt, r.Round.ClosesAtCustom)
+	}
+	if !r.Round.AcceptingPicks {
+		t.Error("a round before its close must accept picks")
+	}
+
+	// Admin closes it in the past: nothing can be picked and every match shows locked.
+	past := time.Now().Add(-time.Hour)
+	if r, err = svc.UpdateRound(ctx, roundID, dto.UpdatePredictionRoundRequest{ClosesAt: &past}); err != nil {
+		t.Fatalf("set close: %v", err)
+	}
+	if !r.Round.ClosesAtCustom || r.Round.AcceptingPicks {
+		t.Errorf("after a past close: custom=%v accepting=%v, want custom and not accepting", r.Round.ClosesAtCustom, r.Round.AcceptingPicks)
+	}
+	card, err := svc.GetCard(ctx, roundID, f.u1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !card.Matches[0].Locked {
+		t.Error("matches must show locked once the round has closed")
+	}
+	winner := findMarket(t, card, f.mOpen, domain.PredMatchResult, "")
+	if _, err := svc.SaveCard(ctx, f.u1, roundID, dto.SaveCardRequest{Picks: []dto.SavePickRequest{
+		pick(winner.ID, domain.Pick{Side: domain.SideHome}, false),
+	}}); !errors.Is(err, services.ErrPredictionInvalid) {
+		t.Fatalf("saving picks on a closed round must be refused with a clear message, got %v", err)
+	}
+	card, _ = svc.GetCard(ctx, roundID, f.u1)
+	if findMarket(t, card, f.mOpen, domain.PredMatchResult, "").Mine != nil {
+		t.Error("a pick saved after the round closed must not be stored")
+	}
+
+	// Clearing it returns to the default and picks work again.
+	if r, err = svc.UpdateRound(ctx, roundID, dto.UpdatePredictionRoundRequest{ClearClosesAt: true}); err != nil {
+		t.Fatal(err)
+	}
+	if r.Round.ClosesAtCustom || !r.Round.AcceptingPicks {
+		t.Errorf("after clearing: custom=%v accepting=%v, want default and accepting", r.Round.ClosesAtCustom, r.Round.AcceptingPicks)
+	}
+	if _, err := svc.SaveCard(ctx, f.u1, roundID, dto.SaveCardRequest{Picks: []dto.SavePickRequest{
+		pick(winner.ID, domain.Pick{Side: domain.SideHome}, false),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	card, _ = svc.GetCard(ctx, roundID, f.u1)
+	if findMarket(t, card, f.mOpen, domain.PredMatchResult, "").Mine == nil {
+		t.Error("the pick should be stored once the round is open again")
+	}
+
+	// A round can be created with a closing time already set.
+	later := time.Date(2099, 1, 1, 9, 0, 0, 0, time.UTC)
+	ed2 := f.one(`INSERT INTO event_days (title, date) VALUES ('ZZPRED Close Day 2', '2098-06-01') RETURNING id::text`)
+	f.exec(`UPDATE matches SET event_day_id = $1, date = '2098-06-01' WHERE id = $2`, ed2, f.mDone)
+	r2, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{Name: "ZZPRED Closing 2", EventDayID: &ed2, ClosesAt: &later})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r2.Round.ClosesAtCustom || r2.Round.ClosesAt == nil || !r2.Round.ClosesAt.Equal(later) {
+		t.Errorf("created with a close time: %v custom=%v", r2.Round.ClosesAt, r2.Round.ClosesAtCustom)
 	}
 }

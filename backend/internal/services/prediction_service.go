@@ -119,6 +119,7 @@ func summaryDTO(r ports.RoundRow) dto.PredictionRoundSummary {
 		ID: r.Round.ID, Name: r.Round.Name, Status: r.Round.Status, MatchCount: r.MatchCount,
 		FirstKickoff: r.FirstKickoff, LastKickoff: r.LastKickoff, Players: r.Players,
 		AcceptingPicks: r.Round.Status == domain.PredictionRoundOpen && r.AcceptingPicks,
+		ClosesAt:       r.ClosesAt, ClosesAtCustom: r.ClosesAtCustom,
 	}
 }
 
@@ -318,6 +319,7 @@ func (s *PredictionService) GetCard(ctx context.Context, roundID, userID string)
 	}
 
 	now := s.now()
+	roundClosed := domain.RoundClosed(row.ClosesAt, now)
 	byMatch := map[string][]domain.PredictionMarket{}
 	for _, m := range markets {
 		byMatch[m.MatchID] = append(byMatch[m.MatchID], m)
@@ -338,7 +340,7 @@ func (s *PredictionService) GetCard(ctx context.Context, roundID, userID string)
 	sort.SliceStable(order, func(i, j int) bool { return order[i].info.Kickoff.Before(order[j].info.Kickoff) })
 
 	for _, ev := range order {
-		locked := ev.info.Locked(now)
+		locked := ev.info.Locked(now) || roundClosed
 		mv := dto.PredictionMatchView{
 			MatchID: ev.info.MatchID, Home: teamDTO(ev.info.Home), Away: teamDTO(ev.info.Away),
 			StartTime: ev.info.Kickoff, Venue: ev.info.Venue, Locked: locked,
@@ -384,7 +386,7 @@ func (s *PredictionService) GetCard(ctx context.Context, roundID, userID string)
 		if ev, ok := evidence[*tb]; ok {
 			t := &dto.PredictionTiebreaker{
 				MatchID: ev.info.MatchID, Home: teamDTO(ev.info.Home), Away: teamDTO(ev.info.Away),
-				Locked: ev.info.Locked(now),
+				Locked: ev.info.Locked(now) || roundClosed,
 			}
 			if ev.snap.Confirmed && !ev.snap.Voided {
 				total := ev.snap.HomeScore + ev.snap.AwayScore
@@ -458,9 +460,21 @@ func (s *PredictionService) SaveCard(ctx context.Context, userID, roundID string
 		return nil, err
 	}
 	now := s.now()
+	// The round stops taking picks at its closing time (default: first kickoff).
+	var firstKick *time.Time
+	for _, m := range markets {
+		if info, ok := infos[m.MatchID]; ok && (firstKick == nil || info.Kickoff.Before(*firstKick)) {
+			k := info.Kickoff
+			firstKick = &k
+		}
+	}
+	roundClosed := domain.RoundClosed(domain.RoundClosesAt(round.ClosesAt, firstKick), now)
+	if roundClosed && len(req.Picks) > 0 {
+		return nil, invalid("picks for this round have closed, so your changes weren't saved")
+	}
 	locked := func(m domain.PredictionMarket) bool {
 		info, ok := infos[m.MatchID]
-		return !ok || info.Locked(now)
+		return roundClosed || !ok || info.Locked(now)
 	}
 
 	// Validate every submitted pick up front and keep those on open markets.
@@ -483,7 +497,7 @@ func (s *PredictionService) SaveCard(ctx context.Context, userID, roundID string
 	var tiebreaker *int
 	if round.TiebreakerMatchID != nil {
 		tbInfo, ok := infos[*round.TiebreakerMatchID]
-		if ok && tbInfo.Locked(now) {
+		if roundClosed || (ok && tbInfo.Locked(now)) {
 			tiebreaker, err = s.repo.GetEntryTiebreaker(ctx, userID, roundID)
 			if err != nil {
 				return nil, err

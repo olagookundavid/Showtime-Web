@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Field, Input, Modal, Select } from '../../../components';
 import { adminPredictionsApi, getAllEventDays } from '../../../services';
-import { parseWholeNumber } from '../../../utils';
+import { formatKickoff, fromLeagueInput, parseWholeNumber, toLeagueInput } from '../../../utils';
 import type { PredictionAdminRound, UpdatePredictionRoundRequest } from '../../../types';
 import { useAdminPredictionWrite } from './useAdminPredictionWrite';
 
@@ -19,11 +19,16 @@ export const RoundSettingsModal = ({ round, onClose }: Props) => {
     const [bonus, setBonus] = useState(String(round.bonus_picks));
     const [bankers, setBankers] = useState(String(round.bankers));
     const [tiebreakerId, setTiebreakerId] = useState(round.tiebreaker_match_id ?? '');
+    // Only a hand-set closing time is shown in the box; blank means "first kickoff".
+    const savedClose = round.round.closes_at_custom ? toLeagueInput(round.round.closes_at) : '';
+    const [closeText, setCloseText] = useState(savedClose);
+    const closeIso = fromLeagueInput(closeText);
+    const closeBad = closeText !== '' && closeIso === null;
 
     const days = useQuery({ queryKey: ['adminEventDaysAll'], queryFn: getAllEventDays });
     const bonusN = parseWholeNumber(bonus, 0, 20);
     const bankersN = parseWholeNumber(bankers, 0, 10);
-    const valid = name.trim() !== '' && bonusN !== null && bankersN !== null;
+    const valid = name.trim() !== '' && bonusN !== null && bankersN !== null && !closeBad;
     const hasPicks = round.round.players > 0;
 
     const save = async () => {
@@ -37,6 +42,10 @@ export const RoundSettingsModal = ({ round, onClose }: Props) => {
         if (eventDayId !== hadDay) {
             if (eventDayId === '') body.clear_event_day = true;
             else body.event_day_id = eventDayId;
+        }
+        if (closeText !== savedClose) {
+            if (closeIso === null) body.clear_closes_at = true;
+            else body.closes_at = closeIso;
         }
         const hadTb = round.tiebreaker_match_id ?? '';
         if (tiebreakerId !== hadTb) {
@@ -92,6 +101,31 @@ export const RoundSettingsModal = ({ round, onClose }: Props) => {
                         <Input id="settings-bankers" inputMode="numeric" value={bankers} invalid={bankersN === null} onChange={(e) => setBankers(e.target.value)} />
                     </Field>
                 </div>
+                <Field
+                    label="Picks close"
+                    htmlFor="settings-close"
+                    error={closeBad ? 'Enter a valid date and time.' : undefined}
+                    hint={
+                        closeText === ''
+                            ? `Default: the first kickoff${round.round.first_kickoff ? ` (${formatKickoff(round.round.first_kickoff)})` : ''}. League time (Lagos).`
+                            : 'Fans can pick until this time, or until a match kicks off if that is sooner. League time (Lagos).'
+                    }
+                >
+                    <div className="flex items-center gap-2">
+                        <Input
+                            id="settings-close"
+                            type="datetime-local"
+                            value={closeText}
+                            invalid={closeBad}
+                            onChange={(e) => setCloseText(e.target.value)}
+                        />
+                        {closeText !== '' && (
+                            <Button variant="ghost" onClick={() => setCloseText('')}>
+                                Use first kickoff
+                            </Button>
+                        )}
+                    </div>
+                </Field>
                 <Field
                     label="Tie-breaker match"
                     htmlFor="settings-tiebreaker"

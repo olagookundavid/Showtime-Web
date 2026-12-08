@@ -13,6 +13,7 @@ import {
     changeBanker,
     changePick,
     formatClock,
+    formatKickoff,
     getApiErrorMessage,
     isDirty,
     parseTiebreaker,
@@ -173,6 +174,14 @@ export const PredictCardView = ({ card, cardKey }: Props) => {
                 <div className="rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm font-semibold text-gray-500 dark:border-gray-600 dark:text-gray-400">
                     No matches on this card yet. Check back soon.
                 </div>
+            )}
+
+            {card.round.closes_at && (
+                <p className="rounded-xl bg-sffl-navy/5 px-3 py-2 text-sm font-semibold text-sffl-navy dark:bg-white/10 dark:text-white">
+                    {now >= new Date(card.round.closes_at).getTime() || !card.round.accepting_picks
+                        ? `Picks closed ${formatKickoff(card.round.closes_at)}.`
+                        : `Picks close ${formatKickoff(card.round.closes_at)}. After that nothing can be changed.`}
+                </p>
             )}
 
             {card.matches.map((match) => (

@@ -312,6 +312,7 @@ func (s *PredictionService) CreateRound(ctx context.Context, req dto.CreatePredi
 	if err := s.checkTiebreakerMatch(ctx, r.TiebreakerMatchID); err != nil {
 		return nil, err
 	}
+	r.ClosesAt = req.ClosesAt
 
 	// A round built from a match day brings in every fixture on that day and goes
 	// live straight away: no separate pick-the-matches or publish step. Without a
@@ -425,6 +426,11 @@ func (s *PredictionService) UpdateRound(ctx context.Context, roundID string, req
 	}
 	if err := validateRoundLimits(r.BonusPicks, r.Bankers); err != nil {
 		return nil, err
+	}
+	if req.ClearClosesAt {
+		r.ClosesAt = nil
+	} else if req.ClosesAt != nil {
+		r.ClosesAt = req.ClosesAt
 	}
 	if req.ClearEventDay {
 		r.EventDayID = nil

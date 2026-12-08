@@ -109,7 +109,7 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
                 }
             />
 
-            <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-5">
                 <div>
                     <dt className="text-xs font-bold text-gray-500 dark:text-gray-400">Status</dt>
                     <dd className="mt-0.5"><PredictionRoundStatusBadge status={status} /></dd>
@@ -122,6 +122,15 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
                     <dt className="text-xs font-bold text-gray-500 dark:text-gray-400">Allowances</dt>
                     <dd className="font-black text-sffl-navy dark:text-white">
                         {round.bonus_picks} bonus, {round.bankers} banker{round.bankers === 1 ? '' : 's'}
+                    </dd>
+                </div>
+                <div className="min-w-0">
+                    <dt className="text-xs font-bold text-gray-500 dark:text-gray-400">Picks close</dt>
+                    <dd className="font-black text-sffl-navy dark:text-white">
+                        {round.round.closes_at ? formatKickoff(round.round.closes_at) : 'No fixtures yet'}
+                        {round.round.closes_at && !round.round.closes_at_custom && (
+                            <span className="ml-1 text-xs font-semibold text-gray-500 dark:text-gray-400">(first kickoff)</span>
+                        )}
                     </dd>
                 </div>
                 <div className="min-w-0">

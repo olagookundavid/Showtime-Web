@@ -71,8 +71,13 @@ type PredictionRoundSummary struct {
 	FirstKickoff *time.Time `json:"first_kickoff,omitempty"`
 	LastKickoff  *time.Time `json:"last_kickoff,omitempty"`
 	Players      int        `json:"players"` // distinct fans with at least one pick
-	// Open (not locked) when at least one of its matches hasn't kicked off yet.
+	// Open (not locked) when at least one of its matches hasn't kicked off yet
+	// and the round's closing time hasn't passed.
 	AcceptingPicks bool `json:"accepting_picks"`
+	// ClosesAt is when picks stop for the whole round: the admin's chosen time,
+	// or by default the first kickoff. ClosesAtCustom says it was set by hand.
+	ClosesAt       *time.Time `json:"closes_at,omitempty"`
+	ClosesAtCustom bool       `json:"closes_at_custom"`
 }
 
 // PredictionMatchFacts is what the system currently knows about a match. It is
@@ -253,6 +258,8 @@ type CreatePredictionRoundRequest struct {
 	BonusPicks        *int    `json:"bonus_picks"`
 	Bankers           *int    `json:"bankers"`
 	TiebreakerMatchID *string `json:"tiebreaker_match_id"`
+	// When picks close for the round. Omit for the default, the first kickoff.
+	ClosesAt *time.Time `json:"closes_at"`
 }
 
 type UpdatePredictionRoundRequest struct {
@@ -264,6 +271,9 @@ type UpdatePredictionRoundRequest struct {
 	// Send true to clear the tie-breaker match / event day.
 	ClearTiebreaker bool `json:"clear_tiebreaker"`
 	ClearEventDay   bool `json:"clear_event_day"`
+	// ClosesAt sets when picks close; ClearClosesAt returns to the default (first kickoff).
+	ClosesAt      *time.Time `json:"closes_at"`
+	ClearClosesAt bool       `json:"clear_closes_at"`
 }
 
 // GenerateMarketsRequest builds the standard market set for the given matches:
