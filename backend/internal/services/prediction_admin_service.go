@@ -451,6 +451,9 @@ func (s *PredictionService) UpdateRound(ctx context.Context, roundID string, req
 	return s.adminRound(ctx, roundID)
 }
 
+// DeleteRound removes a round with its markets, picks and scores (all cascade). Who
+// may do it is decided at the route (admin role only), because it also wipes any
+// fan picks and leaderboard points the round produced.
 func (s *PredictionService) DeleteRound(ctx context.Context, roundID string) error {
 	r, err := s.repo.GetRound(ctx, roundID)
 	if err != nil {
@@ -458,13 +461,6 @@ func (s *PredictionService) DeleteRound(ctx context.Context, roundID string) err
 	}
 	if r == nil {
 		return notFound("round not found")
-	}
-	picks, err := s.repo.RoundPickCount(ctx, roundID)
-	if err != nil {
-		return err
-	}
-	if picks > 0 {
-		return conflict("fans have already made picks in this round, so it can't be deleted. Close it instead.")
 	}
 	return s.repo.DeleteRound(ctx, roundID)
 }

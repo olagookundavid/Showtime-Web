@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Cog6ToothIcon, MegaphoneIcon, PlusIcon, StopCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Button, ConfirmDialog, ConfirmSummary, DashboardPageHeader, PredictionRoundStatusBadge, Spinner } from '../../../components';
+import { useAuth } from '../../../contexts';
 import { adminPredictionKeys, adminPredictionsApi } from '../../../services';
 import { formatKickoff } from '../../../utils';
 import { AddFixturesModal } from './AddFixturesModal';
@@ -18,6 +19,9 @@ interface Props {
 
 /** Builds one round: fixtures, markets and lines, then publish and close. */
 export const RoundBuilder = ({ roundId, onBack }: Props) => {
+    const { user } = useAuth();
+    // Deleting wipes fans' picks and points, so only the admin role gets the button.
+    const canDelete = user?.role === 'admin' || user?.role === 'app_admin';
     const { run, busy } = useAdminPredictionWrite();
     const [pending, setPending] = useState<Pending>(null);
     const [addingFixtures, setAddingFixtures] = useState(false);
@@ -100,7 +104,7 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
                                 Close round
                             </Button>
                         )}
-                        {players === 0 && (
+                        {canDelete && (
                             <Button variant="danger" icon={TrashIcon} onClick={() => setPending('delete')}>
                                 Delete
                             </Button>
@@ -212,7 +216,11 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
                 tone="danger"
                 confirmLabel="Delete round"
                 pending={busy}
-                description="This removes the round and all its markets. It can only be done while no fan has picked."
+                description={
+                    players > 0
+                        ? `This permanently removes the round, its markets and the picks and points of ${players} fan${players === 1 ? '' : 's'}. Leaderboards will change. This cannot be undone.`
+                        : 'This removes the round and all its markets. This cannot be undone.'
+                }
                 body={summary}
                 onConfirm={act}
                 onCancel={() => setPending(null)}

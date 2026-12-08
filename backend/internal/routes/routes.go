@@ -1200,7 +1200,9 @@ func SetupPredictionRoutes(r *gin.RouterGroup, app *api.Application) {
 		admin.POST("/rounds", h.AdminCreateRound)
 		admin.GET("/rounds/:id", h.AdminGetRound)
 		admin.PUT("/rounds/:id", h.AdminUpdateRound)
-		admin.DELETE("/rounds/:id", h.AdminDeleteRound)
+		// Deleting wipes fans' picks and points, so it is the admin role only (not every
+		// role that can edit predictions).
+		admin.DELETE("/rounds/:id", middlewares.RolesAllowedMiddleware(app.RoleService, "admin"), h.AdminDeleteRound)
 		admin.POST("/rounds/:id/generate", h.AdminGenerateMarkets)
 		admin.POST("/rounds/:id/markets", h.AdminCreateMarket)
 		admin.POST("/rounds/:id/publish", h.AdminPublishRound)
