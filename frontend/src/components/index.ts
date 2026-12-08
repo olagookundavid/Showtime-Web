@@ -17,6 +17,7 @@ export * from './news';
 export * from './player-portal';
 export * from './players';
 export * from './potw';
+export * from './predictions';
 export * from './richtext';
 export * from './seller';
 export * from './stats';

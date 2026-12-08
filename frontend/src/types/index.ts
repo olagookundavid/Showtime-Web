@@ -33,6 +33,7 @@ export * from './players';
 export * from './playerTickets';
 export * from './leads';
 export * from './potw';
+export * from './predictions';
 export * from './relive';
 export * from './settings';
 export * from './roles';

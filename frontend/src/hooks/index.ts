@@ -20,3 +20,5 @@ export { useLiveMatchScore } from './useLiveMatchScore';
 export { useStatsCompetitionFilter } from './useStatsCompetitionFilter';
 export { useScrollLock } from './useScrollLock';
 export { useIdempotencyKey } from './useIdempotencyKey';
+export { useNow } from './useNow';
+export { usePredictionStream } from './usePredictionStream';

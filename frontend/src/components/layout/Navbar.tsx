@@ -283,6 +283,13 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             >
               Fantasy
             </Link>
+            <Link
+              to="/predict"
+              aria-current={isActive("/predict") ? "page" : undefined}
+              className={navItem(isActive("/predict"))}
+            >
+              Predict
+            </Link>
 
             {/* Store: one link into the store layout, which holds the
                 Gameday Tickets and Showtime Store tabs. */}

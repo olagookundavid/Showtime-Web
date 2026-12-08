@@ -36,6 +36,7 @@ import {
   QuestionMarkCircleIcon,
   FolderOpenIcon,
   ClipboardDocumentListIcon,
+  LightBulbIcon,
 } from "@heroicons/react/24/outline";
 import {
   Squares2X2Icon as SquaresSolid,
@@ -93,6 +94,11 @@ export const ADMIN_NAV_SECTIONS: DashboardNavSection[] = [
       { name: "Team of the Week", path: "/admin/totw", icon: StarIcon },
       { name: "Badges & Honors", path: "/admin/badges", icon: CheckBadgeIcon },
       { name: "Fantasy", path: "/admin/fantasy", icon: SparklesIcon },
+      {
+        name: "Predictions",
+        path: "/admin/predictions",
+        icon: LightBulbIcon,
+      },
     ],
   },
   {
@@ -194,6 +200,7 @@ const NAV_FEATURE: Record<string, FeatureKey> = {
   "Team of the Week": "totw",
   "Badges & Honors": "badges",
   Fantasy: "fantasy",
+  Predictions: "predictions",
   Players: "players",
   "Account Claims": "claims",
   Contracts: "contracts",

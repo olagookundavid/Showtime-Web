@@ -33,11 +33,12 @@ const GROUPS: SitemapGroup[] = [
     links: [{ name: "News", path: "/news" }],
   },
   {
-    title: "Tickets, Store & Fantasy",
+    title: "Tickets, Store, Fantasy & Predict",
     links: [
       { name: "Tickets", path: "/tickets" },
       { name: "Join the Community", path: "/join" },
       { name: "Store", path: "/store" },
+      { name: "Predict", path: "/predict" },
       { name: "Fantasy Player Stats", path: "/fantasy/players" },
       { name: "Fantasy Standings", path: "/fantasy/leaderboard" },
     ],

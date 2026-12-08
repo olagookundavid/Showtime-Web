@@ -379,6 +379,7 @@ export { fantasyWalletApi, koboToNaira, formatKobo } from './fantasy/wallet';
 
 export { fantasyAdminApi } from './fantasy/admin';
 export { auditApi } from './audit';
+export { predictionsApi, adminPredictionsApi, predictionKeys, adminPredictionKeys } from './predictions';
 export {
   IDEMPOTENCY_HEADER,
   newIdempotencyKey,

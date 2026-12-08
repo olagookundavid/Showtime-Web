@@ -89,6 +89,16 @@ const Cart = lazy(() =>
   import("./pages/store/Cart").then((m) => ({ default: m.Cart })),
 );
 
+// Lazy load Fan Predictions
+const Predict = lazy(() =>
+  import("./pages/predictions/Predict").then((m) => ({ default: m.Predict })),
+);
+const AdminPredictions = lazy(() =>
+  import("./pages/admin/AdminPredictions").then((m) => ({
+    default: m.AdminPredictions,
+  })),
+);
+
 // Lazy load Fantasy Pages
 const FantasyDashboard = lazy(() =>
   import("./pages/fantasy/FantasyDashboard").then((m) => ({
@@ -587,6 +597,10 @@ function App() {
                         }
                       />
 
+                      {/* Fan Predictions: anyone can look, saving needs an account */}
+                      <Route path="/predict" element={<Predict />} />
+                      <Route path="/predict/:roundId" element={<Predict />} />
+
                       {/* Fantasy Flag Football */}
                       <Route element={<FantasyLayout />}>
                         {/* The Hub landing page was retired — Dashboard is
@@ -1080,6 +1094,14 @@ function App() {
                         element={
                           <FeatureGuard feature="fantasy">
                             <AdminFantasy />
+                          </FeatureGuard>
+                        }
+                      />
+                      <Route
+                        path="predictions"
+                        element={
+                          <FeatureGuard feature="predictions">
+                            <AdminPredictions />
                           </FeatureGuard>
                         }
                       />

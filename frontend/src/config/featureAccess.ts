@@ -25,6 +25,7 @@ export type FeatureKey =
   | "totw"
   | "badges"
   | "fantasy"
+  | "predictions"
   | "claims"
   | "contracts"
   | "transfers"
