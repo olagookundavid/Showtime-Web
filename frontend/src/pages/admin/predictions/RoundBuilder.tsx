@@ -78,7 +78,7 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
         <div className="space-y-4">
             <DashboardPageHeader
                 title={round.round.name}
-                subtitle="Add fixtures, set the lines, then publish. Confirm results as the stats come in."
+                subtitle="Live for fans. Check the lines, add fixtures if needed, and confirm results as the stats come in."
                 back={{ to: '/admin/predictions', label: 'All rounds' }}
                 actions={
                     <>
@@ -149,7 +149,7 @@ export const RoundBuilder = ({ roundId, onBack }: Props) => {
                 <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center dark:border-gray-600">
                     <p className="text-base font-black text-sffl-navy dark:text-white">No fixtures on this card yet</p>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                        Add the fixtures from a match day and the standard markets are built for you.
+                        Add the fixtures from a match day and the standard questions are built for you.
                     </p>
                     <Button className="mt-4" variant="primary" icon={PlusIcon} onClick={() => setAddingFixtures(true)}>
                         Add fixtures

@@ -11,10 +11,11 @@ interface Props {
     onCreated: (roundId: string) => void;
 }
 
-/** New round: a name, optionally the match day it covers, the pick allowances and a tie-breaker match. Starts as a draft. */
+/** New round: pick the match day and every fixture on it is added, with questions built, and the round goes live. */
 export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
     const { run, busy } = useAdminPredictionWrite();
     const [name, setName] = useState('');
+    const [autoName, setAutoName] = useState('');
     const [eventDayId, setEventDayId] = useState('');
     const [bonus, setBonus] = useState('3');
     const [bankers, setBankers] = useState('1');
@@ -29,10 +30,11 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
 
     const bonusN = parseWholeNumber(bonus, 0, 20);
     const bankersN = parseWholeNumber(bankers, 0, 10);
-    const valid = name.trim() !== '' && bonusN !== null && bankersN !== null;
+    const valid = name.trim() !== '' && eventDayId !== '' && bonusN !== null && bankersN !== null;
 
     const reset = () => {
         setName('');
+        setAutoName('');
         setEventDayId('');
         setBonus('3');
         setBankers('1');
@@ -50,7 +52,7 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                     bankers: bankersN,
                     tiebreaker_match_id: tiebreakerId || null,
                 }),
-            'Round created as a draft',
+            'Round is live. Fans can pick now.',
             'Could not create the round',
         );
         if (round) {
@@ -65,14 +67,14 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
             onClose={busy ? undefined : onClose}
             maxWidth="lg"
             title="New round"
-            subtitle="Starts as a draft. Fans see nothing until you publish."
+            subtitle="Choose the match day. Its fixtures are added and the round goes live straight away."
             footer={
                 <>
                     <Button variant="secondary" disabled={busy} onClick={onClose}>
                         Cancel
                     </Button>
                     <Button variant="primary" loading={busy} disabled={!valid} onClick={create}>
-                        Create round
+                        Create and go live
                     </Button>
                 </>
             }
@@ -84,25 +86,41 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                     void create();
                 }}
             >
-                <Field label="Round name" htmlFor="round-name">
-                    <Input id="round-name" value={name} maxLength={80} placeholder="e.g. Match day 4" onChange={(e) => setName(e.target.value)} />
-                </Field>
-                <Field label="Match day (optional)" htmlFor="round-day" hint="Lets you pick this day's fixtures when building the card.">
+                <Field label="Match day" htmlFor="round-day" hint="Every upcoming fixture on this day is added to the card, with the standard questions.">
                     <Select
                         id="round-day"
                         value={eventDayId}
                         onChange={(e) => {
-                            setEventDayId(e.target.value);
+                            const id = e.target.value;
+                            setEventDayId(id);
                             setTiebreakerId('');
+                            const day = (days.data ?? []).find((d) => d.id === id);
+                            if (day && (name.trim() === '' || name === autoName)) {
+                                setName(day.title);
+                                setAutoName(day.title);
+                            }
                         }}
                     >
-                        <option value="">No match day</option>
+                        <option value="">Choose a match day</option>
                         {(days.data ?? []).map((d) => (
                             <option key={d.id} value={d.id}>
                                 {d.title} ({d.date.slice(0, 10)})
                             </option>
                         ))}
                     </Select>
+                </Field>
+                {eventDayId !== '' && (
+                    <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+                        {fixtures.isLoading
+                            ? 'Loading fixtures...'
+                            : `${(fixtures.data ?? []).filter((m) => !m.in_another_round).length} fixture(s) will be added: ${(fixtures.data ?? [])
+                                  .filter((m) => !m.in_another_round)
+                                  .map((m) => `${m.home.short_name || m.home.name} v ${m.away.short_name || m.away.name}`)
+                                  .join(', ')}.`}
+                    </p>
+                )}
+                <Field label="Round name" htmlFor="round-name">
+                    <Input id="round-name" value={name} maxLength={80} placeholder="e.g. Match day 4" onChange={(e) => setName(e.target.value)} />
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
                     <Field
@@ -121,8 +139,8 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                     htmlFor="round-tiebreaker"
                     hint={
                         eventDayId === ''
-                            ? 'Choose a match day first, or set the tie-breaker later in the round settings.'
-                            : 'Fans guess this match\'s combined score. Usually the last match of the day.'
+                            ? 'Choose a match day first.'
+                            : 'Fans guess this match\'s combined score. Leave as is to use the last match of the day.'
                     }
                 >
                     <Select
@@ -131,7 +149,7 @@ export const NewRoundModal = ({ open, onClose, onCreated }: Props) => {
                         disabled={eventDayId === '' || fixtures.isLoading}
                         onChange={(e) => setTiebreakerId(e.target.value)}
                     >
-                        <option value="">No tie-breaker</option>
+                        <option value="">Last match of the day</option>
                         {(fixtures.data ?? []).map((m) => (
                             <option key={m.match_id} value={m.match_id}>
                                 {m.home.short_name || m.home.name} v {m.away.short_name || m.away.name} ({formatKickoff(m.start_time)})

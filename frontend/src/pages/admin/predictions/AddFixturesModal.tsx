@@ -19,7 +19,7 @@ interface Props {
 export const AddFixturesModal = ({ round, onClose }: Props) => {
     const { run, busy } = useAdminPredictionWrite();
     const [eventDayId, setEventDayId] = useState(round.event_day_id ?? '');
-    const [selected, setSelected] = useState<string[]>([]);
+    const [picked, setPicked] = useState<string[] | null>(null);
 
     const days = useQuery({ queryKey: ['adminEventDaysAll'], queryFn: getAllEventDays });
     const fixtures = useQuery({
@@ -29,6 +29,10 @@ export const AddFixturesModal = ({ round, onClose }: Props) => {
     });
 
     const onThisCard = new Set(round.matches.map((m) => m.match_id));
+    // Until the admin touches a tick box, every fixture that can still be added is selected.
+    const addable = (fixtures.data ?? []).filter((m) => !onThisCard.has(m.match_id) && !m.in_another_round).map((m) => m.match_id);
+    const selected = picked ?? addable;
+    const setSelected = (fn: (prev: string[]) => string[]) => setPicked(fn(selected));
 
     const generate = async () => {
         const result = await run(
@@ -59,7 +63,7 @@ export const AddFixturesModal = ({ round, onClose }: Props) => {
         >
             <div className="space-y-4">
                 <p className="text-sm text-gray-700 dark:text-gray-300">
-                    Tick the fixtures to add. Each gets winner and margin, total points, first score, first touchdown scorer, match extra points and each team's extra points, with lines suggested from recent results. You can edit them after.
+                    Every fixture still open is ticked. Untick any you want to leave out. Each gets winner and margin, total points, first score, first touchdown scorer, match extra points and each team's extra points, with lines suggested from recent results. You can edit them after.
                 </p>
                 <Field label="Match day" htmlFor="fixtures-day">
                     <Select
@@ -67,7 +71,7 @@ export const AddFixturesModal = ({ round, onClose }: Props) => {
                         value={eventDayId}
                         onChange={(e) => {
                             setEventDayId(e.target.value);
-                            setSelected([]);
+                            setPicked(null);
                         }}
                     >
                         <option value="">Choose a match day</option>

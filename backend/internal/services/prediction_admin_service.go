@@ -6,6 +6,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"time"
 
 	"showtime-backend/internal/domain"
 	"showtime-backend/internal/dto"
@@ -305,11 +306,69 @@ func (s *PredictionService) CreateRound(ctx context.Context, req dto.CreatePredi
 	if err := s.checkTiebreakerMatch(ctx, r.TiebreakerMatchID); err != nil {
 		return nil, err
 	}
+
+	// A round built from a match day brings in every fixture on that day and goes
+	// live straight away: no separate pick-the-matches or publish step. Without a
+	// match day it is an empty draft the API caller fills in by hand.
+	var matchIDs []string
+	if r.EventDayID != nil {
+		ids, last, err := s.dayFixtures(ctx, *r.EventDayID)
+		if err != nil {
+			return nil, err
+		}
+		matchIDs = ids
+		if r.TiebreakerMatchID == nil {
+			r.TiebreakerMatchID = &last
+		}
+		r.Status = domain.PredictionRoundOpen
+	}
+
 	if err := s.repo.CreateRound(ctx, r); err != nil {
 		log.Printf("[ERROR] predictions: create round: %v", err)
 		return nil, invalid("couldn't create the round: check the event day and tie-breaker match")
 	}
+	if len(matchIDs) > 0 {
+		if _, err := s.GenerateMarkets(ctx, r.ID, dto.GenerateMarketsRequest{MatchIDs: matchIDs}); err != nil {
+			// Don't leave a live round with no questions behind.
+			if delErr := s.repo.DeleteRound(ctx, r.ID); delErr != nil {
+				log.Printf("[ERROR] predictions: clean up round %s after failed build: %v", r.ID, delErr)
+			}
+			return nil, err
+		}
+	}
 	return s.adminRound(ctx, r.ID)
+}
+
+// dayFixtures returns the matches on a match day that can still take picks (not
+// yet kicked off, not postponed, not already in another round), plus the one
+// that kicks off last, which makes the natural tie-breaker.
+func (s *PredictionService) dayFixtures(ctx context.Context, eventDayID string) (ids []string, last string, err error) {
+	list, err := s.repo.EventDayMatches(ctx, eventDayID)
+	if err != nil {
+		return nil, "", err
+	}
+	all := make([]string, 0, len(list))
+	for _, m := range list {
+		all = append(all, m.MatchID)
+	}
+	taken, err := s.repo.MatchesInOtherRounds(ctx, all, "")
+	if err != nil {
+		return nil, "", err
+	}
+	var lastKick time.Time
+	for _, m := range list {
+		if taken[m.MatchID] || m.Locked(s.now()) {
+			continue
+		}
+		ids = append(ids, m.MatchID)
+		if last == "" || m.Kickoff.After(lastKick) {
+			last, lastKick = m.MatchID, m.Kickoff
+		}
+	}
+	if len(ids) == 0 {
+		return nil, "", invalid("that match day has no upcoming fixtures that aren't already in a round")
+	}
+	return ids, last, nil
 }
 
 func (s *PredictionService) checkTiebreakerMatch(ctx context.Context, id *string) error {

@@ -677,3 +677,41 @@ func TestPredictions_FullFlow(t *testing.T) {
 }
 
 func ptrF(v float64) *float64 { return &v }
+
+// Picking a match day builds the whole card and opens it: no manual fixture
+// picking and no publish step.
+func TestPredictions_RoundFromMatchDayGoesLive(t *testing.T) {
+	f := newPredFx(t)
+	svc, ctx := f.svc, f.ctx
+
+	ed := f.one(`INSERT INTO event_days (title, date) VALUES ('ZZPRED Live Day', '2099-01-01') RETURNING id::text`)
+	f.exec(`UPDATE matches SET event_day_id = $1 WHERE id IN ($2, $3)`, ed, f.mOpen, f.mDone)
+	// mLog has no event_day_id but shares the day's date, which also counts as on the day.
+
+	r, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{Name: "ZZPRED Auto", EventDayID: &ed})
+	if err != nil {
+		t.Fatalf("create from match day: %v", err)
+	}
+	if r.Round.Status != "OPEN" {
+		t.Errorf("status = %s, want OPEN straight away", r.Round.Status)
+	}
+	if len(r.Matches) != 3 {
+		t.Fatalf("round has %d matches, want all 3 on the day", len(r.Matches))
+	}
+	for _, m := range r.Matches {
+		if len(m.Markets) != 7 {
+			t.Errorf("match %s has %d questions, want 7", m.MatchID, len(m.Markets))
+		}
+	}
+	if r.TiebreakerMatchID == nil {
+		t.Error("a tie-breaker should default to the last match of the day")
+	}
+	if _, err := svc.GetCard(ctx, r.Round.ID, f.u1); err != nil {
+		t.Errorf("fans should see the card immediately: %v", err)
+	}
+
+	// The same day can't be turned into a second round: its matches are taken.
+	if _, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{Name: "ZZPRED Again", EventDayID: &ed}); !errors.Is(err, services.ErrPredictionInvalid) {
+		t.Errorf("a day with every fixture already in a round must be refused, got %v", err)
+	}
+}
