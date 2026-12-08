@@ -7,7 +7,8 @@ export type PredictionKind =
     | 'MATCH_XP_OU'
     | 'TEAM_XP_OU'
     | 'FIRST_SCORE'
-    | 'FIRST_TD';
+    | 'FIRST_TD'
+    | 'CUSTOM';
 
 export type PredictionRoundStatus = 'DRAFT' | 'OPEN' | 'CLOSED';
 
@@ -20,13 +21,15 @@ export type PredictionMarginBand = '1-6' | '7-12' | '13-18' | '19+';
  * A fan's answer. Which fields apply depends on the market kind:
  * MATCH_RESULT side HOME|AWAY|DRAW (+ band for HOME/AWAY), TOTAL_OU / MATCH_XP_OU /
  * TEAM_XP_OU choice OVER|UNDER, FIRST_SCORE side HOME|AWAY|NONE,
- * FIRST_TD player_id (a featured player id, "OTHER" or "NONE").
+ * FIRST_TD player_id (a featured player id, "OTHER" or "NONE"), CUSTOM option
+ * (one of the market's options).
  */
 export interface PredictionPick {
     side?: string;
     band?: string;
     choice?: string;
     player_id?: string;
+    option?: string;
 }
 
 export interface PredictionTeam {
@@ -103,6 +106,9 @@ export interface PredictionMarketView {
     line?: number;
     team_side?: string;
     players?: PredictionPlayerOption[];
+    /** CUSTOM scenarios: the admin's question and the answers to choose from. */
+    question?: string;
+    options?: string[];
     /** Bonus markets count against the fan's bonus allowance; MATCH_RESULT does not. */
     is_bonus: boolean;
     points: number;
@@ -231,6 +237,10 @@ export interface PredictionMarketRequest {
     line?: number | null;
     team_side?: string;
     featured_player_ids?: string[];
+    /** CUSTOM scenarios: question, 2 to 6 options, points for a right answer. */
+    question?: string;
+    options?: string[];
+    points?: number;
 }
 
 export interface PredictionAdminMarket {
@@ -241,6 +251,11 @@ export interface PredictionAdminMarket {
     team_side?: string;
     featured_player_ids?: string[];
     players?: PredictionPlayerOption[];
+    /** CUSTOM scenarios. `answer` is the option that came true, absent until the admin records it. */
+    question?: string;
+    options?: string[];
+    answer?: string;
+    points?: number;
     /** Fans who have picked. Editing and deleting are blocked once above 0. */
     picks: number;
     label: string;

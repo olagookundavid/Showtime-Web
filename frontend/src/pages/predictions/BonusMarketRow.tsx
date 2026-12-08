@@ -61,6 +61,17 @@ export const BonusMarketRow = ({ market, match, value, bankerMultiplier, capped,
                 />
             </div>
         );
+    } else if (market.kind === 'CUSTOM') {
+        const chosen = value?.pick.option;
+        options = (
+            <div className="grid grid-cols-2 gap-2">
+                {(market.options ?? []).map((o) => (
+                    <PickTile key={o} selected={chosen === o} disabled={blocked} onClick={() => toggle({ option: o }, chosen === o)}>
+                        {o}
+                    </PickTile>
+                ))}
+            </div>
+        );
     } else if (market.kind === 'FIRST_SCORE') {
         const side = value?.pick.side;
         options = (

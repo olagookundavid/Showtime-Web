@@ -35,6 +35,7 @@ type IPredictionHandler interface {
 	AdminCreateMarket(c *gin.Context)
 	AdminUpdateMarket(c *gin.Context)
 	AdminDeleteMarket(c *gin.Context)
+	AdminSetMarketAnswer(c *gin.Context)
 	AdminPublishRound(c *gin.Context)
 	AdminCloseRound(c *gin.Context)
 	AdminConfirmMatch(c *gin.Context)
@@ -283,6 +284,20 @@ func (h *PredictionHandler) AdminUpdateMarket(c *gin.Context) {
 		return
 	}
 	out, err := h.service.UpdateMarket(c.Request.Context(), c.Param("id"), req)
+	if err != nil {
+		predictionFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *PredictionHandler) AdminSetMarketAnswer(c *gin.Context) {
+	var req dto.SetMarketAnswerRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "That request couldn't be read."})
+		return
+	}
+	out, err := h.service.SetMarketAnswer(c.Request.Context(), c.Param("id"), req.Answer)
 	if err != nil {
 		predictionFail(c, err)
 		return

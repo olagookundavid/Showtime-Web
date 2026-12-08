@@ -68,6 +68,12 @@ func (s *PredictionService) adminMatch(ctx context.Context, ev *matchEvidence, m
 			ID: mk.ID, MatchID: mk.MatchID, Kind: string(mk.Kind), Line: mk.Line, TeamSide: mk.TeamSide,
 			FeaturedPlayerIDs: mk.FeaturedPlayerIDs, Picks: counts[mk.ID], Label: marketLabel(mk, ev.info),
 		}
+		if mk.Kind == domain.PredCustom {
+			am.Question, am.Options, am.Answer, am.Points = mk.Question, mk.Options, mk.Answer, mk.Points
+			if mk.Answer == "" && counts[mk.ID] > 0 && ev.info.Status == "FINISHED" && !snap.Confirmed {
+				warnings = append(warnings, fmt.Sprintf("Scenario %q has no answer yet. Record what happened before confirming, or its %d pick(s) will be void.", mk.Question, counts[mk.ID]))
+			}
+		}
 		if mk.Kind == domain.PredFirstTD {
 			players, err := s.repo.SheetPlayers(ctx, ev.info.MatchID, mk.FeaturedPlayerIDs)
 			if err != nil {
@@ -610,8 +616,14 @@ func (s *PredictionService) CreateMarket(ctx context.Context, roundID string, re
 		RoundID: roundID, MatchID: req.MatchID, Kind: domain.PredictionKind(req.Kind), Line: req.Line,
 		TeamSide: req.TeamSide, FeaturedPlayerIDs: req.FeaturedPlayerIDs,
 	}
+	if m.Kind == domain.PredCustom {
+		m.Question, m.Options, m.Points = cleanScenario(req)
+	}
 	if m.Kind != domain.PredTeamXPOU {
 		m.TeamSide = ""
+	}
+	if m.Kind != domain.PredCustom {
+		m.Line = lineOnly(m.Kind, m.Line)
 	}
 	if m.Kind != domain.PredFirstTD {
 		m.FeaturedPlayerIDs = nil
@@ -684,6 +696,11 @@ func (s *PredictionService) UpdateMarket(ctx context.Context, marketID string, r
 		if req.FeaturedPlayerIDs != nil {
 			m.FeaturedPlayerIDs = req.FeaturedPlayerIDs
 		}
+	case domain.PredCustom:
+		m.Question, m.Options, m.Points = cleanScenario(req)
+		if m.Answer != "" && !containsString(m.Options, m.Answer) {
+			m.Answer = "" // the answer it pointed at is gone
+		}
 	}
 	if err := domain.ValidateMarket(*m); err != nil {
 		return nil, invalid(err.Error())
@@ -691,8 +708,66 @@ func (s *PredictionService) UpdateMarket(ctx context.Context, marketID string, r
 	if err := s.checkPlayersExist(ctx, m.MatchID, m.FeaturedPlayerIDs); err != nil {
 		return nil, err
 	}
-	if err := s.repo.UpdateMarket(ctx, m.ID, m.Line, m.FeaturedPlayerIDs); err != nil {
+	if err := s.repo.UpdateMarket(ctx, *m); err != nil {
 		return nil, err
+	}
+	return s.adminRound(ctx, m.RoundID)
+}
+
+// cleanScenario trims a custom scenario's text and applies the default points.
+func cleanScenario(req dto.PredictionMarketRequest) (question string, options []string, points int) {
+	question = strings.TrimSpace(req.Question)
+	for _, o := range req.Options {
+		if t := strings.TrimSpace(o); t != "" {
+			options = append(options, t)
+		}
+	}
+	points = req.Points
+	if points == 0 {
+		points = 3
+	}
+	return
+}
+
+func lineOnly(k domain.PredictionKind, l *float64) *float64 {
+	switch k {
+	case domain.PredTotalOU, domain.PredMatchXPOU, domain.PredTeamXPOU:
+		return l
+	}
+	return nil
+}
+
+func containsString(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// SetMarketAnswer records which option of a custom scenario came true and
+// regrades the match. Unlike editing a scenario, it works after fans have
+// picked and after the round closes: results arrive after the fact.
+func (s *PredictionService) SetMarketAnswer(ctx context.Context, marketID, answer string) (*dto.PredictionAdminRound, error) {
+	m, err := s.repo.GetMarket(ctx, marketID)
+	if err != nil {
+		return nil, err
+	}
+	if m == nil {
+		return nil, notFound("question not found")
+	}
+	if m.Kind != domain.PredCustom {
+		return nil, invalid("only custom scenarios have an answer you set by hand")
+	}
+	if answer != "" && !containsString(m.Options, answer) {
+		return nil, invalid("the answer must be one of the options")
+	}
+	if err := s.repo.SetMarketAnswer(ctx, m.ID, answer); err != nil {
+		return nil, err
+	}
+	if err := s.RegradeMatch(ctx, m.MatchID); err != nil {
+		log.Printf("[ERROR] predictions: regrade after answer on %s: %v", m.ID, err)
 	}
 	return s.adminRound(ctx, m.RoundID)
 }

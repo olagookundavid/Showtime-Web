@@ -68,6 +68,8 @@ export const marketTitle = (market: PredictionMarketView, match: PredictionMatch
             return 'Who scores first?';
         case 'FIRST_TD':
             return 'First touchdown scorer';
+        case 'CUSTOM':
+            return market.question ?? 'Scenario';
     }
 };
 
@@ -88,6 +90,8 @@ export const pickLabel = (market: PredictionMarketView, match: PredictionMatchVi
             if (pick.player_id === 'OTHER') return 'Any other player';
             return market.players?.find((p) => p.id === pick.player_id)?.name ?? 'A featured player';
         }
+        case 'CUSTOM':
+            return pick.option ?? '';
         default: {
             const line = market.line !== undefined ? ` ${market.line}` : '';
             return `${pick.choice === 'OVER' ? 'Over' : 'Under'}${line}`;
@@ -106,6 +110,8 @@ export const crowdOptionLabel = (market: PredictionMarketView, match: Prediction
             if (key === 'NONE') return 'No touchdown';
             if (key === 'OTHER') return 'Other player';
             return market.players?.find((p) => p.id === key)?.name ?? 'Player';
+        case 'CUSTOM':
+            return key;
         default:
             return key === 'OVER' ? 'Over' : 'Under';
     }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowPathIcon, ExclamationTriangleIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, ConfirmSummary, DataTable, PredictionMatchFacts, RowActions, type Column } from '../../../components';
+import { ArrowPathIcon, CheckBadgeIcon, ExclamationTriangleIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { Button, ConfirmDialog, ConfirmSummary, DataTable, Modal, PredictionMatchFacts, RowActions, type Column } from '../../../components';
 import { adminPredictionsApi } from '../../../services';
 import { formatKickoff } from '../../../utils';
 import type { PredictionAdminMarket, PredictionAdminRound, PredictionMatchAdmin } from '../../../types';
@@ -23,6 +23,10 @@ const detail = (m: PredictionAdminMarket): string => {
         const names = (m.players ?? []).map((p) => p.name);
         return names.length === 0 ? 'No players featured' : `${names.length}: ${names.join(', ')}`;
     }
+    if (m.kind === 'CUSTOM') {
+        const answer = m.answer ? `Answer: ${m.answer}` : 'No answer recorded yet';
+        return `${(m.options ?? []).join(' / ')} · ${m.points ?? 0} pts · ${answer}`;
+    }
     if (m.line !== undefined) return `Line ${m.line}`;
     return '—';
 };
@@ -32,14 +36,15 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
     const { run, busy } = useAdminPredictionWrite();
     const [editing, setEditing] = useState<Editing>(null);
     const [deleting, setDeleting] = useState<PredictionAdminMarket | null>(null);
+    const [answering, setAnswering] = useState<PredictionAdminMarket | null>(null);
     const markets = match.markets ?? NO_MARKETS;
     const locked = match.picks > 0;
     const started = round.round.status !== 'DRAFT';
 
     const columns = useMemo<Column<PredictionAdminMarket>[]>(() => {
-        const why = 'Fans have already picked on this market, so it can no longer change.';
+        const why = 'Fans have already picked on this question, so it can no longer change.';
         return [
-            { header: 'Market', cell: (m) => <span className="font-bold">{m.label}</span> },
+            { header: 'Question', cell: (m) => <span className="font-bold">{m.label}</span> },
             { header: 'Details', cell: (m) => <span className="block max-w-xs truncate sm:max-w-md" title={detail(m)}>{detail(m)}</span> },
             { header: 'Fans picked', align: 'right', accessor: 'picks' },
             {
@@ -51,10 +56,19 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
                         <RowActions
                             label={`Actions for ${m.label}`}
                             actions={[
+                                ...(m.kind === 'CUSTOM'
+                                    ? [
+                                          {
+                                              label: m.answer ? 'Change answer' : 'Record answer',
+                                              icon: CheckBadgeIcon,
+                                              onSelect: () => setAnswering(m),
+                                          },
+                                      ]
+                                    : []),
                                 ...(editable
                                     ? [
                                           {
-                                              label: m.kind === 'FIRST_TD' ? 'Edit featured players' : 'Edit line',
+                                              label: m.kind === 'CUSTOM' ? 'Edit question and answers' : m.kind === 'FIRST_TD' ? 'Edit featured players' : 'Edit line',
                                               icon: PencilSquareIcon,
                                               disabled: m.picks > 0,
                                               hint: m.picks > 0 ? why : undefined,
@@ -63,7 +77,7 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
                                       ]
                                     : []),
                                 {
-                                    label: 'Delete market',
+                                    label: 'Delete question',
                                     icon: TrashIcon,
                                     danger: true,
                                     disabled: m.picks > 0,
@@ -81,13 +95,13 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
     const regenerate = () =>
         run(
             () => adminPredictionsApi.generateMarkets(round.round.id, { match_ids: [match.match_id] }),
-            'Missing standard markets added',
+            'Missing standard questions added',
             'Could not generate the markets',
         );
 
     const remove = async () => {
         if (!deleting) return;
-        const ok = await run(() => adminPredictionsApi.deleteMarket(deleting.id), 'Market deleted', 'Could not delete the market');
+        const ok = await run(() => adminPredictionsApi.deleteMarket(deleting.id), 'Question deleted', 'Could not delete the question');
         if (ok) setDeleting(null);
     };
 
@@ -104,10 +118,10 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Button size="md" variant="secondary" icon={ArrowPathIcon} disabled={busy} onClick={regenerate}>
-                        Generate standard markets
+                        Add standard questions
                     </Button>
                     <Button size="md" variant="outline" icon={PlusIcon} onClick={() => setEditing({})}>
-                        Add market
+                        Add question or scenario
                     </Button>
                 </div>
             </div>
@@ -125,7 +139,7 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
 
             {locked && (
                 <p className="mt-3 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                    Fans have picked on this match, so markets that have picks can't be edited or deleted. You can still add new ones.
+                    Fans have picked on this match, so questions that have picks can't be edited or deleted. You can still add new ones and record scenario answers.
                 </p>
             )}
 
@@ -137,7 +151,7 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
                     paginated={false}
                     compact
                     getRowId={(m) => m.id}
-                    emptyMessage="No markets on this match yet. Use Generate standard markets to build the usual set."
+                    emptyMessage="No questions on this match yet. Add the standard set, or write your own."
                 />
             </div>
 
@@ -157,17 +171,63 @@ export const RoundMatchPanel = ({ round, match }: Props) => {
                     onClose={() => setEditing(null)}
                 />
             )}
+            {answering && <AnswerModal market={answering} onClose={() => setAnswering(null)} />}
             <ConfirmDialog
                 open={!!deleting}
-                title="Delete this market?"
+                title="Delete this question?"
                 tone="danger"
-                confirmLabel="Delete market"
+                confirmLabel="Delete question"
                 pending={busy}
                 description="Fans will no longer see this question on the card."
-                body={<ConfirmSummary rows={[['Match', `${match.home.name} v ${match.away.name}`], ['Market', deleting?.label]]} />}
+                body={<ConfirmSummary rows={[['Match', `${match.home.name} v ${match.away.name}`], ['Question', deleting?.label]]} />}
                 onConfirm={remove}
                 onCancel={() => setDeleting(null)}
             />
         </section>
+    );
+};
+
+/** Records which option of a custom scenario came true. Works after fans have picked. */
+const AnswerModal = ({ market, onClose }: { market: PredictionAdminMarket; onClose: () => void }) => {
+    const { run, busy } = useAdminPredictionWrite();
+    const set = async (answer: string) => {
+        const ok = await run(
+            () => adminPredictionsApi.setMarketAnswer(market.id, answer),
+            answer === '' ? 'Answer cleared' : 'Answer recorded. Picks are regraded.',
+            'Could not record the answer',
+        );
+        if (ok) onClose();
+    };
+    return (
+        <Modal
+            open
+            onClose={busy ? undefined : onClose}
+            maxWidth="md"
+            title="What happened?"
+            subtitle={market.question}
+            footer={
+                <>
+                    {market.answer && (
+                        <Button variant="ghost" disabled={busy} onClick={() => set('')}>
+                            Clear answer
+                        </Button>
+                    )}
+                    <Button variant="secondary" disabled={busy} onClick={onClose}>
+                        Close
+                    </Button>
+                </>
+            }
+        >
+            <p className="mb-3 text-sm text-gray-700 dark:text-gray-300">
+                Choose the answer that came true. Fans who picked it clinch the points now, and they settle when you confirm the match results.
+            </p>
+            <div className="grid gap-2">
+                {(market.options ?? []).map((o) => (
+                    <Button key={o} variant={market.answer === o ? 'primary' : 'outline'} disabled={busy} onClick={() => set(o)}>
+                        {o}
+                    </Button>
+                ))}
+            </div>
+        </Modal>
     );
 };

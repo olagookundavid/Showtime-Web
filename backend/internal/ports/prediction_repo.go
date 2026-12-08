@@ -98,7 +98,8 @@ type PredictionRepository interface {
 	ListMarketsByMatch(ctx context.Context, matchID string) ([]domain.PredictionMarket, error)
 	GetMarket(ctx context.Context, id string) (*domain.PredictionMarket, error)
 	CreateMarkets(ctx context.Context, markets []domain.PredictionMarket) (int, error)
-	UpdateMarket(ctx context.Context, id string, line *float64, featured []string) error
+	UpdateMarket(ctx context.Context, m domain.PredictionMarket) error
+	SetMarketAnswer(ctx context.Context, id, answer string) error
 	DeleteMarket(ctx context.Context, id string) error
 	MarketPickCounts(ctx context.Context, roundID string) (map[string]int, error)
 	MarketCrowd(ctx context.Context, roundID string) (map[string]map[string]int, error)
@@ -230,12 +231,12 @@ func (r *PostgresPredictionRepository) RoundPickCount(ctx context.Context, id st
 
 // ── Markets ──────────────────────────────────────────────────────────────────
 
-const marketCols = `id::text, round_id::text, match_id::text, kind, line::float8, team_side, featured_player_ids::text[]`
+const marketCols = `id::text, round_id::text, match_id::text, kind, line::float8, team_side, featured_player_ids::text[], question, options, answer, custom_points`
 
 func scanMarket(row pgx.Row) (*domain.PredictionMarket, error) {
 	var m domain.PredictionMarket
 	var kind string
-	if err := row.Scan(&m.ID, &m.RoundID, &m.MatchID, &kind, &m.Line, &m.TeamSide, &m.FeaturedPlayerIDs); err != nil {
+	if err := row.Scan(&m.ID, &m.RoundID, &m.MatchID, &kind, &m.Line, &m.TeamSide, &m.FeaturedPlayerIDs, &m.Question, &m.Options, &m.Answer, &m.Points); err != nil {
 		return nil, err
 	}
 	m.Kind = domain.PredictionKind(kind)
@@ -289,11 +290,21 @@ func (r *PostgresPredictionRepository) CreateMarkets(ctx context.Context, market
 		if feat == nil {
 			feat = []string{}
 		}
+		opts := m.Options
+		if opts == nil {
+			opts = []string{}
+		}
+		pts := m.Points
+		if pts == 0 {
+			pts = 3
+		}
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO prediction_markets (round_id, match_id, kind, line, team_side, featured_player_ids, position)
-			VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $5, $6::text[]::uuid[], $7)
-			ON CONFLICT (round_id, match_id, kind, team_side) DO NOTHING`,
-			m.RoundID, m.MatchID, string(m.Kind), m.Line, m.TeamSide, feat, i)
+			INSERT INTO prediction_markets (round_id, match_id, kind, line, team_side, featured_player_ids, position,
+			                                question, options, answer, custom_points)
+			VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $5, $6::text[]::uuid[], $7, $8, $9::text[], $10, $11)
+			ON CONFLICT (round_id, match_id, kind, team_side, question) DO NOTHING`,
+			m.RoundID, m.MatchID, string(m.Kind), m.Line, m.TeamSide, feat, i,
+			m.Question, opts, m.Answer, pts)
 		if err != nil {
 			return 0, err
 		}
@@ -305,13 +316,30 @@ func (r *PostgresPredictionRepository) CreateMarkets(ctx context.Context, market
 	return created, nil
 }
 
-func (r *PostgresPredictionRepository) UpdateMarket(ctx context.Context, id string, line *float64, featured []string) error {
+func (r *PostgresPredictionRepository) UpdateMarket(ctx context.Context, m domain.PredictionMarket) error {
+	featured := m.FeaturedPlayerIDs
 	if featured == nil {
 		featured = []string{}
 	}
+	opts := m.Options
+	if opts == nil {
+		opts = []string{}
+	}
+	pts := m.Points
+	if pts == 0 {
+		pts = 3
+	}
 	_, err := r.db.Exec(ctx, `
-		UPDATE prediction_markets SET line = $2, featured_player_ids = $3::text[]::uuid[], updated_at = NOW()
-		WHERE id::text = $1`, id, line, featured)
+		UPDATE prediction_markets
+		SET line = $2, featured_player_ids = $3::text[]::uuid[], question = $4, options = $5::text[],
+		    answer = $6, custom_points = $7, updated_at = NOW()
+		WHERE id::text = $1`, m.ID, m.Line, featured, m.Question, opts, m.Answer, pts)
+	return err
+}
+
+// SetMarketAnswer records which option of a custom scenario came true ("" clears it).
+func (r *PostgresPredictionRepository) SetMarketAnswer(ctx context.Context, id, answer string) error {
+	_, err := r.db.Exec(ctx, `UPDATE prediction_markets SET answer = $2, updated_at = NOW() WHERE id::text = $1`, id, answer)
 	return err
 }
 
@@ -366,6 +394,9 @@ func (r *PostgresPredictionRepository) MarketCrowd(ctx context.Context, roundID 
 		}
 		if key == "" {
 			key = p.PlayerID
+		}
+		if key == "" {
+			key = p.Option
 		}
 		if key == "" {
 			continue

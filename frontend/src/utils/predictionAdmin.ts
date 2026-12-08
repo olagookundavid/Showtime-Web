@@ -15,6 +15,7 @@ export const KIND_LABELS: Record<PredictionKind, string> = {
     TEAM_XP_OU: 'Team extra points over/under',
     FIRST_SCORE: 'First score',
     FIRST_TD: 'First touchdown scorer',
+    CUSTOM: 'Custom scenario (write your own)',
 };
 
 /** Market kinds in the order the builder offers them. */
@@ -25,7 +26,38 @@ export const KIND_ORDER: PredictionKind[] = [
     'FIRST_TD',
     'MATCH_XP_OU',
     'TEAM_XP_OU',
+    'CUSTOM',
 ];
+
+/** Starting points for a custom scenario: the admin can change every word. */
+export const SCENARIO_TEMPLATES: { question: string; options: string[]; points: number }[] = [
+    { question: 'Will there be a safety?', options: ['Yes', 'No'], points: 6 },
+    { question: 'Will a pick-six be scored?', options: ['Yes', 'No'], points: 5 },
+    { question: 'Will the match be decided by one score or less?', options: ['Yes', 'No'], points: 3 },
+    { question: 'Which team gets the most sacks?', options: ['Home', 'Away', 'Level'], points: 4 },
+];
+
+/** One option per line, trimmed, blanks dropped. */
+export const parseOptions = (text: string): string[] =>
+    text
+        .split('\n')
+        .map((o) => o.trim())
+        .filter((o) => o !== '');
+
+export const SCENARIO_LIMITS = { minOptions: 2, maxOptions: 6, maxQuestion: 140, maxOption: 40, maxPoints: 50 } as const;
+
+/** What's wrong with a scenario as written, or null when it can be saved. */
+export const scenarioProblem = (question: string, options: string[], points: number | null): string | null => {
+    if (question.trim() === '') return 'Write the question.';
+    if (question.trim().length > SCENARIO_LIMITS.maxQuestion) return `Keep the question under ${SCENARIO_LIMITS.maxQuestion} characters.`;
+    if (options.length < SCENARIO_LIMITS.minOptions || options.length > SCENARIO_LIMITS.maxOptions) {
+        return `Give between ${SCENARIO_LIMITS.minOptions} and ${SCENARIO_LIMITS.maxOptions} answers, one per line.`;
+    }
+    if (options.some((o) => o.length > SCENARIO_LIMITS.maxOption)) return `Keep each answer under ${SCENARIO_LIMITS.maxOption} characters.`;
+    if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return 'Two answers are the same.';
+    if (points === null) return `Points must be a whole number from 1 to ${SCENARIO_LIMITS.maxPoints}.`;
+    return null;
+};
 
 /** A line must be a half point (0.5, 38.5): a whole-number result can then never land exactly on it. */
 export const isHalfPointLine = (n: number): boolean =>

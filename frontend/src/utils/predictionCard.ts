@@ -68,6 +68,8 @@ export const isPickMade = (kind: PredictionKind, pick: PredictionPick | undefine
             return pick.choice === 'OVER' || pick.choice === 'UNDER';
         case 'FIRST_TD':
             return !!pick.player_id;
+        case 'CUSTOM':
+            return !!pick.option;
     }
 };
 
@@ -82,6 +84,8 @@ const normalise = (kind: PredictionKind, pick: PredictionPick): PredictionPick =
             return { side: pick.side };
         case 'FIRST_TD':
             return { player_id: pick.player_id };
+        case 'CUSTOM':
+            return { option: pick.option };
         default:
             return { choice: pick.choice };
     }
@@ -92,7 +96,7 @@ const sameDraftPick = (kind: PredictionKind, a: DraftPick | undefined, b: DraftP
     if (a.banker !== b.banker) return false;
     const x = normalise(kind, a.pick);
     const y = normalise(kind, b.pick);
-    return x.side === y.side && x.band === y.band && x.choice === y.choice && x.player_id === y.player_id;
+    return x.side === y.side && x.band === y.band && x.choice === y.choice && x.player_id === y.player_id && x.option === y.option;
 };
 
 /** Every market on the card with the match it belongs to. */

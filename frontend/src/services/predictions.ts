@@ -131,6 +131,11 @@ export const adminPredictionsApi = {
         const res = await api.put(`/admin/predictions/markets/${marketId}`, body);
         return unwrap<PredictionAdminRound>(res.data);
     },
+    /** CUSTOM scenarios: record which option came true ('' clears it). Works after fans have picked. */
+    setMarketAnswer: async (marketId: string, answer: string): Promise<PredictionAdminRound> => {
+        const res = await api.put(`/admin/predictions/markets/${marketId}/answer`, { answer });
+        return unwrap<PredictionAdminRound>(res.data);
+    },
     /** Only while the market has no picks. */
     deleteMarket: async (marketId: string): Promise<PredictionAdminRound> => {
         const res = await api.delete(`/admin/predictions/markets/${marketId}`);

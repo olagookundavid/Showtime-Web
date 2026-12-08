@@ -147,4 +147,8 @@ export {
     needsLine,
     parseLine,
     parseWholeNumber,
+    parseOptions,
+    scenarioProblem,
+    SCENARIO_LIMITS,
+    SCENARIO_TEMPLATES,
 } from './predictionAdmin';

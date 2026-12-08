@@ -715,3 +715,136 @@ func TestPredictions_RoundFromMatchDayGoesLive(t *testing.T) {
 		t.Errorf("a day with every fixture already in a round must be refused, got %v", err)
 	}
 }
+
+// An admin-written scenario: add it, fans pick, it locks once picked, the admin
+// records the answer and confirms, and the right pick scores the scenario's own points.
+func TestPredictions_CustomScenario(t *testing.T) {
+	f := newPredFx(t)
+	svc, ctx := f.svc, f.ctx
+
+	ed := f.one(`INSERT INTO event_days (title, date) VALUES ('ZZPRED Scenario Day', '2099-01-01') RETURNING id::text`)
+	f.exec(`UPDATE matches SET event_day_id = $1 WHERE id = $2`, ed, f.mOpen)
+	f.exec(`UPDATE matches SET date = '2098-01-01' WHERE id IN ($1, $2)`, f.mDone, f.mLog) // keep the day to one match
+	r, err := svc.CreateRound(ctx, dto.CreatePredictionRoundRequest{Name: "ZZPRED Scenarios", EventDayID: &ed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundID := r.Round.ID
+
+	// Bad scenarios are refused with a readable error.
+	for name, req := range map[string]dto.PredictionMarketRequest{
+		"one option":  {MatchID: f.mOpen, Kind: "CUSTOM", Question: "Safety?", Options: []string{"Yes"}, Points: 3},
+		"no question": {MatchID: f.mOpen, Kind: "CUSTOM", Options: []string{"Yes", "No"}, Points: 3},
+	} {
+		if _, err := svc.CreateMarket(ctx, roundID, req); !errors.Is(err, services.ErrPredictionInvalid) {
+			t.Errorf("%s: want an invalid error, got %v", name, err)
+		}
+	}
+
+	r, err = svc.CreateMarket(ctx, roundID, dto.PredictionMarketRequest{
+		MatchID: f.mOpen, Kind: "CUSTOM", Question: " Will there be a safety? ", Options: []string{"Yes", "No"}, Points: 6,
+	})
+	if err != nil {
+		t.Fatalf("add scenario: %v", err)
+	}
+	var custom dto.PredictionAdminMarket
+	for _, m := range r.Matches {
+		for _, mk := range m.Markets {
+			if mk.Kind == "CUSTOM" {
+				custom = mk
+			}
+		}
+	}
+	if custom.ID == "" || custom.Question != "Will there be a safety?" || custom.Points != 6 {
+		t.Fatalf("scenario not stored as written: %+v", custom)
+	}
+	// The same question twice is a duplicate; a different question is fine.
+	if _, err := svc.CreateMarket(ctx, roundID, dto.PredictionMarketRequest{
+		MatchID: f.mOpen, Kind: "CUSTOM", Question: "Will there be a safety?", Options: []string{"Yes", "No"}, Points: 6,
+	}); !errors.Is(err, services.ErrPredictionConflict) {
+		t.Errorf("a duplicate scenario must conflict, got %v", err)
+	}
+	if _, err := svc.CreateMarket(ctx, roundID, dto.PredictionMarketRequest{
+		MatchID: f.mOpen, Kind: "CUSTOM", Question: "Which team has the longest play?", Options: []string{"Home", "Away", "Tie"}, Points: 4,
+	}); err != nil {
+		t.Fatalf("second scenario: %v", err)
+	}
+
+	// Editing is open until a fan picks.
+	if _, err := svc.UpdateMarket(ctx, custom.ID, dto.PredictionMarketRequest{
+		Question: "Will there be a safety?", Options: []string{"Yes", "No"}, Points: 7,
+	}); err != nil {
+		t.Fatalf("edit before picks: %v", err)
+	}
+
+	// A fan picks it; a pick outside the options is refused.
+	if _, err := svc.SaveCard(ctx, f.u1, roundID, dto.SaveCardRequest{Picks: []dto.SavePickRequest{
+		pick(custom.ID, domain.Pick{Option: "Maybe"}, false),
+	}}); !errors.Is(err, services.ErrPredictionInvalid) {
+		t.Fatalf("an option that isn't offered must be refused, got %v", err)
+	}
+	if _, err := svc.SaveCard(ctx, f.u1, roundID, dto.SaveCardRequest{Picks: []dto.SavePickRequest{
+		pick(custom.ID, domain.Pick{Option: "Yes"}, true),
+	}}); err != nil {
+		t.Fatalf("save scenario pick: %v", err)
+	}
+	card, _ := svc.GetCard(ctx, roundID, f.u1)
+	var view dto.PredictionMarketView
+	for _, mk := range card.Matches[0].Markets {
+		if mk.ID == custom.ID {
+			view = mk
+		}
+	}
+	if view.Question == "" || len(view.Options) != 2 || view.Points != 7 || view.Mine == nil {
+		t.Fatalf("fan card view of the scenario is wrong: %+v", view)
+	}
+
+	// Once picked, the question is frozen but the answer can still be recorded.
+	if _, err := svc.UpdateMarket(ctx, custom.ID, dto.PredictionMarketRequest{Question: "Changed?", Options: []string{"A", "B"}, Points: 1}); !errors.Is(err, services.ErrPredictionConflict) {
+		t.Errorf("editing a picked scenario must conflict, got %v", err)
+	}
+	if _, err := svc.SetMarketAnswer(ctx, custom.ID, "Maybe"); !errors.Is(err, services.ErrPredictionInvalid) {
+		t.Errorf("an answer outside the options must be refused, got %v", err)
+	}
+
+	// Match ends. Unconfirmed + no answer = pending; with the answer = provisional win; confirmed = settled.
+	f.exec(`UPDATE matches SET date = '2001-01-01', status = 'FINISHED', home_score = 14, away_score = 7 WHERE id = $1`, f.mOpen)
+	if err := svc.RegradeMatch(ctx, f.mOpen); err != nil {
+		t.Fatal(err)
+	}
+	stateOf := func() dto.PredictionMyPick {
+		c, err := svc.GetCard(ctx, roundID, f.u1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mk := range c.Matches[0].Markets {
+			if mk.ID == custom.ID && mk.Mine != nil {
+				return *mk.Mine
+			}
+		}
+		t.Fatal("scenario pick missing")
+		return dto.PredictionMyPick{}
+	}
+	if st := stateOf(); st.State != string(domain.StatePending) {
+		t.Errorf("no answer yet = %s, want PENDING", st.State)
+	}
+	if _, err := svc.SetMarketAnswer(ctx, custom.ID, "Yes"); err != nil {
+		t.Fatalf("set answer: %v", err)
+	}
+	if st := stateOf(); st.State != string(domain.StateClinched) || st.Points != 14 || st.Settled {
+		t.Errorf("answer set, unconfirmed = %+v, want CLINCHED 14 (7 pts x2 banker), not settled", st)
+	}
+	if _, err := svc.ConfirmMatch(ctx, f.mOpen, f.staff, true); err != nil {
+		t.Fatal(err)
+	}
+	if st := stateOf(); st.State != string(domain.StateWon) || st.Points != 14 || !st.Settled {
+		t.Errorf("confirmed = %+v, want WON 14 settled", st)
+	}
+	// Changing the answer after confirming flips the pick.
+	if _, err := svc.SetMarketAnswer(ctx, custom.ID, "No"); err != nil {
+		t.Fatal(err)
+	}
+	if st := stateOf(); st.State != string(domain.StateLost) || st.Points != 0 {
+		t.Errorf("answer corrected = %+v, want LOST 0", st)
+	}
+}

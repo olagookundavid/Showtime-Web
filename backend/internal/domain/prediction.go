@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 // Fan predictions — pure logic: pick kinds, validation, live grading, scoring.
@@ -38,6 +39,9 @@ const (
 	// PredFirstTD: who scores the first touchdown (a featured player, any other
 	// player, or no touchdown).
 	PredFirstTD PredictionKind = "FIRST_TD"
+	// PredCustom: a scenario the admin writes for one match (own question, own
+	// options, own points). The admin records which option came true.
+	PredCustom PredictionKind = "CUSTOM"
 )
 
 // IsMatchPick reports whether the kind is a "match pick" (one per fixture,
@@ -49,7 +53,7 @@ func (k PredictionKind) IsMatchPick() bool { return k == PredMatchResult }
 func (k PredictionKind) Valid() bool {
 	switch k {
 	case PredMatchResult, PredTotalOU, PredMatchXPOU,
-		PredTeamXPOU, PredFirstScore, PredFirstTD:
+		PredTeamXPOU, PredFirstScore, PredFirstTD, PredCustom:
 		return true
 	}
 	return false
@@ -124,7 +128,24 @@ type PredictionMarket struct {
 	// FeaturedPlayerIDs are the named options on a FIRST_TD market. Anyone else
 	// who scores first counts as "OTHER".
 	FeaturedPlayerIDs []string `json:"featured_player_ids,omitempty"`
+
+	// CUSTOM scenarios only. Question is what fans see, Options the answers they
+	// choose from, Answer the option that came true ("" until the admin sets it)
+	// and Points what a right answer is worth before the banker.
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Answer   string   `json:"answer,omitempty"`
+	Points   int      `json:"points,omitempty"`
 }
+
+// Limits on a custom scenario.
+const (
+	CustomMinOptions  = 2
+	CustomMaxOptions  = 6
+	CustomMaxQuestion = 140
+	CustomMaxOption   = 40
+	CustomMaxPoints   = 50
+)
 
 // Pick is a fan's answer. Which fields are used depends on the market kind.
 type Pick struct {
@@ -137,6 +158,8 @@ type Pick struct {
 	Choice string `json:"choice,omitempty"`
 	// PlayerID: a featured player's ID, FirstTDOther or FirstTDNone for FIRST_TD.
 	PlayerID string `json:"player_id,omitempty"`
+	// Option: one of the market's Options for a CUSTOM scenario.
+	Option string `json:"option,omitempty"`
 }
 
 var (
@@ -160,6 +183,9 @@ func ValidateMarket(m PredictionMarket) error {
 	if m.Kind == PredTeamXPOU && m.TeamSide != SideHome && m.TeamSide != SideAway {
 		return fmt.Errorf("%w: team_side must be HOME or AWAY", ErrPredictionBadSetup)
 	}
+	if m.Kind == PredCustom {
+		return validateCustom(m)
+	}
 	if m.Kind == PredFirstTD {
 		if len(m.FeaturedPlayerIDs) == 0 {
 			return fmt.Errorf("%w: first-TD market needs at least one featured player", ErrPredictionBadSetup)
@@ -173,6 +199,44 @@ func ValidateMarket(m PredictionMarket) error {
 		}
 	}
 	return nil
+}
+
+func validateCustom(m PredictionMarket) error {
+	q := strings.TrimSpace(m.Question)
+	if q == "" || len([]rune(q)) > CustomMaxQuestion {
+		return fmt.Errorf("%w: write the question (up to %d characters)", ErrPredictionBadSetup, CustomMaxQuestion)
+	}
+	if len(m.Options) < CustomMinOptions || len(m.Options) > CustomMaxOptions {
+		return fmt.Errorf("%w: give between %d and %d answers", ErrPredictionBadSetup, CustomMinOptions, CustomMaxOptions)
+	}
+	seen := map[string]bool{}
+	for _, o := range m.Options {
+		t := strings.TrimSpace(o)
+		if t == "" || len([]rune(t)) > CustomMaxOption {
+			return fmt.Errorf("%w: each answer needs 1 to %d characters", ErrPredictionBadSetup, CustomMaxOption)
+		}
+		k := strings.ToLower(t)
+		if seen[k] {
+			return fmt.Errorf("%w: two answers are the same", ErrPredictionBadSetup)
+		}
+		seen[k] = true
+	}
+	if m.Points < 1 || m.Points > CustomMaxPoints {
+		return fmt.Errorf("%w: points must be between 1 and %d", ErrPredictionBadSetup, CustomMaxPoints)
+	}
+	if m.Answer != "" && !hasOption(m, m.Answer) {
+		return fmt.Errorf("%w: the answer must be one of the options", ErrPredictionBadSetup)
+	}
+	return nil
+}
+
+func hasOption(m PredictionMarket, o string) bool {
+	for _, x := range m.Options {
+		if x == o {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidatePick checks a fan's pick is a legal answer to the market. For
@@ -202,6 +266,11 @@ func ValidatePick(m PredictionMarket, p Pick) error {
 	case PredFirstScore:
 		if p.Side != SideHome && p.Side != SideAway && p.Side != SideNone {
 			return fmt.Errorf("%w: choose HOME, AWAY or NONE", ErrPredictionBadPick)
+		}
+		return nil
+	case PredCustom:
+		if !hasOption(m, p.Option) {
+			return fmt.Errorf("%w: not an option on this question", ErrPredictionBadPick)
 		}
 		return nil
 	case PredFirstTD:
@@ -316,8 +385,23 @@ func Grade(m PredictionMarket, p Pick, snap MatchSnapshot) Result {
 		return gradeFirstScore(p, snap)
 	case PredFirstTD:
 		return gradeFirstTD(m, p, snap)
+	case PredCustom:
+		return gradeCustom(m, p, snap)
 	}
 	return Result{State: StatePending}
+}
+
+// gradeCustom: the admin decides the outcome of a scenario by recording the
+// answer. With no answer yet it stays pending; confirming the match without one
+// voids the pick rather than guess.
+func gradeCustom(m PredictionMarket, p Pick, snap MatchSnapshot) Result {
+	if m.Answer == "" {
+		if snap.Confirmed {
+			return Result{State: StateVoid}
+		}
+		return Result{State: StatePending}
+	}
+	return decidedResult(p.Option == m.Answer, snap.Confirmed)
 }
 
 func gradeMatchResult(p Pick, snap MatchSnapshot) Result {
@@ -480,6 +564,30 @@ func (pp PredictionPoints) PointsFor(k PredictionKind) int {
 		return pp.Winner
 	}
 	return pp.forKind(k)
+}
+
+// ScoreMarket is Score for a specific market, so a custom scenario is worth the
+// points its author set.
+func (pp PredictionPoints) ScoreMarket(m PredictionMarket, r Result, banker bool) int {
+	if m.Kind != PredCustom {
+		return pp.Score(m.Kind, r, banker)
+	}
+	pts := 0
+	if r.State == StateWon || r.State == StateClinched {
+		pts = m.Points
+	}
+	if banker && pts > 0 {
+		pts *= pp.BankerMulti
+	}
+	return pts
+}
+
+// PointsForMarket is PointsFor for a specific market.
+func (pp PredictionPoints) PointsForMarket(m PredictionMarket) int {
+	if m.Kind == PredCustom {
+		return m.Points
+	}
+	return pp.PointsFor(m.Kind)
 }
 
 func (pp PredictionPoints) forKind(k PredictionKind) int {

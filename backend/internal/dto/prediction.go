@@ -27,6 +27,7 @@ import (
 //   POST   /rounds/:id/markets              ← PredictionMarketRequest       → PredictionAdminRound
 //   PUT    /markets/:id                     ← PredictionMarketRequest       → PredictionAdminRound
 //   DELETE /markets/:id                     (only while it has no picks)    → PredictionAdminRound
+//   PUT    /markets/:id/answer              ← SetMarketAnswerRequest        → PredictionAdminRound  (CUSTOM scenarios: which option came true; allowed any time)
 //   POST   /rounds/:id/publish              → PredictionAdminRound          (DRAFT → OPEN)
 //   POST   /rounds/:id/close                → PredictionAdminRound          (→ CLOSED)
 //   POST   /matches/:id/confirm             ← ConfirmResultsRequest         → PredictionMatchAdmin
@@ -114,6 +115,10 @@ type PredictionMarketView struct {
 	Kind     string   `json:"kind"` // MATCH_RESULT | TOTAL_OU | MATCH_XP_OU | TEAM_XP_OU | FIRST_SCORE | FIRST_TD
 	Line     *float64 `json:"line,omitempty"`
 	TeamSide string   `json:"team_side,omitempty"` // TEAM_XP_OU: HOME | AWAY
+	// CUSTOM scenarios: the admin's question and the answers to choose from. A
+	// pick is {"option": "<one of Options>"}.
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
 	// FIRST_TD options; anyone else who scores first is "OTHER".
 	Players []PredictionPlayerOption `json:"players,omitempty"`
 	// Bonus markets count against the fan's bonus allowance; MATCH_RESULT doesn't.
@@ -276,6 +281,17 @@ type PredictionMarketRequest struct {
 	Line              *float64 `json:"line"`
 	TeamSide          string   `json:"team_side"` // create only
 	FeaturedPlayerIDs []string `json:"featured_player_ids"`
+	// CUSTOM scenarios (kind "CUSTOM"): question, 2 to 6 options, points for a right answer.
+	// Editable only while no fan has picked on it.
+	Question string   `json:"question"`
+	Options  []string `json:"options"`
+	Points   int      `json:"points"`
+}
+
+// SetMarketAnswerRequest records which option of a CUSTOM scenario came true.
+// An empty answer clears it.
+type SetMarketAnswerRequest struct {
+	Answer string `json:"answer"`
 }
 
 // PredictionAdminMarket is a market on the admin builder.
@@ -287,7 +303,11 @@ type PredictionAdminMarket struct {
 	TeamSide          string                   `json:"team_side,omitempty"`
 	FeaturedPlayerIDs []string                 `json:"featured_player_ids,omitempty"`
 	Players           []PredictionPlayerOption `json:"players,omitempty"`
-	Picks             int                      `json:"picks"` // fans who've picked — editing/deleting is blocked once > 0
+	Question          string                   `json:"question,omitempty"` // CUSTOM
+	Options           []string                 `json:"options,omitempty"`  // CUSTOM
+	Answer            string                   `json:"answer,omitempty"`   // CUSTOM: the option that came true, "" if not set yet
+	Points            int                      `json:"points,omitempty"`   // CUSTOM: worth if right
+	Picks             int                      `json:"picks"`              // fans who've picked — editing/deleting is blocked once > 0
 	// Label is a ready-to-show summary, e.g. "Total points over/under 38.5".
 	Label string `json:"label"`
 }

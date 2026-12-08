@@ -1207,6 +1207,7 @@ func SetupPredictionRoutes(r *gin.RouterGroup, app *api.Application) {
 		admin.POST("/rounds/:id/close", h.AdminCloseRound)
 		admin.PUT("/markets/:id", h.AdminUpdateMarket)
 		admin.DELETE("/markets/:id", h.AdminDeleteMarket)
+		admin.PUT("/markets/:id/answer", h.AdminSetMarketAnswer)
 		admin.GET("/matches/pending", h.AdminPendingMatches)
 		admin.POST("/matches/:id/confirm", h.AdminConfirmMatch)
 		admin.POST("/matches/:id/void", h.AdminVoidMatch)

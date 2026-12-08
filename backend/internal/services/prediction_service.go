@@ -73,6 +73,7 @@ type IPredictionService interface {
 	CreateMarket(ctx context.Context, roundID string, req dto.PredictionMarketRequest) (*dto.PredictionAdminRound, error)
 	UpdateMarket(ctx context.Context, marketID string, req dto.PredictionMarketRequest) (*dto.PredictionAdminRound, error)
 	DeleteMarket(ctx context.Context, marketID string) (*dto.PredictionAdminRound, error)
+	SetMarketAnswer(ctx context.Context, marketID, answer string) (*dto.PredictionAdminRound, error)
 	PublishRound(ctx context.Context, roundID string) (*dto.PredictionAdminRound, error)
 	CloseRound(ctx context.Context, roundID string) (*dto.PredictionAdminRound, error)
 	ConfirmMatch(ctx context.Context, matchID, userID string, confirmed bool) (*dto.PredictionMatchAdmin, error)
@@ -124,7 +125,7 @@ func summaryDTO(r ports.RoundRow) dto.PredictionRoundSummary {
 // kindOrder is the order markets appear within a fixture.
 var kindOrder = map[domain.PredictionKind]int{
 	domain.PredMatchResult: 0, domain.PredTotalOU: 1, domain.PredFirstScore: 2,
-	domain.PredFirstTD: 3, domain.PredMatchXPOU: 4, domain.PredTeamXPOU: 5,
+	domain.PredFirstTD: 3, domain.PredMatchXPOU: 4, domain.PredTeamXPOU: 5, domain.PredCustom: 6,
 }
 
 func sortMarkets(ms []domain.PredictionMarket) {
@@ -232,6 +233,8 @@ func marketLabel(m domain.PredictionMarket, info domain.PredictionMatchInfo) str
 		return "First team to score"
 	case domain.PredFirstTD:
 		return "First touchdown scorer"
+	case domain.PredCustom:
+		return m.Question
 	}
 	return string(m.Kind)
 }
@@ -346,7 +349,8 @@ func (s *PredictionService) GetCard(ctx context.Context, roundID, userID string)
 		for _, m := range ms {
 			view := dto.PredictionMarketView{
 				ID: m.ID, Kind: string(m.Kind), Line: m.Line, TeamSide: m.TeamSide,
-				IsBonus: !m.Kind.IsMatchPick(), Points: pp.PointsFor(m.Kind),
+				IsBonus: !m.Kind.IsMatchPick(), Points: pp.PointsForMarket(m),
+				Question: m.Question, Options: m.Options,
 			}
 			if m.Kind == domain.PredMatchResult {
 				view.BandPoints = pp.MarginBand
@@ -613,7 +617,7 @@ func (s *PredictionService) RegradeMatch(ctx context.Context, matchID string) er
 			continue
 		}
 		res := domain.Grade(m, p.Pick, ev.snap)
-		pts := pp.Score(m.Kind, res, p.Banker)
+		pts := pp.ScoreMarket(m, res, p.Banker)
 		settled := res.State.Settled()
 		if res.State != p.State || pts != p.Points || settled != p.Settled {
 			updates = append(updates, ports.GradeUpdate{ID: p.ID, State: res.State, Points: pts, Settled: settled})

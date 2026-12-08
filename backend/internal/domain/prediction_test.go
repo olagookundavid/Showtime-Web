@@ -438,3 +438,81 @@ func TestValidateCard(t *testing.T) {
 		t.Errorf("five match picks should be fine: %v", err)
 	}
 }
+
+func customMarket(answer string) PredictionMarket {
+	return PredictionMarket{
+		Kind: PredCustom, Question: "Will there be a safety?", Options: []string{"Yes", "No"}, Points: 6, Answer: answer,
+	}
+}
+
+func TestValidateCustomScenario(t *testing.T) {
+	if err := ValidateMarket(customMarket("")); err != nil {
+		t.Fatalf("a good scenario was refused: %v", err)
+	}
+	bad := map[string]PredictionMarket{
+		"no question":          {Kind: PredCustom, Options: []string{"Yes", "No"}, Points: 3},
+		"one option":           {Kind: PredCustom, Question: "q?", Options: []string{"Yes"}, Points: 3},
+		"seven options":        {Kind: PredCustom, Question: "q?", Options: []string{"a", "b", "c", "d", "e", "f", "g"}, Points: 3},
+		"duplicate option":     {Kind: PredCustom, Question: "q?", Options: []string{"Yes", "yes"}, Points: 3},
+		"blank option":         {Kind: PredCustom, Question: "q?", Options: []string{"Yes", " "}, Points: 3},
+		"zero points":          {Kind: PredCustom, Question: "q?", Options: []string{"Yes", "No"}},
+		"answer not an option": {Kind: PredCustom, Question: "q?", Options: []string{"Yes", "No"}, Points: 3, Answer: "Maybe"},
+	}
+	for name, m := range bad {
+		if err := ValidateMarket(m); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+	if err := ValidatePick(customMarket(""), Pick{Option: "Maybe"}); err == nil {
+		t.Error("a pick outside the options must be refused")
+	}
+	if err := ValidatePick(customMarket(""), Pick{Option: "Yes"}); err != nil {
+		t.Errorf("a valid option was refused: %v", err)
+	}
+}
+
+func TestGradeCustomScenario(t *testing.T) {
+	yes := Pick{Option: "Yes"}
+	finished := MatchSnapshot{MatchOver: true}
+	confirmed := MatchSnapshot{MatchOver: true, Confirmed: true}
+
+	if got := Grade(customMarket(""), yes, finished).State; got != StatePending {
+		t.Errorf("no answer yet = %s, want PENDING", got)
+	}
+	if got := Grade(customMarket(""), yes, confirmed).State; got != StateVoid {
+		t.Errorf("confirmed with no answer = %s, want VOID", got)
+	}
+	if got := Grade(customMarket("Yes"), yes, finished).State; got != StateClinched {
+		t.Errorf("right, unconfirmed = %s, want CLINCHED", got)
+	}
+	if got := Grade(customMarket("No"), yes, finished).State; got != StateBusted {
+		t.Errorf("wrong, unconfirmed = %s, want BUSTED", got)
+	}
+	if got := Grade(customMarket("Yes"), yes, confirmed).State; got != StateWon {
+		t.Errorf("right, confirmed = %s, want WON", got)
+	}
+	if got := Grade(customMarket("No"), yes, confirmed).State; got != StateLost {
+		t.Errorf("wrong, confirmed = %s, want LOST", got)
+	}
+	if got := Grade(customMarket("Yes"), yes, MatchSnapshot{Voided: true}).State; got != StateVoid {
+		t.Errorf("voided match = %s, want VOID", got)
+	}
+}
+
+func TestCustomScenarioScoring(t *testing.T) {
+	pp := DefaultPredictionPoints()
+	m := customMarket("Yes")
+	won := Result{State: StateWon}
+	if got := pp.ScoreMarket(m, won, false); got != 6 {
+		t.Errorf("a right scenario = %d, want its own 6 points", got)
+	}
+	if got := pp.ScoreMarket(m, won, true); got != 12 {
+		t.Errorf("banker on a scenario = %d, want 12", got)
+	}
+	if got := pp.ScoreMarket(m, Result{State: StateLost}, true); got != 0 {
+		t.Errorf("a wrong scenario scored %d", got)
+	}
+	if got := pp.PointsForMarket(m); got != 6 {
+		t.Errorf("PointsForMarket = %d, want 6", got)
+	}
+}
