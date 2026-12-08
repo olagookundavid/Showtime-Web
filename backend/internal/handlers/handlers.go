@@ -44,6 +44,7 @@ type Handlers struct {
 	MediaHandler           transport.IMediaHandler
 	SeasonHandler          transport.ISeasonHandler
 	PlayHandler            transport.IPlayHandler
+	PredictionHandler      transport.IPredictionHandler
 	ReliveHandler          transport.IReliveHandler
 	ContractHandler        transport.IContractHandler
 	TransferHandler        transport.ITransferHandler

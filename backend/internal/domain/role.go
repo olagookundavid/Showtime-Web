@@ -55,6 +55,7 @@ const (
 	FeatureTOTW               = "totw"
 	FeatureBadges             = "badges"
 	FeatureFantasy            = "fantasy"
+	FeaturePredictions        = "predictions"
 	FeatureClaims             = "claims"
 	FeatureContracts          = "contracts"
 	FeatureTransfers          = "transfers"
@@ -117,6 +118,7 @@ var FeatureCatalog = []FeatureDef{
 	{FeatureTeamBudgets, "Team budgets", "Players", "Team salary budgets.", true},
 	{FeatureTeamPortal, "Act as any team head", "Players", "Use the team-head portal for any team, not just your own.", true},
 	{FeatureFantasy, "Fantasy", "Players", "Run the fantasy game.", true},
+	{FeaturePredictions, "Predictions", "Players", "Build prediction rounds, set the lines, and confirm match results so picks settle.", true},
 
 	{FeatureTickets, "Tickets", "Ticketing", "Sell and manage tickets.", true},
 	{FeatureReferrals, "Referrals", "Ticketing", "Referral codes and their payouts.", true},

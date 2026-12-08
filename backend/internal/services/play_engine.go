@@ -188,5 +188,8 @@ func (s *PlayService) CommitScore(ctx context.Context, matchID string) (int, int
 	if err := s.matchRepo.RecalculateStandings(ctx, match.CompetitionID); err != nil {
 		return 0, 0, err
 	}
+	if s.predictions != nil {
+		s.predictions.QueueRegrade(matchID)
+	}
 	return home, away, nil
 }

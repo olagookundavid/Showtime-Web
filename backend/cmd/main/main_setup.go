@@ -565,6 +565,16 @@ func wireDependencies(pool *pgxpool.Pool, tokenMaker token.Maker, log *logger.Lo
 		ps.WithFantasyService(fantasyService)
 	}
 
+	// Fan predictions: regraded whenever a match's plays, score, status or team
+	// sheet change. Wired after the services it hooks into, like fantasy above.
+	predictionService := services.NewPredictionService(ports.NewPredictionRepository(pool))
+	if ps, ok := playService.(*services.PlayService); ok {
+		ps.WithPredictions(predictionService)
+	}
+	if ms, ok := matchService.(*services.MatchService); ok {
+		ms.WithPredictions(predictionService)
+	}
+
 	// A fantasy gameweek is one date the competition plays on, so editing a
 	// fixture can change the season's shape. Wired after both exist because the
 	// dependency runs the other way during construction.
@@ -652,6 +662,7 @@ func wireDependencies(pool *pgxpool.Pool, tokenMaker token.Maker, log *logger.Lo
 		fantasyHandler, fantasyLeagueHandler, fantasyPayoutHandler, fantasySquadHandler,
 		badgeHandler, totwHandler, potwHandler, broadcastHandler,
 	)
+	h.PredictionHandler = transport.NewPredictionHandler(predictionService)
 	h.PlayerTicketHandler = transport.NewPlayerTicketHandler(playerTicketService)
 	h.AuditHandler = transport.NewAuditHandler(auditService)
 	h.LeadHandler = transport.NewLeadHandler(

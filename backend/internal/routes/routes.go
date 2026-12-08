@@ -103,6 +103,7 @@ func Routes(app *api.Application) *gin.Engine {
 	SetupCommentRoutes(v1_api, app)
 	SetupDiscountRoutes(v1_api, app)
 	SetupFantasyRoutes(v1_api, app)
+	SetupPredictionRoutes(v1_api, app)
 	SetupTOTWRoutes(v1_api, app)
 	SetupBadgeRoutes(v1_api, app)
 	if app.Arena != nil {
@@ -1167,6 +1168,52 @@ func SetupCommentRoutes(r *gin.RouterGroup, app *api.Application) {
 		commentGroup.POST("", app.Handlers.CommentHandler.CreateComment)
 		commentGroup.DELETE("/:id", app.Handlers.CommentHandler.DeleteComment)
 		commentGroup.POST("/:id/like", app.Handlers.CommentHandler.ToggleLike)
+	}
+}
+
+// SetupPredictionRoutes mounts the fan predictions API: the public game under
+// /predictions and the admin tooling under /admin/predictions. The contract is
+// documented at the top of internal/dto/prediction.go.
+func SetupPredictionRoutes(r *gin.RouterGroup, app *api.Application) {
+	h := app.Handlers.PredictionHandler
+
+	predictions := r.Group("/predictions")
+	{
+		// Anyone can look at the card and the boards; a signed-in viewer also gets
+		// their own picks and rank back.
+		optionalAuth := commonAuth.OptionalTokenMiddleware(app.TokenMaker)
+		predictions.GET("/rounds", h.ListRounds)
+		predictions.GET("/rounds/:id", optionalAuth, h.GetCard)
+		predictions.GET("/rounds/:id/leaderboard", optionalAuth, h.RoundLeaderboard)
+		predictions.GET("/rounds/:id/stream", h.StreamRound)
+		predictions.GET("/leaderboard", optionalAuth, h.SeasonLeaderboard)
+		predictions.GET("/points", h.PointsInfo)
+
+		// Making picks needs an account.
+		predictions.PUT("/rounds/:id/card", commonAuth.TokenMiddleware(app.TokenMaker), h.SaveCard)
+	}
+
+	admin := r.Group("/admin/predictions")
+	admin.Use(commonAuth.TokenMiddleware(app.TokenMaker), middlewares.FeatureAccessMiddleware(app.RoleService, domain.FeaturePredictions))
+	{
+		admin.GET("/rounds", h.AdminListRounds)
+		admin.POST("/rounds", h.AdminCreateRound)
+		admin.GET("/rounds/:id", h.AdminGetRound)
+		admin.PUT("/rounds/:id", h.AdminUpdateRound)
+		admin.DELETE("/rounds/:id", h.AdminDeleteRound)
+		admin.POST("/rounds/:id/generate", h.AdminGenerateMarkets)
+		admin.POST("/rounds/:id/markets", h.AdminCreateMarket)
+		admin.POST("/rounds/:id/publish", h.AdminPublishRound)
+		admin.POST("/rounds/:id/close", h.AdminCloseRound)
+		admin.PUT("/markets/:id", h.AdminUpdateMarket)
+		admin.DELETE("/markets/:id", h.AdminDeleteMarket)
+		admin.GET("/matches/pending", h.AdminPendingMatches)
+		admin.POST("/matches/:id/confirm", h.AdminConfirmMatch)
+		admin.POST("/matches/:id/void", h.AdminVoidMatch)
+		admin.GET("/event-days/:id/matches", h.AdminEventDayMatches)
+		admin.GET("/matches/:id/players", h.AdminMatchPlayers)
+		admin.GET("/settings", h.AdminGetSettings)
+		admin.PUT("/settings", h.AdminSaveSettings)
 	}
 }
 

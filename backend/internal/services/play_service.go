@@ -50,6 +50,9 @@ type PlayService struct {
 	matchRepo      ports.MatchRepository
 	statsRepo      ports.StatsRepository
 	fantasyService IFantasyService
+	// predictions is optional: when set, every change to a match's play log
+	// regrades the fans' predictions on it.
+	predictions PredictionRegrader
 }
 
 func NewPlayService(repo ports.PlayRepository, matchRepo ports.MatchRepository, statsRepo ports.StatsRepository) IPlayService {
@@ -60,6 +63,12 @@ func NewPlayService(repo ports.PlayRepository, matchRepo ports.MatchRepository, 
 // so that play-by-play stat mutations can immediately trigger real-time fantasy recalculation.
 func (s *PlayService) WithFantasyService(fantasy IFantasyService) *PlayService {
 	s.fantasyService = fantasy
+	return s
+}
+
+// WithPredictions wires the fan-predictions grader in after construction.
+func (s *PlayService) WithPredictions(p PredictionRegrader) *PlayService {
+	s.predictions = p
 	return s
 }
 
@@ -108,6 +117,11 @@ func (s *PlayService) syncDerived(ctx context.Context, matchID string) {
 		if err := s.fantasyService.TriggerLiveScoreForMatch(context.Background(), matchID); err != nil {
 			log.Printf("[WARN] play sync: live fantasy score trigger for match %s: %v", matchID, err)
 		}
+	}
+	// Not real-time by promise: this just means picks catch up the moment stats
+	// land, whether that's mid-match or the next day.
+	if s.predictions != nil {
+		s.predictions.QueueRegrade(matchID)
 	}
 }
 

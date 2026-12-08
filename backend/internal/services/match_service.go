@@ -68,6 +68,9 @@ type MatchService struct {
 	// playerTickets is optional: when set, saving a team sheet issues a ticket to
 	// every player named on it.
 	playerTickets PlayerTicketIssuer
+	// predictions is optional: when set, a score, status or team-sheet change
+	// regrades the fans' predictions on that match.
+	predictions PredictionRegrader
 }
 
 // PlayerTicketIssuer turns a saved team sheet into player tickets.
@@ -94,6 +97,18 @@ func (s *MatchService) WithFantasyResync(fantasy IFantasyService, log *logger.Lo
 	s.fantasyService = fantasy
 	s.logger = log
 	return s
+}
+
+// WithPredictions wires the fan-predictions grader in after construction.
+func (s *MatchService) WithPredictions(p PredictionRegrader) *MatchService {
+	s.predictions = p
+	return s
+}
+
+func (s *MatchService) queuePredictionRegrade(matchID string) {
+	if s.predictions != nil {
+		s.predictions.QueueRegrade(matchID)
+	}
 }
 
 func (s *MatchService) triggerContractCheck(teamIDs ...string) {
@@ -752,6 +767,7 @@ func (s *MatchService) UpdateMatch(ctx context.Context, match *domain.Match) err
 	if err := s.repo.UpdateMatch(ctx, match); err != nil {
 		return err
 	}
+	s.queuePredictionRegrade(match.ID)
 	// Covers a moved date, a changed kickoff and a postponement alike — all
 	// three change what the fantasy season's match days should be.
 	s.triggerFantasyResync(match.CompetitionID)
@@ -1021,6 +1037,7 @@ func (s *MatchService) SaveTeamSheet(ctx context.Context, matchID string, req dt
 	if err := s.repo.SaveTeamSheet(ctx, matchID, req); err != nil {
 		return err
 	}
+	s.queuePredictionRegrade(matchID)
 	// The sheet is saved whatever happens to the tickets: a failure here leaves
 	// players without a code, which the sheet shows and issuing again fixes.
 	if s.playerTickets != nil {
@@ -1063,7 +1080,11 @@ func (s *MatchService) OverrideMatchMVP(ctx context.Context, matchID string, pla
 // broadcast studio's on-air scoreboard, which writes on every producer tap
 // and should not pay for UpdateMatch's competition/standings validation.
 func (s *MatchService) SetMatchScore(ctx context.Context, matchID string, home, away int) error {
-	return s.repo.SetMatchScore(ctx, matchID, home, away)
+	if err := s.repo.SetMatchScore(ctx, matchID, home, away); err != nil {
+		return err
+	}
+	s.queuePredictionRegrade(matchID)
+	return nil
 }
 
 // --- Cup tournament ---
