@@ -1,3 +1,4 @@
+export { ArenaLanding } from './ArenaLanding';
 export { ArenaOverview } from './Overview';
 export { ArenaMatches } from './Matches';
 export { ArenaMatchDetail } from './MatchDetail';

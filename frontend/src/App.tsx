@@ -422,6 +422,7 @@ const ArenaMeLayout = arenaPage(() => import("./arena/layout/ArenaMeLayout"), "A
 const ArenaManageLayout = arenaPage(() => import("./arena/layout/ArenaManageLayout"), "ArenaManageLayout");
 const ArenaAdminLayout = arenaPage(() => import("./arena/layout/ArenaAdminLayout"), "ArenaAdminLayout");
 
+const ArenaLanding = arenaPage(() => import("./arena/pages/public/ArenaLanding"), "ArenaLanding");
 const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
 const ArenaMatches = arenaPage(() => import("./arena/pages/public/Matches"), "ArenaMatches");
 const ArenaMatchDetail = arenaPage(() => import("./arena/pages/public/MatchDetail"), "ArenaMatchDetail");
@@ -778,7 +779,8 @@ function App() {
                       {/* E-Sports League ("Arena") */}
                       <Route element={<ArenaRouteScope />}>
                         <Route element={<ArenaPublicLayout />}>
-                          <Route path="/arena" element={<ArenaOverview />} />
+                          <Route path="/arena" element={<ArenaLanding />} />
+                          <Route path="/arena/overview" element={<ArenaOverview />} />
                           <Route path="/arena/matches" element={<ArenaMatches />} />
                           <Route path="/arena/matches/:id" element={<ArenaMatchDetail />} />
                           <Route path="/arena/standings" element={<ArenaStandings />} />

@@ -37,7 +37,8 @@ const ORGANISER_EYEBROW = 'League Admin';
 
 /** The competition: what any visitor sees, signed in or not. */
 const ARENA_PUBLIC_NAV: ArenaNavItem[] = [
-  { to: '/arena', end: true, eyebrow: COMPETITION_EYEBROW, title: 'Overview', subtitle: 'The season at a glance.', icon: HomeIcon },
+  { to: '/arena', end: true, eyebrow: COMPETITION_EYEBROW, title: 'Home', subtitle: 'New to the league? Start here.', icon: HomeIcon },
+  { to: '/arena/overview', eyebrow: COMPETITION_EYEBROW, title: 'Overview', subtitle: 'The season at a glance.', icon: Squares2X2Icon },
   { to: '/arena/matches', eyebrow: COMPETITION_EYEBROW, title: 'Matches', subtitle: 'Every fixture and result.', icon: CalendarDaysIcon, matchPaths: ['/arena/matches/:id'] },
   { to: '/arena/standings', eyebrow: COMPETITION_EYEBROW, title: 'Standings', subtitle: 'The league table.', icon: TableCellsIcon },
   { to: '/arena/players', eyebrow: COMPETITION_EYEBROW, title: 'Player Stats', subtitle: 'Goals, assists and ratings.', icon: ChartBarIcon, matchPaths: ['/arena/players/:id'] },

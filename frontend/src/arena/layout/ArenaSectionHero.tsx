@@ -56,7 +56,7 @@ export const ArenaSectionHero = ({ navItems, variant, showDivisionPicker = false
         subtitle={active.subtitle}
         size={variant === 'operator' ? 'compact' : 'default'}
         accent={variant === 'marketing' ? 'gold' : 'red'}
-        actions={showDivisionPicker && <DivisionPicker />}
+        actions={showDivisionPicker && active.to !== '/arena' && <DivisionPicker />}
       >
         {variant === 'marketing' && (
           <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/10 sm:block" />
