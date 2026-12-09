@@ -300,7 +300,7 @@ export const LatestMatchesCarousel = () => {
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isFinished ? "h-18 sm:h-18.75" : "h-16.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
+                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isFinished ? "h-18.75 sm:h-19.5" : "h-16.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
                 >
                   <div className="flex flex-col justify-center gap-0.75 flex-1 min-w-0">
                     {/* Home Team */}
@@ -383,12 +383,12 @@ export const LatestMatchesCarousel = () => {
                   {/* Action / Status / Score Column */}
                   {isFinished ? (
                     <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 gap-0.75">
-                      <div className="flex items-center justify-end gap-2 h-3">
-                        <span className="text-[7px] font-bold uppercase tracking-wide text-gray-500 w-7 text-center">
+                      <div className="flex items-center justify-end gap-2 h-3.75">
+                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-gray-400 w-7 text-center">
                           REC
                         </span>
-                        <span className="text-[7px] font-bold uppercase tracking-wide text-sffl-red w-8 text-center">
-                          RESULT
+                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-sffl-red w-8 text-center">
+                          RES
                         </span>
                       </div>
                       <div className="flex items-center justify-end gap-2 h-5.25 sm:h-5.625">
