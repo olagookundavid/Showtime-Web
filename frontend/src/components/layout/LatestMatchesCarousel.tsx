@@ -286,6 +286,7 @@ export const LatestMatchesCarousel = () => {
                 match.competition?.format === "PLAYOFFS" &&
                 ((!!match.home_team?.id && !match.away_team?.id) ||
                   (!match.home_team?.id && !!match.away_team?.id));
+              const isFinished = match.status === "FINISHED";
               const homeRecord = recordFor(
                 match.competition?.id,
                 match.home_team?.id,
@@ -299,7 +300,7 @@ export const LatestMatchesCarousel = () => {
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className="flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group h-16.5 bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none"
+                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isFinished ? "h-18 sm:h-18.75" : "h-16.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
                 >
                   <div className="flex flex-col justify-center gap-0.75 flex-1 min-w-0">
                     {/* Home Team */}
@@ -332,7 +333,7 @@ export const LatestMatchesCarousel = () => {
                             {match.home_team?.short_name ||
                               match.home_team?.name}
                           </span>
-                          {homeRecord && (
+                          {!isFinished && homeRecord && (
                             <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {homeRecord}
                             </span>
@@ -370,7 +371,7 @@ export const LatestMatchesCarousel = () => {
                             {match.away_team?.short_name ||
                               match.away_team?.name}
                           </span>
-                          {awayRecord && (
+                          {!isFinished && awayRecord && (
                             <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {awayRecord}
                             </span>
@@ -380,14 +381,32 @@ export const LatestMatchesCarousel = () => {
                     </div>
                   </div>
                   {/* Action / Status / Score Column */}
-                  {match.status === "FINISHED" ? (
-                    <div className="flex flex-col justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-right min-w-5.25 sm:min-w-6 gap-0.75">
-                      <span className="font-black text-[15px] sm:text-[16.5px] text-white/95 tabular-nums leading-none h-5.25 sm:h-5.625 flex items-center justify-end">
-                        {match.home_score ?? 0}
-                      </span>
-                      <span className="font-black text-[15px] sm:text-[16.5px] text-white/95 tabular-nums leading-none h-5.25 sm:h-5.625 flex items-center justify-end">
-                        {match.away_score ?? 0}
-                      </span>
+                  {isFinished ? (
+                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 gap-0.75">
+                      <div className="flex items-center justify-end gap-2 h-3">
+                        <span className="text-[7px] font-bold uppercase tracking-wide text-gray-500 w-7 text-center">
+                          REC
+                        </span>
+                        <span className="text-[7px] font-bold uppercase tracking-wide text-sffl-red w-8 text-center">
+                          RESULT
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 h-5.25 sm:h-5.625">
+                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                          {homeRecord || "—"}
+                        </span>
+                        <span className="w-8 h-5.25 sm:h-5.625 rounded bg-sffl-red flex items-center justify-center font-black text-[13.5px] sm:text-[15px] text-white tabular-nums leading-none">
+                          {match.home_score ?? 0}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 h-5.25 sm:h-5.625">
+                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                          {awayRecord || "—"}
+                        </span>
+                        <span className="w-8 h-5.25 sm:h-5.625 rounded bg-sffl-red flex items-center justify-center font-black text-[13.5px] sm:text-[15px] text-white tabular-nums leading-none">
+                          {match.away_score ?? 0}
+                        </span>
+                      </div>
                     </div>
                   ) : isLive ? (
                     <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-8.25 sm:min-w-9.75">
