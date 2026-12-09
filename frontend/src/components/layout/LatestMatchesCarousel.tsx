@@ -300,9 +300,13 @@ export const LatestMatchesCarousel = () => {
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isFinished ? "h-18.75 sm:h-19.5" : "h-16.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
+                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isLive || isBye ? "h-16.5" : "h-18.75 sm:h-19.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
                 >
                   <div className="flex flex-col justify-center gap-0.75 flex-1 min-w-0">
+                    {/* Matches the REC header's height so the team rows line up with their records */}
+                    {(isFinished || (!isLive && !isBye)) && (
+                      <div className="h-3.75" aria-hidden="true" />
+                    )}
                     {/* Home Team */}
                     <div className="flex items-center gap-1.5 min-w-0 h-5.25 sm:h-5.625">
                       {!match.home_team?.id && isBye ? (
@@ -333,7 +337,7 @@ export const LatestMatchesCarousel = () => {
                             {match.home_team?.short_name ||
                               match.home_team?.name}
                           </span>
-                          {!isFinished && homeRecord && (
+                          {(isLive || isBye) && homeRecord && (
                             <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {homeRecord}
                             </span>
@@ -371,7 +375,7 @@ export const LatestMatchesCarousel = () => {
                             {match.away_team?.short_name ||
                               match.away_team?.name}
                           </span>
-                          {!isFinished && awayRecord && (
+                          {(isLive || isBye) && awayRecord && (
                             <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {awayRecord}
                             </span>
@@ -421,21 +425,36 @@ export const LatestMatchesCarousel = () => {
                       </span>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-9.75 sm:min-w-11.25 leading-tight gap-0.75">
-                      <span className="text-[15px] font-bold text-gray-300 whitespace-nowrap">
-                        {match.date
-                          ? new Date(match.date).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                            })
-                          : ""}
-                      </span>
-                      {match.start_time &&
-                        formatMatchTime(match.start_time) !== "TBD" && (
-                          <span className="text-[13.5px] font-medium text-gray-400 whitespace-nowrap">
-                            {formatMatchTime(match.start_time)}
-                          </span>
-                        )}
+                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 gap-0.75">
+                      <div className="flex items-center justify-start gap-2 h-3.75">
+                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-gray-400 w-7 text-center">
+                          REC
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 h-5.25 sm:h-5.625">
+                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                          {homeRecord || "—"}
+                        </span>
+                        <span className="text-[13px] sm:text-[14px] font-bold text-gray-300 whitespace-nowrap">
+                          {match.date
+                            ? new Date(match.date).toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                              })
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 h-5.25 sm:h-5.625">
+                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                          {awayRecord || "—"}
+                        </span>
+                        {match.start_time &&
+                          formatMatchTime(match.start_time) !== "TBD" && (
+                            <span className="text-[11px] sm:text-[11.5px] font-medium text-gray-400 whitespace-nowrap">
+                              {formatMatchTime(match.start_time)}
+                            </span>
+                          )}
+                      </div>
                     </div>
                   )}
                 </Link>
