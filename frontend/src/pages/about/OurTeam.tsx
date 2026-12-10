@@ -49,13 +49,13 @@ const DAVID_OLAGOOKUN: TeamMember = {
 const EDEMHANRIA_DEBORAH: TeamMember = {
   name: "Edemhanria Deborah",
   role: "VP, Sponsorship, Business Development and Sales",
-  image: "",
+  image: "https://cdn.showtimeflag.football/files/edemhandria-deborah.jpg",
 };
 
 const CHIMEZURU_ANO_ANYANWU: TeamMember = {
   name: "Chimezuru Ano-Anyanwu",
   role: "Head, Creatives",
-  image: "",
+  image: "https://cdn.showtimeflag.football/files/chimezuru.jpg",
 };
 
 const BLESSING_OMONIGHO: TeamMember = {
@@ -67,18 +67,18 @@ const BLESSING_OMONIGHO: TeamMember = {
 const TERSUR_KANGE: TeamMember = {
   name: "Tersur Kange",
   role: "VP, People and Culture",
-  image: "",
+  image: "https://cdn.showtimeflag.football/files/kange-tersur.jpg",
 };
 
 const LEADERSHIP_TEAM: TeamMember[] = [
   PRESIDENT,
   KALU_ESTHER,
   ADEBARE_ADEJUMO,
+  TERSUR_KANGE,
   EWOMA_AKWENUKE,
   EDEMHANRIA_DEBORAH,
   NSIDIBE_ABASI_ASUQUO,
   NNENNA_ORJI,
-  TERSUR_KANGE,
   DAVID_OLAGOOKUN,
   CHIMEZURU_ANO_ANYANWU,
   BLESSING_OMONIGHO,
