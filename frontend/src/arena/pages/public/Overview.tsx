@@ -32,7 +32,7 @@ export const ArenaOverview = () => {
                     {data.scope.division?.name}
                   </p>
                   <h2 className="mt-4 text-4xl font-extrabold uppercase leading-none sm:text-6xl">
-                    Your club. Your game. <span className="text-sffl-gold">Your glory.</span>
+                    The season, <span className="text-sffl-gold">live.</span>
                   </h2>
                   <p className="mt-3 text-white/80">The competition never stops. Stay ahead of every match.</p>
                   {data.champion ? (

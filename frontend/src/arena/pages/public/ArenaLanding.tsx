@@ -53,9 +53,25 @@ const RoleCard = ({ icon: Icon, eyebrow, title, body, cta }: { icon: HeroIcon; e
 export const ArenaLanding = () => (
   <div className="space-y-6 md:space-y-10">
     <Reveal>
-      <section className="relative overflow-hidden bg-sffl-navy p-6 text-white sm:p-10">
-        <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/20 sm:block" />
-        <div className="relative max-w-xl">
+      <section className="relative overflow-hidden bg-sffl-navy text-white sm:min-h-[440px] lg:min-h-[500px]">
+        {/* Photo: a capped-height strip above the copy on phones; a full-bleed
+            panel behind it from sm: up, faded into navy so the headline stays readable. */}
+        <div className="relative h-48 w-full sm:absolute sm:inset-0 sm:h-full">
+          <img
+            src="/images/branding/arena-hero-player.webp"
+            alt="A player wearing a headset competing in the Showtime Arena Pro Clubs league"
+            width={1900}
+            height={1267}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            className="h-full w-full object-cover object-[70%_22%]"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-b from-transparent to-sffl-navy sm:hidden" />
+          <div aria-hidden="true" className="absolute inset-0 hidden bg-linear-to-r from-sffl-navy via-sffl-navy/90 to-transparent sm:block" />
+        </div>
+
+        <div className="relative z-10 max-w-xl p-6 pt-5 sm:flex sm:h-full sm:flex-col sm:justify-center sm:p-10 sm:py-16 lg:py-20">
           <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
             <span className="h-px w-8 bg-sffl-gold" aria-hidden="true" />
             New here?
@@ -80,13 +96,33 @@ export const ArenaLanding = () => (
 
     <Reveal>
       <section id="how-it-works" className="scroll-mt-24">
-        <h2 className="flex items-center gap-3 text-2xl font-extrabold uppercase text-sffl-navy dark:text-white">
-          <span className="h-px w-8 shrink-0 bg-sffl-red" aria-hidden="true" />
-          What is the E-Sports League?
-        </h2>
-        <p className="mt-4 max-w-3xl text-base leading-relaxed text-gray-700 dark:text-gray-300">
-          It's Showtime's competitive EA FC Pro Clubs competition — clubs built from real managers and players, playing out a full season of scheduled fixtures. Every match counts toward a live league table, with promotion, relegation and playoff places on the line all the way to the final matchweek. A knockout cup runs alongside it, for one more shot at silverware.
-        </p>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center lg:gap-10">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-3 text-2xl font-extrabold uppercase text-sffl-navy dark:text-white">
+              <span className="h-px w-8 shrink-0 bg-sffl-red" aria-hidden="true" />
+              What is the E-Sports League?
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-gray-700 dark:text-gray-300">
+              It's Showtime's competitive EA FC Pro Clubs competition — clubs built from real managers and players, playing out a full season of scheduled fixtures. Every match counts toward a live league table, with promotion, relegation and playoff places on the line all the way to the final matchweek. A knockout cup runs alongside it, for one more shot at silverware.
+            </p>
+          </div>
+
+          <div className="relative min-w-0 overflow-hidden border border-gray-200 dark:border-white/10">
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-sffl-gold" />
+            <img
+              src="/images/branding/arena-stadium-crowd.webp"
+              alt="A packed stadium crowd on a Showtime Arena matchday"
+              width={1600}
+              height={807}
+              loading="lazy"
+              decoding="async"
+              className="aspect-16/10 w-full object-cover sm:aspect-video lg:aspect-4/3"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-sffl-navy/80 to-transparent p-4 pt-10">
+              <p className="text-xs font-bold uppercase tracking-widest text-white/90">Every matchweek. Every club.</p>
+            </div>
+          </div>
+        </div>
       </section>
     </Reveal>
 
