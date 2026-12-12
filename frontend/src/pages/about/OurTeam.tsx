@@ -59,7 +59,7 @@ const CHIMEZURU_ANO_ANYANWU: TeamMember = {
 };
 
 const BLESSING_OMONIGHO: TeamMember = {
-  name: "Blessing Omonigho",
+  name: "Oniha Omonigho",
   role: "Café Manager",
   image: "",
 };
