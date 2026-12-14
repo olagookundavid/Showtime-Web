@@ -10,8 +10,8 @@ interface RevealProps {
 
 /**
  * Fades and slides a block up the first time it scrolls into view. Runs once;
- * `ArenaApp`'s `<MotionConfig reducedMotion="user">` turns this into a plain,
- * instant appearance for `prefers-reduced-motion: reduce`.
+ * `ArenaRouteScope`'s `<MotionConfig reducedMotion="user">` turns this into a
+ * plain, instant appearance for `prefers-reduced-motion: reduce`.
  */
 export const Reveal = ({ children, className, delay = 0 }: RevealProps) => (
   <motion.div

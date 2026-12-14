@@ -29,7 +29,7 @@ export const StandingsTable = ({ rows, playoffSpots = 0, highlightClubId }: Stan
         // Rank folds into the name cell so the frozen first column names the row.
         header: 'Club',
         cell: (r) => (
-          <Link to={`/clubs/${r.club.slug}`} className="inline-flex items-center gap-3 min-h-11 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/arena/clubs/${r.club.slug}`} className="inline-flex items-center gap-3 min-h-11 font-bold text-sffl-navy hover:underline dark:text-white">
             <span className="tabular w-5 text-right text-gray-500 dark:text-gray-400">{r.rank}</span>
             <Crest club={r.club} size="sm" />
             <span className="whitespace-nowrap">{r.club.name}</span>
