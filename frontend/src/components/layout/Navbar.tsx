@@ -106,7 +106,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
 
   return (
     <nav className="bg-sffl-navy sticky top-0 z-50 shadow-lg border-b-4 border-sffl-red">
-      <div className="max-w-shell mx-auto px-4 py-2.5 md:py-3">
+      <div className="max-w-shell mx-auto px-4 sm:px-6 lg:px-16 py-2.5 md:py-3">
         <div
           ref={menusRef}
           className="relative flex items-center justify-between text-white"
@@ -128,14 +128,6 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
                         About Us dropdown is gone — the remaining items get
                         room to breathe. */}
           <div className="hidden lg:flex items-center gap-9 xl:gap-12 uppercase font-bold text-xs xl:text-sm tracking-wide">
-            <Link
-              to="/"
-              aria-current={pathname === "/" ? "page" : undefined}
-              className={navItem(pathname === "/")}
-            >
-              Home
-            </Link>
-
             {/* League */}
             <div
               className="relative group"
@@ -300,6 +292,13 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             >
               Store
             </Link>
+
+            {/* Clubs Arena is a separate app served under this same domain
+                (/arena), so this is a plain link, not a router one: the
+                browser loads it as a new page, still on this site. */}
+            <a href="/arena" className={navItem(false)}>
+              E-Sports League
+            </a>
           </div>
 
           {/* Actions - Right: cart icon and the account dropdown. */}

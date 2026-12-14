@@ -12,7 +12,7 @@ export const Footer = () => {
                 space evenly distributed between columns regardless of their
                 content width, so the Branding column's wider wordmark doesn't
                 visually distort the spacing of the link columns. */}
-      <div className="max-w-shell mx-auto px-4 grid grid-cols-1 sm:grid-cols-2 gap-8 text-center sm:text-left lg:flex lg:flex-row lg:justify-between lg:items-start">
+      <div className="max-w-shell mx-auto px-4 sm:px-6 lg:px-16 grid grid-cols-1 sm:grid-cols-2 gap-8 text-center sm:text-left lg:flex lg:flex-row lg:justify-between lg:items-start">
         {/* Branding */}
         <div className="flex flex-col items-center sm:items-start group cursor-pointer">
           <div className="flex items-center mb-3 md:mb-4">

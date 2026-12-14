@@ -36,6 +36,7 @@ import {
   UserGroupIcon,
   ChartPieIcon,
   TrophyIcon,
+  CpuChipIcon,
   UserCircleIcon,
   ClipboardDocumentListIcon,
   WalletIcon,
@@ -183,7 +184,7 @@ export const Layout = () => {
       {/* Home-only info strip sits below the sticky chrome and scrolls
                 away with the rest of the page. */}
       {location.pathname === "/" && <LatestMatchesInfoStrip />}
-      <main className="grow w-full max-w-shell mx-auto px-4 py-3 md:py-8 pb-[calc(9rem+2*env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 overscroll-y-none">
+      <main className="grow w-full max-w-shell mx-auto px-4 sm:px-6 lg:px-16 py-3 md:py-8 pb-[calc(9rem+2*env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 overscroll-y-none">
         <Outlet />
       </main>
 
@@ -491,7 +492,35 @@ export const Layout = () => {
                 </div>
               </div>
 
-              {/* Section 3: Official Store & Orders */}
+              {/* Section 3: News */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    News
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    to="/news"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-sffl-navy/10 dark:bg-sffl-navy/40 text-sffl-navy dark:text-white flex items-center justify-center shrink-0">
+                      <NewspaperIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
+                        Latest News
+                      </span>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        Articles & Bulletins
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Section 4: Official Store & Orders */}
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
@@ -539,6 +568,36 @@ export const Layout = () => {
                       <ChevronRightIcon className="w-4 h-4 text-gray-400 shrink-0" />
                     </Link>
                   )}
+                </div>
+              </div>
+
+              {/* Section: E-Sports League. Clubs Arena is a separate app
+                  served under this same domain (/arena), so this is a plain
+                  link, not a router one: the browser loads it as a new page. */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    E-Sports League
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <a
+                    href="/arena"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <CpuChipIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
+                        E-Sports League
+                      </span>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        Matches, Standings & Clubs
+                      </p>
+                    </div>
+                  </a>
                 </div>
               </div>
 
@@ -616,34 +675,6 @@ export const Layout = () => {
                   </div>
                 </div>
               )}
-
-              {/* Section 4: News */}
-              <div className="mb-5">
-                <div className="flex items-center justify-between mb-2 px-1">
-                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                    News
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Link
-                    to="/news"
-                    onClick={() => setIsMoreMenuOpen(false)}
-                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-sffl-navy/10 dark:bg-sffl-navy/40 text-sffl-navy dark:text-white flex items-center justify-center shrink-0">
-                      <NewspaperIcon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
-                        Latest News
-                      </span>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-                        Articles & Bulletins
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              </div>
 
               {/* Section 5: About Showtime Trigger */}
               <div className="mb-5">
