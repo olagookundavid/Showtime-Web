@@ -81,7 +81,7 @@ export const ReportQueue = () => {
         accessor: 'fixture',
         sortable: true,
         cell: (r) => (
-          <Link to={`/admin/results/${r.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/arena/admin/results/${r.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
             {r.match.home && <Crest club={r.match.home} size="sm" />}
             <span className="max-w-64 truncate">{r.fixture}</span>
             {r.match.away && <Crest club={r.match.away} size="sm" />}
@@ -128,7 +128,7 @@ export const ReportQueue = () => {
                 icon: CheckCircleIcon,
                 onSelect: () => setPending({ kind: 'accept', row: r, report: x }),
               })),
-              { label: 'Open and edit the result', icon: PencilSquareIcon, onSelect: () => navigate(`/admin/results/${r.id}`) },
+              { label: 'Open and edit the result', icon: PencilSquareIcon, onSelect: () => navigate(`/arena/admin/results/${r.id}`) },
               ...r.reports.map((x) => ({
                 label: `Turn down ${x.club.name}'s report`,
                 icon: XCircleIcon,

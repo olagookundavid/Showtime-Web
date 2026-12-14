@@ -28,7 +28,7 @@ export const ArenaClubs = () => {
               return (
                 <StaggerItem key={c.id}>
                   <Link
-                    to={`/clubs/${c.slug}`}
+                    to={`/arena/clubs/${c.slug}`}
                     className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-white/5 sm:pl-5"
                   >
                     <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />

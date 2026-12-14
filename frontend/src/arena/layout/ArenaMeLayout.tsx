@@ -7,11 +7,9 @@ import { arenaMeNavFor } from './arenaNav';
 export const ArenaMeLayout = () => {
   const me = useArenaMe();
   return (
-    <div>
+    <div className="space-y-4 md:space-y-8">
       <ArenaSectionHero navItems={arenaMeNavFor(me.data)} variant="marketing" />
-      <div className="mx-auto max-w-shell px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <Outlet />
-      </div>
+      <Outlet />
     </div>
   );
 };

@@ -60,7 +60,7 @@ export const ArenaPlayers = () => {
             {players.map((p) => (
               <StaggerItem key={`${p.player_id}-${p.club_id}`}>
                 <Link
-                  to={`/players/${p.player_id}`}
+                  to={`/arena/players/${p.player_id}`}
                   className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5 sm:pl-5"
                 >
                   <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />

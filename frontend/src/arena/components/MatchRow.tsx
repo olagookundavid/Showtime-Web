@@ -12,7 +12,7 @@ export const MatchRow = ({ match: m, showRound = true }: { match: ArenaMatch; sh
 
   return (
     <Link
-      to={`/matches/${m.id}`}
+      to={`/arena/matches/${m.id}`}
       aria-label={`${homeName} versus ${awayName}, open match details`}
       className="block min-h-11 px-3 py-3 sm:px-4 border-b border-gray-100 last:border-b-0 hover:bg-gray-50 dark:border-white/10 dark:hover:bg-white/5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sffl-red/50"
     >
