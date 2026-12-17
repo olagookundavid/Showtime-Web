@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { navLinkClass } from '../../components';
-import type { ArenaNavItem } from './arenaNav';
+import type { ArenaNavItem } from './esportsNav';
 
 interface ArenaNavCarouselProps {
   items: ArenaNavItem[];

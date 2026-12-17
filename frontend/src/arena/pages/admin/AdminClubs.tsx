@@ -17,6 +17,7 @@ import {
   Checkbox,
   ConfirmDialog,
   ConfirmSummary,
+  DashboardPageHeader,
   DataTable,
   RowActions,
   Select,
@@ -189,10 +190,7 @@ export const ArenaAdminClubs = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600 dark:text-gray-400">Register the clubs in the tournament, choose their divisions and give each one a manager.</p>
-        {addButton}
-      </div>
+      <DashboardPageHeader title="Clubs" subtitle="Register clubs and assign managers." actions={addButton} />
 
       {!isLoading && !filtered && clubs.length === 0 ? (
         <Reveal>

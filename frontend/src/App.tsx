@@ -430,7 +430,7 @@ const ArenaRouteScope = arenaPage(() => import("./arena/layout/ArenaRouteScope")
 const ArenaPublicLayout = arenaPage(() => import("./arena/layout/ArenaPublicLayout"), "ArenaPublicLayout");
 const ArenaMeLayout = arenaPage(() => import("./arena/layout/ArenaMeLayout"), "ArenaMeLayout");
 const ArenaManageLayout = arenaPage(() => import("./arena/layout/ArenaManageLayout"), "ArenaManageLayout");
-const ArenaAdminLayout = arenaPage(() => import("./arena/layout/ArenaAdminLayout"), "ArenaAdminLayout");
+const EsportsAdminLayout = arenaPage(() => import("./arena/layout/EsportsAdminLayout"), "EsportsAdminLayout");
 
 const ArenaLanding = arenaPage(() => import("./arena/pages/public/ArenaLanding"), "ArenaLanding");
 const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
@@ -820,22 +820,27 @@ function App() {
                           <Route path="/esports/manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
                         </Route>
 
-                        <Route element={<ArenaAdminLayout />}>
-                          <Route path="/esports/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
-                          <Route path="/esports/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
-                          <Route path="/esports/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
-                          <Route path="/esports/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
-                          <Route path="/esports/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
-                          <Route path="/esports/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
-                          <Route path="/esports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
-                          <Route path="/esports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
-                          <Route path="/esports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
-                        </Route>
-
                         <Route path="/esports/*" element={<Navigate to="/esports" replace />} />
                       </Route>
 
                       <Route path="/sitemap" element={<Sitemap />} />
+                    </Route>
+
+                    {/* Esports Admin Routes (No public Layout — same pattern as /admin). Still under
+                        ArenaRouteScope: the admin pages need its body.arena-theme class, Arena fonts
+                        and ArenaScopeProvider, none of which depend on the public Layout. */}
+                    <Route element={<ArenaRouteScope />}>
+                      <Route element={<EsportsAdminLayout />}>
+                        <Route path="/esports/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
+                        <Route path="/esports/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
+                        <Route path="/esports/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
+                        <Route path="/esports/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
+                        <Route path="/esports/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
+                        <Route path="/esports/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
+                        <Route path="/esports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
+                        <Route path="/esports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
+                        <Route path="/esports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
+                      </Route>
                     </Route>
 
                     {/* Admin Routes (No Layout) */}

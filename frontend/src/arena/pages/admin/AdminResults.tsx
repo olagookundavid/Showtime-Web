@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { CalendarDaysIcon, ClipboardDocumentCheckIcon, ClipboardDocumentListIcon, ExclamationTriangleIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
+import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch } from '../../../types';
 import { Crest, EmptyState, Panel, Reveal, StatusBadge, type StatusTone } from '../../components';
@@ -166,6 +166,7 @@ export const ArenaAdminResults = () => {
   if (!scopeLoading && divisions.length === 0) {
     return (
       <div className="space-y-6">
+        <DashboardPageHeader title="Results" subtitle="Enter scores, and confirm the ones clubs report." />
         <Reveal>
           <Panel title="No divisions yet">
             <EmptyState
@@ -182,6 +183,8 @@ export const ArenaAdminResults = () => {
 
   return (
     <div className="space-y-6">
+      <DashboardPageHeader title="Results" subtitle="Enter scores, and confirm the ones clubs report." />
+
       <div className="w-full sm:max-w-xs">
         <Field label="Division" htmlFor="results-division">
           <Select shape="square" id="results-division" value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>

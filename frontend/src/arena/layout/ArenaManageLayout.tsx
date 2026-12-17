@@ -1,7 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { useArenaMe } from '../hooks';
 import { ArenaSectionHero } from './ArenaSectionHero';
-import { arenaManageNavFor } from './arenaNav';
+import { arenaManageNavFor } from './esportsNav';
 
 /** Wraps a club manager's own pages (squad, team sheets, transfers) with the quieter operator-style hero. */
 export const ArenaManageLayout = () => {

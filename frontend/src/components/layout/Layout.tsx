@@ -8,7 +8,8 @@ import {
   LatestMatchesCarousel,
   LatestMatchesInfoStrip,
 } from "./LatestMatchesCarousel";
-import { useHideOnScrollDown, useScrollLock } from "../../hooks";
+import { useHideOnScrollDown, usePermissions, useScrollLock } from "../../hooks";
+import { canOpenArenaAdmin } from "../../config/featureAccess";
 import { CompleteProfileModal } from "../auth";
 import { PrivacyPolicyUpdateModal } from "../legal";
 import { portalLinkFor, type PortalKind } from "./portalLink";
@@ -37,6 +38,8 @@ import {
   ChartPieIcon,
   TrophyIcon,
   CpuChipIcon,
+  Cog6ToothIcon,
+  DocumentTextIcon,
   UserCircleIcon,
   ClipboardDocumentListIcon,
   WalletIcon,
@@ -71,6 +74,8 @@ export const Layout = () => {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const { isAuthenticated, user, logout } = useAuth();
   const portal = portalLinkFor(user);
+  const { canView } = usePermissions();
+  const canArenaAdmin = canOpenArenaAdmin(canView);
   const { count: cartCount } = useCart();
   const location = useLocation();
   // Folds away while reading down the page. It also folds while a dialog is
@@ -240,7 +245,7 @@ export const Layout = () => {
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-6 bg-sffl-red rounded-full" />
                   <h2 className="text-xl font-black italic text-sffl-navy dark:text-white uppercase tracking-tighter">
-                    Explore Showtime
+                    {isEsportsPage ? "Esports League" : "Explore Showtime"}
                   </h2>
                 </div>
                 <IconButton
@@ -287,7 +292,45 @@ export const Layout = () => {
                     </div>
 
                     {/* Role Specific Portals */}
-                    {portal && portal.kind !== "account" && (
+                    {isEsportsPage ? (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <Link
+                          to="/esports/me"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                        >
+                          <div className="flex items-center gap-2">
+                            <UserCircleIcon className="w-4 h-4 text-sffl-red" />
+                            <span>My Profile</span>
+                          </div>
+                          <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                        </Link>
+                        <Link
+                          to="/esports/me/contracts"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                        >
+                          <div className="flex items-center gap-2">
+                            <DocumentTextIcon className="w-4 h-4 text-sffl-red" />
+                            <span>My Contracts</span>
+                          </div>
+                          <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                        </Link>
+                        {canArenaAdmin && (
+                          <Link
+                            to="/esports/admin"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Cog6ToothIcon className="w-4 h-4 text-sffl-red" />
+                              <span>Esports Admin</span>
+                            </div>
+                            <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                          </Link>
+                        )}
+                      </div>
+                    ) : portal && portal.kind !== "account" && (
                       <Link
                         to={portal.to}
                         onClick={() => setIsMoreMenuOpen(false)}
@@ -339,6 +382,11 @@ export const Layout = () => {
                 )}
               </div>
 
+              {/* Sections 1-5 and the E-Sports League card are Showtime-specific wayfinding;
+                  on an esports page the Esports Admin card above (or nothing, for a fan) already
+                  covers it, so none of it is shown here. */}
+              {!isEsportsPage && (
+              <>
               {/* Section 1: League & Franchises (Brings back Teams!) */}
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
@@ -700,6 +748,8 @@ export const Layout = () => {
                   <ChevronRightIcon className="w-4 h-4 text-gray-400 shrink-0 ml-2" />
                 </button>
               </div>
+              </>
+              )}
 
               {/* Section 6: Auth Sign Out & Footer Info */}
               {isAuthenticated && (
@@ -717,7 +767,7 @@ export const Layout = () => {
               )}
 
               <p className="text-center text-[10px] text-gray-400 font-medium uppercase tracking-widest pt-2">
-                Showtime Flag Football League • Season 2026
+                {isEsportsPage ? "Esports League • Season 2026" : "Showtime Flag Football League • Season 2026"}
               </p>
             </div>
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowsRightLeftIcon, DocumentTextIcon, XCircleIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, type Column } from '../../../components';
+import { ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, type Column } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaContract, ArenaContractStatus } from '../../../types';
@@ -104,6 +104,8 @@ export const ArenaAdminTransfers = () => {
 
   return (
     <div className="space-y-6">
+      <DashboardPageHeader title="Transfers" subtitle="Every contract and the transfer window." />
+
       <Reveal>
         <Panel title="Transfer window">
           {season ? (

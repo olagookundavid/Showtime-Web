@@ -13,11 +13,11 @@ import {
   Squares2X2Icon,
   TrophyIcon,
 } from '@heroicons/react/24/outline';
-import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, Spinner } from '../../../components';
+import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, Spinner } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaClub, ArenaSeasonStatus } from '../../../types';
-import { ArenaPageIntro, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
 import { errorMessage } from '../../utils';
 import { DivisionFormModal } from './DivisionFormModal';
 import { DivisionPanel } from './DivisionPanel';
@@ -161,7 +161,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        <ArenaPageIntro title="Season" subtitle="Loading the season." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
+        <DashboardPageHeader title="Season" subtitle="Loading the season." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
         <Spinner label="Loading season" />
       </div>
     );
@@ -170,7 +170,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (error || !season) {
     return (
       <div className="flex flex-col gap-6">
-        <ArenaPageIntro title="Season" subtitle="This season could not be opened." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
+        <DashboardPageHeader title="Season" subtitle="This season could not be opened." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
         <Reveal>
           <Panel title="Something went wrong">
             <EmptyState
@@ -205,7 +205,7 @@ export const ArenaAdminSeasonDetail = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <ArenaPageIntro
+      <DashboardPageHeader
         title={season.name}
         subtitle="Set up this season's divisions, clubs and fixtures, and move it through its stages."
         back={{ to: '/esports/admin/seasons', label: 'Seasons' }}

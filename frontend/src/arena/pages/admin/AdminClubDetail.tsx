@@ -8,6 +8,7 @@ import {
   ButtonLink,
   ConfirmDialog,
   ConfirmSummary,
+  DashboardPageHeader,
   DataTable,
   Field,
   Input,
@@ -18,7 +19,7 @@ import {
 } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaClub, ArenaPlayer } from '../../../types';
-import { ArenaPageIntro, Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
 import { PLATFORMS, errorMessage, squadRoleLabel } from '../../utils';
 import { ClubAddPlayerModal } from './ClubAddPlayer';
 import { ClubFormModal } from './ClubForm';
@@ -173,7 +174,7 @@ export const ArenaAdminClubDetail = () => {
   if (!club) {
     return (
       <div className="space-y-6">
-        <ArenaPageIntro title="Club" subtitle="This club could not be loaded." back={{ to: '/esports/admin/clubs', label: 'Clubs' }} />
+        <DashboardPageHeader title="Club" subtitle="This club could not be loaded." back={{ to: '/esports/admin/clubs', label: 'Clubs' }} />
         <Reveal>
           <Panel title="Club not found">
             <EmptyState title="We couldn't find this club" description="It may have been deleted. Go back to the list to pick another." action={<ButtonLink shape="square" to="/esports/admin/clubs">Back to clubs</ButtonLink>} />
@@ -188,7 +189,7 @@ export const ArenaAdminClubDetail = () => {
 
   return (
     <div className="space-y-6">
-      <ArenaPageIntro
+      <DashboardPageHeader
         title={club.name}
         subtitle={subtitle}
         back={{ to: '/esports/admin/clubs', label: 'Clubs' }}

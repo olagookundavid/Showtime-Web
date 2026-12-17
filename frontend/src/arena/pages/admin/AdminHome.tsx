@@ -13,7 +13,7 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
-import { Button, ButtonLink, Spinner } from '../../../components';
+import { Button, ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
@@ -147,6 +147,8 @@ export const ArenaAdminHome = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <DashboardPageHeader title="Dashboard" subtitle="What needs doing this season." />
+
       {canSeasons && season && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-600 dark:text-gray-400">Follow the checklist to get a season running, then jump to anything you look after.</p>

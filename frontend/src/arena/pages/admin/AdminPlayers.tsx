@@ -13,7 +13,7 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DataTable, RowActions, Select, type Column } from '../../../components';
+import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, RowActions, Select, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaPlayer } from '../../../types';
 import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
@@ -192,10 +192,7 @@ export const ArenaAdminPlayers = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600 dark:text-gray-400">Everyone who plays in Arena: their details, club and linked account.</p>
-        {addButton}
-      </div>
+      <DashboardPageHeader title="Players" subtitle="Players and their registrations." actions={addButton} />
 
       {!isLoading && !filtered && rows.length === 0 ? (
         <Reveal>

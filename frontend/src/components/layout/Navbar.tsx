@@ -4,6 +4,8 @@ import {
   ArrowRightOnRectangleIcon,
   Bars3Icon,
   ChevronDownIcon,
+  Cog6ToothIcon,
+  DocumentTextIcon,
   MoonIcon,
   SunIcon,
   Squares2X2Icon,
@@ -13,6 +15,8 @@ import {
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
 import { useAuth, useCart, useTheme } from "../../contexts";
+import { canOpenArenaAdmin } from "../../config/featureAccess";
+import { usePermissions } from "../../hooks";
 import { NotificationBell } from "./NotificationBell";
 import { getInitials } from "../../utils";
 import { IconButton, navLinkClass } from "../ui";
@@ -46,6 +50,8 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
   const { isAuthenticated, user, logout } = useAuth();
   const { count: cartCount } = useCart();
   const { isDarkMode, toggleDarkMode } = useTheme();
+  const { canView } = usePermissions();
+  const canArenaAdmin = canOpenArenaAdmin(canView);
   const portalLink = portalLinkFor(user);
   const initials = getInitials(user?.name);
   const navigate = useNavigate();
@@ -368,49 +374,79 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
                             {user?.name}
                           </p>
                           <span className="mt-1 inline-block rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                            {portalLink?.label ?? "Fan"}
+                            {esportsActive ? user?.roleName : (portalLink?.label ?? "Fan")}
                           </span>
                         </div>
                       </div>
 
                       <div className="p-2">
-                        {portalLink && (
-                          <Link to={portalLink.to} className={menuItemClass}>
-                            <Squares2X2Icon
-                              className="w-5 h-5 text-sffl-red"
-                              aria-hidden="true"
-                            />
-                            {portalLink.label}
-                          </Link>
+                        {esportsActive ? (
+                          <>
+                            <Link to="/esports/me" className={menuItemClass}>
+                              <UserCircleIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              My Profile
+                            </Link>
+                            <Link to="/esports/me/contracts" className={menuItemClass}>
+                              <DocumentTextIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              My Contracts
+                            </Link>
+                            {canArenaAdmin && (
+                              <Link to="/esports/admin" className={menuItemClass}>
+                                <Cog6ToothIcon
+                                  className="w-5 h-5 text-sffl-red"
+                                  aria-hidden="true"
+                                />
+                                Esports Admin
+                              </Link>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {portalLink && (
+                              <Link to={portalLink.to} className={menuItemClass}>
+                                <Squares2X2Icon
+                                  className="w-5 h-5 text-sffl-red"
+                                  aria-hidden="true"
+                                />
+                                {portalLink.label}
+                              </Link>
+                            )}
+                            <Link to="/store/orders" className={menuItemClass}>
+                              <ShoppingBagIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              My Orders
+                            </Link>
+                            <Link to="/account/wallet" className={menuItemClass}>
+                              <WalletIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              My Wallet
+                            </Link>
+                            <Link to="/vouchers" className={menuItemClass}>
+                              <GiftIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              My Vouchers
+                            </Link>
+                            <Link to="/account" className={menuItemClass}>
+                              <UserCircleIcon
+                                className="w-5 h-5 text-sffl-red"
+                                aria-hidden="true"
+                              />
+                              Edit Profile
+                            </Link>
+                          </>
                         )}
-                        <Link to="/store/orders" className={menuItemClass}>
-                          <ShoppingBagIcon
-                            className="w-5 h-5 text-sffl-red"
-                            aria-hidden="true"
-                          />
-                          My Orders
-                        </Link>
-                        <Link to="/account/wallet" className={menuItemClass}>
-                          <WalletIcon
-                            className="w-5 h-5 text-sffl-red"
-                            aria-hidden="true"
-                          />
-                          My Wallet
-                        </Link>
-                        <Link to="/vouchers" className={menuItemClass}>
-                          <GiftIcon
-                            className="w-5 h-5 text-sffl-red"
-                            aria-hidden="true"
-                          />
-                          My Vouchers
-                        </Link>
-                        <Link to="/account" className={menuItemClass}>
-                          <UserCircleIcon
-                            className="w-5 h-5 text-sffl-red"
-                            aria-hidden="true"
-                          />
-                          Edit Profile
-                        </Link>
                       </div>
 
                       <div className="p-2 border-t border-gray-200 dark:border-gray-700">

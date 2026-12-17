@@ -7,7 +7,7 @@ import { DashboardBottomNav } from "./DashboardBottomNav";
 import { DashboardBrand, type DashboardBrandConfig } from "./DashboardBrand";
 import { DashboardClock } from "./DashboardClock";
 import { DashboardNavLinks } from "./DashboardNavLinks";
-import { DashboardUserMenu } from "./DashboardUserMenu";
+import { DashboardUserMenu, type DashboardUserMenuLink } from "./DashboardUserMenu";
 import type { DashboardBottomNavItem, DashboardNavSection } from "./dashboardNav";
 import {
   ArrowRightOnRectangleIcon,
@@ -45,6 +45,8 @@ interface DashboardShellProps {
   brand?: DashboardBrandConfig;
   /** A flat background instead of Showtime's stadium photo and red/navy tints. */
   plainBackground?: boolean;
+  /** Account-menu links shown above Log out. Defaults to DashboardUserMenu's own ("Back to site" → "/"). */
+  userMenuLinks?: DashboardUserMenuLink[];
 }
 
 const readCollapsed = (key: string) => {
@@ -80,6 +82,7 @@ export const DashboardShell = ({
   topBarActions,
   brand,
   plainBackground = false,
+  userMenuLinks,
 }: DashboardShellProps) => {
   const { logout } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
@@ -236,7 +239,7 @@ export const DashboardShell = ({
               <MoonIcon className="w-5 h-5" aria-hidden="true" />
             )}
           </button>
-          <DashboardUserMenu onLogout={() => setConfirmLogout(true)} />
+          <DashboardUserMenu onLogout={() => setConfirmLogout(true)} links={userMenuLinks} />
         </header>
 
         {/* Main Content Area */}

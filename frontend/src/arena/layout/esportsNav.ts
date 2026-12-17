@@ -15,8 +15,9 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType } from 'react';
-import { ARENA_FEATURES, type FeatureKey } from '../../config/featureAccess';
+import type { FeatureKey } from '../../config/featureAccess';
 import type { ArenaMe } from '../../types';
+import type { DashboardBottomNavItem, DashboardNavSection } from '../../components/dashboard/dashboardNav';
 
 export interface ArenaNavItem {
   to: string;
@@ -44,22 +45,13 @@ const ARENA_PUBLIC_NAV: ArenaNavItem[] = [
   { to: '/esports/players', eyebrow: COMPETITION_EYEBROW, title: 'Player Stats', subtitle: 'Goals, assists and ratings.', icon: ChartBarIcon, matchPaths: ['/esports/players/:id'] },
   { to: '/esports/clubs', eyebrow: COMPETITION_EYEBROW, title: 'Clubs', subtitle: 'Every club and its squad.', icon: ShieldCheckIcon, matchPaths: ['/esports/clubs/:slug'] },
   { to: '/esports/tournament', eyebrow: COMPETITION_EYEBROW, title: 'Tournament', subtitle: 'Format, divisions and the playoffs.', icon: TrophyIcon },
-  { to: '/esports/me', eyebrow: MY_ARENA_EYEBROW, title: 'My Arena', subtitle: 'Your profile, contracts and results.', icon: UserCircleIcon },
 ];
 
 /**
- * The public tier's nav, plus a League Admin tab for whoever holds an Arena
- * organiser feature — the same audience the old ArenaNavbar showed an
- * "Admin" account-menu entry to, just surfaced in the hero's nav carousel
- * instead now that there's no separate Arena navbar/account menu.
+ * The public tier's nav. Organisers reach the Esports Admin dashboard through
+ * the navbar's account menu now, not a tab in this carousel.
  */
-export const arenaPublicNavFor = (canView: (feature: FeatureKey) => boolean): ArenaNavItem[] => {
-  if (!ARENA_FEATURES.some(canView)) return ARENA_PUBLIC_NAV;
-  return [
-    ...ARENA_PUBLIC_NAV,
-    { to: '/esports/admin', eyebrow: ORGANISER_EYEBROW, title: 'League Admin', subtitle: 'Seasons, clubs, results and transfers.', icon: Cog6ToothIcon },
-  ];
-};
+export const arenaPublicNavFor = (): ArenaNavItem[] => ARENA_PUBLIC_NAV;
 
 /** A signed-in visitor's own profile, contracts and results reporting. */
 export const arenaMeNavFor = (me: ArenaMe | undefined): ArenaNavItem[] => {
@@ -107,3 +99,28 @@ export const arenaAdminNavFor = (canView: (feature: FeatureKey) => boolean): Are
   }
   return nav;
 };
+
+/** The Esports Admin dashboard's sidebar, in the same shape the Showtime admin panel's sidebar uses. */
+export const esportsAdminSectionsFor = (canView: (feature: FeatureKey) => boolean): DashboardNavSection[] => [
+  {
+    title: ORGANISER_EYEBROW,
+    links: arenaAdminNavFor(canView).map((item) => ({
+      name: item.title,
+      path: item.to,
+      icon: item.icon ?? Cog6ToothIcon,
+      end: item.end,
+    })),
+  },
+];
+
+/** Up to four of the organiser's pages, for the phone bottom nav. */
+export const esportsAdminBottomNavFor = (canView: (feature: FeatureKey) => boolean): DashboardBottomNavItem[] =>
+  arenaAdminNavFor(canView)
+    .slice(0, 4)
+    .map((item) => ({
+      name: item.title,
+      path: item.to,
+      end: item.end,
+      icon: item.icon ?? Cog6ToothIcon,
+      solidIcon: item.icon ?? Cog6ToothIcon,
+    }));

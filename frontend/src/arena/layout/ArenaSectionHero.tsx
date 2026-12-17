@@ -4,7 +4,7 @@ import { PageHeader, Select } from '../../components';
 import { HeroPitchArt } from '../components';
 import { useArenaScope } from '../scope';
 import { ArenaNavCarousel } from './ArenaNavCarousel';
-import type { ArenaNavItem } from './arenaNav';
+import type { ArenaNavItem } from './esportsNav';
 
 interface ArenaSectionHeroProps {
   navItems: ArenaNavItem[];

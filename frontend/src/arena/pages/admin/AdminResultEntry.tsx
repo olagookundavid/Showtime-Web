@@ -1,9 +1,9 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, Spinner } from '../../../components';
+import { ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
-import { ArenaPageIntro, EmptyState, Panel, Reveal, ResultEntryForm } from '../../components';
+import { EmptyState, Panel, Reveal, ResultEntryForm } from '../../components';
 import { errorMessage } from '../../utils';
 
 export const ArenaAdminResultEntry = () => {
@@ -30,7 +30,7 @@ export const ArenaAdminResultEntry = () => {
   if (!data) {
     return (
       <div className="space-y-6">
-        <ArenaPageIntro title="Enter Result" subtitle="This match could not be opened." back={{ to: '/esports/admin/results', label: 'Results' }} />
+        <DashboardPageHeader title="Enter Result" subtitle="This match could not be opened." back={{ to: '/esports/admin/results', label: 'Results' }} />
         <Reveal>
           <Panel title="Match unavailable">
             <EmptyState
