@@ -63,6 +63,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
   const statsActive = isActive("/stats");
   const awardsActive = ["/totw", "/potw"].some(isActive);
   const storeActive = ["/tickets", "/store"].some(isActive);
+  const esportsActive = isActive("/e-sports");
 
   const openOnHover = (menu: Menu) => {
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
@@ -293,12 +294,13 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
               Store
             </Link>
 
-            {/* Clubs Arena is a separate app served under this same domain
-                (/arena), so this is a plain link, not a router one: the
-                browser loads it as a new page, still on this site. */}
-            <a href="/arena" className={navItem(false)}>
+            <Link
+              to="/e-sports"
+              aria-current={esportsActive ? "page" : undefined}
+              className={navItem(esportsActive)}
+            >
               E-Sports League
-            </a>
+            </Link>
           </div>
 
           {/* Actions - Right: cart icon and the account dropdown. */}

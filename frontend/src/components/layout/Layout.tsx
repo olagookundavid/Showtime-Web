@@ -81,6 +81,10 @@ export const Layout = () => {
     location.pathname === "/store" || location.pathname.startsWith("/store/");
   // About's hero sits flush under the navbar's red line, so it also skips the strip.
   const isAboutPage = location.pathname.startsWith("/about/");
+  // E-Sports League has its own section hero and scores, so the SFFL strip is noise there.
+  const isEsportsPage =
+    location.pathname === "/e-sports" ||
+    location.pathname.startsWith("/e-sports/");
 
   // The sticky chrome's height, published as a CSS variable so dialogs can
   // open below it instead of being cut off by it. It is measured rather than
@@ -155,8 +159,8 @@ export const Layout = () => {
                 this wrapper the outer sticky is what actually pins. */}
       <div ref={chromeRef} className="sticky top-0 z-50">
         <Navbar onMoreClick={() => setIsMoreMenuOpen(true)} />
-        {/* Store and About pages skip the strip entirely, so it is not mounted there. */}
-        {!isStorePage && !isAboutPage && (
+        {/* Store, About and E-Sports pages skip the strip entirely, so it is not mounted there. */}
+        {!isStorePage && !isAboutPage && !isEsportsPage && (
           /* Reading down the page, the scores roll up out of the way and
                     give the content back its room; the first flick upward brings
                     them straight back. The 0fr/1fr grid animates to the row's
@@ -571,9 +575,7 @@ export const Layout = () => {
                 </div>
               </div>
 
-              {/* Section: E-Sports League. Clubs Arena is a separate app
-                  served under this same domain (/arena), so this is a plain
-                  link, not a router one: the browser loads it as a new page. */}
+              {/* Section: E-Sports League. */}
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
@@ -581,8 +583,8 @@ export const Layout = () => {
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <a
-                    href="/arena"
+                  <Link
+                    to="/e-sports"
                     onClick={() => setIsMoreMenuOpen(false)}
                     className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
                   >
@@ -597,7 +599,7 @@ export const Layout = () => {
                         Matches, Standings & Clubs
                       </p>
                     </div>
-                  </a>
+                  </Link>
                 </div>
               </div>
 
