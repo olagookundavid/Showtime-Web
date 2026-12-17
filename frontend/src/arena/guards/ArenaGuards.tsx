@@ -8,7 +8,7 @@ import { useArenaMe } from '../hooks';
 
 /** Signed-in users only. Visitors get the sign-in prompt, then come straight back. */
 export const RequireSignIn = ({ children, actionText }: { children: ReactNode; actionText: string }) => (
-  <ProtectedRoute actionText={actionText} fallbackPath="/e-sports">{children}</ProtectedRoute>
+  <ProtectedRoute actionText={actionText} fallbackPath="/esports">{children}</ProtectedRoute>
 );
 
 /** Signed in and holding one of the listed Arena features (any access level). */
@@ -16,7 +16,7 @@ export const RequireFeature = ({ features, children }: { features: FeatureKey[];
   const { canView } = usePermissions();
   return (
     <RequireSignIn actionText="open the organiser area">
-      {features.some(canView) ? children : <Navigate to="/e-sports" replace />}
+      {features.some(canView) ? children : <Navigate to="/esports" replace />}
     </RequireSignIn>
   );
 };
@@ -32,7 +32,7 @@ export const RequireManager = ({ children }: { children: ReactNode }) => {
   const actingForClub = Boolean(params.get('club_id')) && canEdit('arena_clubs');
   return (
     <RequireSignIn actionText="manage your club">
-      {me.isLoading ? <Loader /> : me.data?.managed_club || actingForClub ? children : <Navigate to="/e-sports/me" replace />}
+      {me.isLoading ? <Loader /> : me.data?.managed_club || actingForClub ? children : <Navigate to="/esports/me" replace />}
     </RequireSignIn>
   );
 };

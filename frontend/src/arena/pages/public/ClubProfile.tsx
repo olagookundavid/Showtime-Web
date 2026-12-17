@@ -54,7 +54,7 @@ export const ArenaClubProfile = () => {
         header: "Player",
         cell: (p) => (
           <Link
-            to={`/e-sports/players/${p.player_id}`}
+            to={`/esports/players/${p.player_id}`}
             className="inline-flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white"
           >
             <PlayerFace name={p.gamertag} size="sm" />
@@ -106,7 +106,7 @@ export const ArenaClubProfile = () => {
         icon={ExclamationTriangleIcon}
         title="We couldn't find that club"
         action={
-          <Link to="/e-sports/clubs" className="font-bold text-sffl-red underline">
+          <Link to="/esports/clubs" className="font-bold text-sffl-red underline">
             Back to clubs
           </Link>
         }
@@ -131,7 +131,7 @@ export const ArenaClubProfile = () => {
       <ArenaPageIntro
         title={club.name}
         subtitle="The squad, the form, and everything the club plays for."
-        back={{ to: "/e-sports/clubs", label: "All clubs" }}
+        back={{ to: "/esports/clubs", label: "All clubs" }}
       />
 
       <Reveal>

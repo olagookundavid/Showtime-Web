@@ -83,8 +83,8 @@ export const Layout = () => {
   const isAboutPage = location.pathname.startsWith("/about/");
   // E-Sports League has its own section hero and scores, so the SFFL strip is noise there.
   const isEsportsPage =
-    location.pathname === "/e-sports" ||
-    location.pathname.startsWith("/e-sports/");
+    location.pathname === "/esports" ||
+    location.pathname.startsWith("/esports/");
 
   // The sticky chrome's height, published as a CSS variable so dialogs can
   // open below it instead of being cut off by it. It is measured rather than
@@ -584,7 +584,7 @@ export const Layout = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link
-                    to="/e-sports"
+                    to="/esports"
                     onClick={() => setIsMoreMenuOpen(false)}
                     className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
                   >

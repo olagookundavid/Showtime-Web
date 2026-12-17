@@ -24,9 +24,9 @@ const HOW_IT_WORKS: { icon: HeroIcon; title: string; body: string }[] = [
 ];
 
 const ROLES: { icon: HeroIcon; eyebrow: string; title: string; body: string; to: string; ctaLabel: string }[] = [
-  { icon: PlayCircleIcon, eyebrow: 'Just watching', title: 'Here for the football?', body: 'Check live standings, fixtures and stats any time, no sign-up required.', to: '/e-sports/standings', ctaLabel: 'See the table' },
-  { icon: UserPlusIcon, eyebrow: 'Playing', title: 'Want to play?', body: 'Follow a club, or get signed by a manager to represent them on the pitch.', to: '/e-sports/clubs', ctaLabel: 'Browse clubs' },
-  { icon: ShieldCheckIcon, eyebrow: 'Managing', title: 'Run a club?', body: 'Pick team sheets, manage your squad and handle transfers from your own club dashboard.', to: '/e-sports/manage', ctaLabel: 'Manage your club' },
+  { icon: PlayCircleIcon, eyebrow: 'Just watching', title: 'Here for the football?', body: 'Check live standings, fixtures and stats any time, no sign-up required.', to: '/esports/standings', ctaLabel: 'See the table' },
+  { icon: UserPlusIcon, eyebrow: 'Playing', title: 'Want to play?', body: 'Follow a club, or get signed by a manager to represent them on the pitch.', to: '/esports/clubs', ctaLabel: 'Browse clubs' },
+  { icon: ShieldCheckIcon, eyebrow: 'Managing', title: 'Run a club?', body: 'Pick team sheets, manage your squad and handle transfers from your own club dashboard.', to: '/esports/manage', ctaLabel: 'Manage your club' },
 ];
 
 const FeatureCard = ({ icon: Icon, title, body, accent }: { icon: HeroIcon; title: string; body: string; accent: 'red' | 'gold' }) => (
@@ -83,7 +83,7 @@ export const ArenaLanding = () => (
             Showtime's competitive EA FC Pro Clubs league. Real clubs, real managers, a full season of fixtures, and one name on the trophy at the end of it.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink to="/e-sports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
+            <ButtonLink to="/esports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
               Enter the league
             </ButtonLink>
             <a href="#how-it-works" className={buttonClass('outline', 'lg', false, '', 'dark', 'square')}>
@@ -171,7 +171,7 @@ export const ArenaLanding = () => (
         <div className="relative max-w-xl">
           <h2 className="text-3xl font-extrabold uppercase leading-none sm:text-4xl">Ready to kick off?</h2>
           <p className="mt-3 text-white/80">Jump into the live season — standings, fixtures and every club, right now.</p>
-          <ButtonLink to="/e-sports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right" className="mt-5">
+          <ButtonLink to="/esports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right" className="mt-5">
             Enter the league
           </ButtonLink>
         </div>

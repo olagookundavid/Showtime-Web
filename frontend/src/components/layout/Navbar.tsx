@@ -63,7 +63,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
   const statsActive = isActive("/stats");
   const awardsActive = ["/totw", "/potw"].some(isActive);
   const storeActive = ["/tickets", "/store"].some(isActive);
-  const esportsActive = isActive("/e-sports");
+  const esportsActive = isActive("/esports");
 
   const openOnHover = (menu: Menu) => {
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
@@ -295,7 +295,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             </Link>
 
             <Link
-              to="/e-sports"
+              to="/esports"
               aria-current={esportsActive ? "page" : undefined}
               className={navItem(esportsActive)}
             >

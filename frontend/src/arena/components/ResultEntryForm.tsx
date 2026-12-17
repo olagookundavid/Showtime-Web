@@ -226,7 +226,7 @@ const PlayersSection = ({ club, rows, score, columns, strict }: SectionProps) =>
       {rows.length === 0 ? (
         <p className="border border-gray-200 p-4 text-sm text-gray-600 dark:border-white/10 dark:text-gray-400">
           {club.name} has no players registered, so there are no stats to enter.{' '}
-          <Link to="/e-sports/admin/clubs" className="font-bold text-sffl-red hover:underline">
+          <Link to="/esports/admin/clubs" className="font-bold text-sffl-red hover:underline">
             Add players on the Clubs page
           </Link>
           .
@@ -257,7 +257,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
   const navigate = useNavigate();
   const qc = useQueryClient();
   const reporting = mode === 'report';
-  const backTo = reporting ? '/e-sports/me/results' : '/e-sports/admin/results';
+  const backTo = reporting ? '/esports/me/results' : '/esports/admin/results';
   const played = match.status === 'completed' || match.status === 'forfeit';
   const knockout = match.stage !== 'league';
   const hadStats = reporting ? !!report && report.stats.length > 0 : played && [...form.home.players, ...form.away.players].some((p) => p.included);
@@ -378,7 +378,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['arena'] });
       toast.success('The result was cleared.');
-      navigate('/e-sports/admin/results');
+      navigate('/esports/admin/results');
     },
     onError: (err) => {
       toast.error(errorMessage(err));

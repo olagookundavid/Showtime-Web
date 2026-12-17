@@ -795,44 +795,44 @@ function App() {
                       {/* E-Sports League ("Arena") */}
                       <Route element={<ArenaRouteScope />}>
                         <Route element={<ArenaPublicLayout />}>
-                          <Route path="/e-sports" element={<ArenaLanding />} />
-                          <Route path="/e-sports/overview" element={<ArenaOverview />} />
-                          <Route path="/e-sports/matches" element={<ArenaMatches />} />
-                          <Route path="/e-sports/matches/:id" element={<ArenaMatchDetail />} />
-                          <Route path="/e-sports/standings" element={<ArenaStandings />} />
-                          <Route path="/e-sports/players" element={<ArenaPlayers />} />
-                          <Route path="/e-sports/players/:id" element={<ArenaPlayerProfile />} />
-                          <Route path="/e-sports/clubs" element={<ArenaClubs />} />
-                          <Route path="/e-sports/clubs/:slug" element={<ArenaClubProfile />} />
-                          <Route path="/e-sports/tournament" element={<ArenaTournament />} />
+                          <Route path="/esports" element={<ArenaLanding />} />
+                          <Route path="/esports/overview" element={<ArenaOverview />} />
+                          <Route path="/esports/matches" element={<ArenaMatches />} />
+                          <Route path="/esports/matches/:id" element={<ArenaMatchDetail />} />
+                          <Route path="/esports/standings" element={<ArenaStandings />} />
+                          <Route path="/esports/players" element={<ArenaPlayers />} />
+                          <Route path="/esports/players/:id" element={<ArenaPlayerProfile />} />
+                          <Route path="/esports/clubs" element={<ArenaClubs />} />
+                          <Route path="/esports/clubs/:slug" element={<ArenaClubProfile />} />
+                          <Route path="/esports/tournament" element={<ArenaTournament />} />
                         </Route>
 
                         <Route element={<ArenaMeLayout />}>
-                          <Route path="/e-sports/me" element={<RequireSignIn actionText="see your profile"><ArenaMyProfile /></RequireSignIn>} />
-                          <Route path="/e-sports/me/contracts" element={<RequireSignIn actionText="see your contract offers"><ArenaMyContracts /></RequireSignIn>} />
-                          <Route path="/e-sports/me/results" element={<RequireSignIn actionText="report your results"><ArenaMyResults /></RequireSignIn>} />
-                          <Route path="/e-sports/me/results/:matchId" element={<RequireSignIn actionText="report a result"><ArenaMyResultReport /></RequireSignIn>} />
+                          <Route path="/esports/me" element={<RequireSignIn actionText="see your profile"><ArenaMyProfile /></RequireSignIn>} />
+                          <Route path="/esports/me/contracts" element={<RequireSignIn actionText="see your contract offers"><ArenaMyContracts /></RequireSignIn>} />
+                          <Route path="/esports/me/results" element={<RequireSignIn actionText="report your results"><ArenaMyResults /></RequireSignIn>} />
+                          <Route path="/esports/me/results/:matchId" element={<RequireSignIn actionText="report a result"><ArenaMyResultReport /></RequireSignIn>} />
                         </Route>
 
                         <Route element={<ArenaManageLayout />}>
-                          <Route path="/e-sports/manage" element={<RequireManager><ArenaManageClub /></RequireManager>} />
-                          <Route path="/e-sports/manage/transfers" element={<RequireManager><ArenaManageTransfers /></RequireManager>} />
-                          <Route path="/e-sports/manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
+                          <Route path="/esports/manage" element={<RequireManager><ArenaManageClub /></RequireManager>} />
+                          <Route path="/esports/manage/transfers" element={<RequireManager><ArenaManageTransfers /></RequireManager>} />
+                          <Route path="/esports/manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
                         </Route>
 
                         <Route element={<ArenaAdminLayout />}>
-                          <Route path="/e-sports/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
-                          <Route path="/e-sports/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
-                          <Route path="/e-sports/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
-                          <Route path="/e-sports/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
-                          <Route path="/e-sports/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
-                          <Route path="/e-sports/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
-                          <Route path="/e-sports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
-                          <Route path="/e-sports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
-                          <Route path="/e-sports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
+                          <Route path="/esports/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
+                          <Route path="/esports/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
+                          <Route path="/esports/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
+                          <Route path="/esports/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
+                          <Route path="/esports/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
+                          <Route path="/esports/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
+                          <Route path="/esports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
+                          <Route path="/esports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
+                          <Route path="/esports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
                         </Route>
 
-                        <Route path="/e-sports/*" element={<Navigate to="/e-sports" replace />} />
+                        <Route path="/esports/*" element={<Navigate to="/esports" replace />} />
                       </Route>
 
                       <Route path="/sitemap" element={<Sitemap />} />

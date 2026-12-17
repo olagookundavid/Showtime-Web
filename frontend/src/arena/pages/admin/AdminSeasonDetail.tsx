@@ -161,7 +161,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        <ArenaPageIntro title="Season" subtitle="Loading the season." back={{ to: '/e-sports/admin/seasons', label: 'Seasons' }} />
+        <ArenaPageIntro title="Season" subtitle="Loading the season." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
         <Spinner label="Loading season" />
       </div>
     );
@@ -170,7 +170,7 @@ export const ArenaAdminSeasonDetail = () => {
   if (error || !season) {
     return (
       <div className="flex flex-col gap-6">
-        <ArenaPageIntro title="Season" subtitle="This season could not be opened." back={{ to: '/e-sports/admin/seasons', label: 'Seasons' }} />
+        <ArenaPageIntro title="Season" subtitle="This season could not be opened." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
         <Reveal>
           <Panel title="Something went wrong">
             <EmptyState
@@ -182,7 +182,7 @@ export const ArenaAdminSeasonDetail = () => {
                   <Button shape="square" variant="outline" onClick={() => refetch()}>
                     Try again
                   </Button>
-                  <ButtonLink shape="square" to="/e-sports/admin/seasons">All seasons</ButtonLink>
+                  <ButtonLink shape="square" to="/esports/admin/seasons">All seasons</ButtonLink>
                 </div>
               }
             />
@@ -208,7 +208,7 @@ export const ArenaAdminSeasonDetail = () => {
       <ArenaPageIntro
         title={season.name}
         subtitle="Set up this season's divisions, clubs and fixtures, and move it through its stages."
-        back={{ to: '/e-sports/admin/seasons', label: 'Seasons' }}
+        back={{ to: '/esports/admin/seasons', label: 'Seasons' }}
         actions={
           !completed && (
             <Button shape="square" icon={PlusIcon} onClick={() => setAddingDivision(true)}>
