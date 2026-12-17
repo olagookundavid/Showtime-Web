@@ -228,7 +228,7 @@ export const LatestMatchesCarousel = () => {
 
   if (isLoading) {
     return (
-      <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black h-21 flex items-center justify-center">
+      <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black h-16.75 flex items-center justify-center">
         <Loader />
       </div>
     );
@@ -241,19 +241,19 @@ export const LatestMatchesCarousel = () => {
   return (
     <div className="w-full bg-sffl-navy border-b border-white/10 dark:bg-black relative select-none">
       <div className="max-w-shell mx-auto relative px-1 sm:px-4 flex flex-col justify-center">
-        <div className="relative flex items-center h-19.5 sm:h-21 w-full">
+        <div className="relative flex items-center h-15.5 sm:h-16.75 w-full">
           {/* Left Arrow */}
           <button
             type="button"
             onClick={scrollLeft}
-            className={`group/arrow flex absolute left-0 top-1/2 -translate-y-1/2 z-20 w-11 h-11 items-center justify-center cursor-pointer transition-opacity duration-200 ${
+            className={`group/arrow flex absolute left-0 top-1/2 -translate-y-1/2 z-20 w-8.75 h-8.75 items-center justify-center cursor-pointer transition-opacity duration-200 ${
               canScrollLeft ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
             aria-label="Scroll left"
           >
-            <span className="bg-sffl-navy/95 dark:bg-gray-800/95 group-hover/arrow:bg-sffl-red text-white p-1.5 rounded-full shadow-lg border border-white/20 transition-all duration-200 group-hover/arrow:scale-110 group-active/arrow:scale-95">
+            <span className="bg-sffl-navy/95 dark:bg-gray-800/95 group-hover/arrow:bg-sffl-red text-white p-1.25 rounded-full shadow-lg border border-white/20 transition-all duration-200 group-hover/arrow:scale-110 group-active/arrow:scale-95">
               <ChevronLeftIcon
-                className="w-3 h-3"
+                className="w-2.5 h-2.5"
                 strokeWidth={2.5}
                 aria-hidden="true"
               />
@@ -271,7 +271,7 @@ export const LatestMatchesCarousel = () => {
             onMouseLeave={handleMouseUpOrLeave}
             onMouseUp={handleMouseUpOrLeave}
             onClickCapture={handleClickCapture}
-            className="flex overflow-x-auto gap-3 py-1.5 px-6 sm:px-12 md:px-15 no-scrollbar w-full h-full items-center touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
+            className="flex overflow-x-auto gap-2.5 py-1.25 px-4.75 sm:px-9.5 md:px-12 no-scrollbar w-full h-full items-center touch-pan-x overscroll-x-contain cursor-grab active:cursor-grabbing select-none"
             style={{
               WebkitOverflowScrolling: "touch",
               scrollbarWidth: "none",
@@ -300,17 +300,17 @@ export const LatestMatchesCarousel = () => {
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className={`flex-none w-48 sm:w-51 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2.25 transition-all duration-300 cursor-pointer group ${isLive || isBye ? "h-16.5" : "h-18.75 sm:h-19.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
+                  className={`flex-none w-35 sm:w-37.5 rounded-md px-2.5 py-1.25 flex items-center justify-between gap-1.75 transition-all duration-300 cursor-pointer group ${isLive || isBye ? "h-13.25" : "h-15 sm:h-15.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
                 >
-                  <div className="flex flex-col justify-center gap-0.75 flex-1 min-w-0">
+                  <div className="flex flex-col justify-center gap-0.5 flex-1 min-w-0">
                     {/* Matches the REC header's height so the team rows line up with their records */}
                     {(isFinished || (!isLive && !isBye)) && (
-                      <div className="h-3.75" aria-hidden="true" />
+                      <div className="h-3" aria-hidden="true" />
                     )}
                     {/* Home Team */}
-                    <div className="flex items-center gap-1.5 min-w-0 h-5.25 sm:h-5.625">
+                    <div className="flex items-center gap-1.25 min-w-0 h-4.25 sm:h-4.5">
                       {!match.home_team?.id && isBye ? (
-                        <span className="font-bold text-[15px] text-gray-400 italic uppercase truncate">
+                        <span className="font-bold text-[12px] text-gray-400 italic uppercase truncate">
                           BYE
                         </span>
                       ) : (
@@ -323,22 +323,22 @@ export const LatestMatchesCarousel = () => {
                                 match.home_team.name
                               }
                               draggable={false}
-                              className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 object-contain shrink-0 pointer-events-none select-none"
+                              className="w-3.5 h-3.5 sm:w-4.25 sm:h-4.25 object-contain shrink-0 pointer-events-none select-none"
                             />
                           ) : (
-                            <span className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 bg-white/10 rounded flex items-center justify-center text-[12px] text-gray-400 shrink-0">
+                            <span className="w-3.5 h-3.5 sm:w-4.25 sm:h-4.25 bg-white/10 rounded flex items-center justify-center text-[9.5px] text-gray-400 shrink-0">
                               T1
                             </span>
                           )}
                           <span
-                            className="font-bold text-[15px] sm:text-[16.5px] text-white truncate leading-none flex-1 min-w-0"
+                            className="font-bold text-[12px] sm:text-[13.25px] text-white truncate leading-none flex-1 min-w-0"
                             title={match.home_team?.name}
                           >
                             {match.home_team?.short_name ||
                               match.home_team?.name}
                           </span>
                           {(isLive || isBye) && homeRecord && (
-                            <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
+                            <span className="text-[10.75px] sm:text-[12px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {homeRecord}
                             </span>
                           )}
@@ -346,9 +346,9 @@ export const LatestMatchesCarousel = () => {
                       )}
                     </div>
                     {/* Away Team */}
-                    <div className="flex items-center gap-1.5 min-w-0 h-5.25 sm:h-5.625">
+                    <div className="flex items-center gap-1.25 min-w-0 h-4.25 sm:h-4.5">
                       {!match.away_team?.id && isBye ? (
-                        <span className="font-bold text-[15px] text-gray-400 italic uppercase truncate">
+                        <span className="font-bold text-[12px] text-gray-400 italic uppercase truncate">
                           BYE
                         </span>
                       ) : (
@@ -361,22 +361,22 @@ export const LatestMatchesCarousel = () => {
                                 match.away_team.name
                               }
                               draggable={false}
-                              className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 object-contain shrink-0 pointer-events-none select-none"
+                              className="w-3.5 h-3.5 sm:w-4.25 sm:h-4.25 object-contain shrink-0 pointer-events-none select-none"
                             />
                           ) : (
-                            <span className="w-4.5 h-4.5 sm:w-5.25 sm:h-5.25 bg-white/10 rounded flex items-center justify-center text-[12px] text-gray-400 shrink-0">
+                            <span className="w-3.5 h-3.5 sm:w-4.25 sm:h-4.25 bg-white/10 rounded flex items-center justify-center text-[9.5px] text-gray-400 shrink-0">
                               T2
                             </span>
                           )}
                           <span
-                            className="font-bold text-[15px] sm:text-[16.5px] text-white truncate leading-none flex-1 min-w-0"
+                            className="font-bold text-[12px] sm:text-[13.25px] text-white truncate leading-none flex-1 min-w-0"
                             title={match.away_team?.name}
                           >
                             {match.away_team?.short_name ||
                               match.away_team?.name}
                           </span>
                           {(isLive || isBye) && awayRecord && (
-                            <span className="text-[13.5px] sm:text-[15px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
+                            <span className="text-[10.75px] sm:text-[12px] font-semibold text-gray-400 tabular-nums shrink-0 leading-none">
                               {awayRecord}
                             </span>
                           )}
@@ -386,56 +386,56 @@ export const LatestMatchesCarousel = () => {
                   </div>
                   {/* Action / Status / Score Column */}
                   {isFinished ? (
-                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 gap-0.75">
-                      <div className="flex items-center justify-end gap-2 h-3.75">
-                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-gray-400 w-7 text-center">
+                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.25 sm:pl-1.75 gap-0.5">
+                      <div className="flex items-center justify-end gap-1.5 h-3">
+                        <span className="text-[7.25px] sm:text-[7.5px] font-black uppercase text-gray-400 w-5.5 text-center">
                           REC
                         </span>
-                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-sffl-red w-8 text-center">
+                        <span className="text-[7.25px] sm:text-[7.5px] font-black uppercase text-sffl-red w-6.5 text-center">
                           RES
                         </span>
                       </div>
-                      <div className="flex items-center justify-end gap-2 h-5.25 sm:h-5.625">
-                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                      <div className="flex items-center justify-end gap-1.5 h-4.25 sm:h-4.5">
+                        <span className="text-[8.5px] sm:text-[8.75px] font-bold text-gray-400 tabular-nums w-5.5 text-center">
                           {homeRecord || "—"}
                         </span>
-                        <span className="w-8 h-5.25 sm:h-5.625 rounded bg-sffl-red flex items-center justify-center font-black text-[13.5px] sm:text-[15px] text-white tabular-nums leading-none">
+                        <span className="w-6.5 h-4.25 sm:h-4.5 rounded bg-sffl-red flex items-center justify-center font-black text-[10.75px] sm:text-[12px] text-white tabular-nums leading-none">
                           {match.home_score ?? 0}
                         </span>
                       </div>
-                      <div className="flex items-center justify-end gap-2 h-5.25 sm:h-5.625">
-                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                      <div className="flex items-center justify-end gap-1.5 h-4.25 sm:h-4.5">
+                        <span className="text-[8.5px] sm:text-[8.75px] font-bold text-gray-400 tabular-nums w-5.5 text-center">
                           {awayRecord || "—"}
                         </span>
-                        <span className="w-8 h-5.25 sm:h-5.625 rounded bg-sffl-red flex items-center justify-center font-black text-[13.5px] sm:text-[15px] text-white tabular-nums leading-none">
+                        <span className="w-6.5 h-4.25 sm:h-4.5 rounded bg-sffl-red flex items-center justify-center font-black text-[10.75px] sm:text-[12px] text-white tabular-nums leading-none">
                           {match.away_score ?? 0}
                         </span>
                       </div>
                     </div>
                   ) : isLive ? (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-8.25 sm:min-w-9.75">
-                      <span className="bg-sffl-red text-white text-[13.5px] font-black uppercase px-1.5 py-0.75 rounded animate-pulse">
+                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.25 sm:pl-1.75 text-center min-w-6.5 sm:min-w-7.75">
+                      <span className="bg-sffl-red text-white text-[10.75px] font-black uppercase px-1.25 py-0.5 rounded animate-pulse">
                         LIVE
                       </span>
                     </div>
                   ) : isBye ? (
-                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 text-center min-w-8.25 sm:min-w-9.75">
-                      <span className="text-[13.5px] font-black text-emerald-400 uppercase">
+                    <div className="flex flex-col items-center justify-center shrink-0 border-l border-white/10 pl-1.25 sm:pl-1.75 text-center min-w-6.5 sm:min-w-7.75">
+                      <span className="text-[10.75px] font-black text-emerald-400 uppercase">
                         BYE
                       </span>
                     </div>
                   ) : (
-                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.5 sm:pl-2.25 gap-0.75">
-                      <div className="flex items-center justify-start gap-2 h-3.75">
-                        <span className="text-[9px] sm:text-[9.5px] font-black uppercase text-gray-400 w-7 text-center">
+                    <div className="flex flex-col shrink-0 border-l border-white/10 pl-1.25 sm:pl-1.75 gap-0.5">
+                      <div className="flex items-center justify-start gap-1.5 h-3">
+                        <span className="text-[7.25px] sm:text-[7.5px] font-black uppercase text-gray-400 w-5.5 text-center">
                           REC
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 h-5.25 sm:h-5.625">
-                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                      <div className="flex items-center justify-between gap-1.5 h-4.25 sm:h-4.5">
+                        <span className="text-[8.5px] sm:text-[8.75px] font-bold text-gray-400 tabular-nums w-5.5 text-center">
                           {homeRecord || "—"}
                         </span>
-                        <span className="text-[13px] sm:text-[14px] font-bold text-gray-300 whitespace-nowrap">
+                        <span className="text-[10.5px] sm:text-[11.25px] font-bold text-gray-300 whitespace-nowrap">
                           {match.date
                             ? new Date(match.date).toLocaleDateString(undefined, {
                                 month: "short",
@@ -444,13 +444,13 @@ export const LatestMatchesCarousel = () => {
                             : ""}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 h-5.25 sm:h-5.625">
-                        <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-400 tabular-nums w-7 text-center">
+                      <div className="flex items-center justify-between gap-1.5 h-4.25 sm:h-4.5">
+                        <span className="text-[8.5px] sm:text-[8.75px] font-bold text-gray-400 tabular-nums w-5.5 text-center">
                           {awayRecord || "—"}
                         </span>
                         {match.start_time &&
                           formatMatchTime(match.start_time) !== "TBD" && (
-                            <span className="text-[11px] sm:text-[11.5px] font-medium text-gray-400 whitespace-nowrap">
+                            <span className="text-[8.75px] sm:text-[9.25px] font-medium text-gray-400 whitespace-nowrap">
                               {formatMatchTime(match.start_time)}
                             </span>
                           )}
@@ -466,14 +466,14 @@ export const LatestMatchesCarousel = () => {
           <button
             type="button"
             onClick={scrollRight}
-            className={`group/arrow flex absolute right-0 top-1/2 -translate-y-1/2 z-20 w-11 h-11 items-center justify-center cursor-pointer transition-opacity duration-200 ${
+            className={`group/arrow flex absolute right-0 top-1/2 -translate-y-1/2 z-20 w-8.75 h-8.75 items-center justify-center cursor-pointer transition-opacity duration-200 ${
               canScrollRight ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
             aria-label="Scroll right"
           >
-            <span className="bg-sffl-navy/95 dark:bg-gray-800/95 group-hover/arrow:bg-sffl-red text-white p-1.5 rounded-full shadow-lg border border-white/20 transition-all duration-200 group-hover/arrow:scale-110 group-active/arrow:scale-95">
+            <span className="bg-sffl-navy/95 dark:bg-gray-800/95 group-hover/arrow:bg-sffl-red text-white p-1.25 rounded-full shadow-lg border border-white/20 transition-all duration-200 group-hover/arrow:scale-110 group-active/arrow:scale-95">
               <ChevronRightIcon
-                className="w-3 h-3"
+                className="w-2.5 h-2.5"
                 strokeWidth={2.5}
                 aria-hidden="true"
               />
