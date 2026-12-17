@@ -103,7 +103,9 @@ export const LatestMatchesCarousel = () => {
   const { matches, isLoading } = useHeaderMatches();
   const competitionIds = useMemo(
     () =>
-      [...new Set(matches.map((m) => m.competition?.id).filter(Boolean))] as string[],
+      [
+        ...new Set(matches.map((m) => m.competition?.id).filter(Boolean)),
+      ] as string[],
     [matches],
   );
   const standingsByCompetition = useStandingsByCompetition(competitionIds);
@@ -300,7 +302,7 @@ export const LatestMatchesCarousel = () => {
                   key={match.id}
                   to={`/matches/${match.id}`}
                   draggable={false}
-                  className={`flex-none w-35 sm:w-37.5 rounded-md px-2.5 py-1.25 flex items-center justify-between gap-1.75 transition-all duration-300 cursor-pointer group ${isLive || isBye ? "h-13.25" : "h-15 sm:h-15.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
+                  className={`flex-none w-40 rounded-md px-2.5 py-1.25 flex items-center justify-between gap-1.75 transition-all duration-300 cursor-pointer group ${isLive || isBye ? "h-13.25" : "h-15 sm:h-15.5"} bg-white/5 dark:bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 select-none`}
                 >
                   <div className="flex flex-col justify-center gap-0.5 flex-1 min-w-0">
                     {/* Matches the REC header's height so the team rows line up with their records */}
@@ -437,10 +439,13 @@ export const LatestMatchesCarousel = () => {
                         </span>
                         <span className="text-[10.5px] sm:text-[11.25px] font-bold text-gray-300 whitespace-nowrap">
                           {match.date
-                            ? new Date(match.date).toLocaleDateString(undefined, {
-                                month: "short",
-                                day: "numeric",
-                              })
+                            ? new Date(match.date).toLocaleDateString(
+                                undefined,
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                },
+                              )
                             : ""}
                         </span>
                       </div>
