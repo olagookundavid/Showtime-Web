@@ -1,22 +1,5 @@
 {
-    "redirects": [
-        {
-            "source": "/",
-            "has": [{ "type": "host", "value": "arena-lime-pi\\.vercel\\.app" }],
-            "destination": "/arena/",
-            "permanent": false
-        }
-    ],
     "rewrites": [
-        {
-            "source": "/arena/:path*",
-            "has": [{ "type": "host", "value": "(www\\.)?showtimeflag\\.football|showtime-web-omega\\.vercel\\.app" }],
-            "destination": "https://arena-lime-pi.vercel.app/arena/:path*"
-        },
-        {
-            "source": "/arena/:path*",
-            "destination": "/arena/index.html"
-        },
         {
             "source": "/(.*)",
             "destination": "/index.html"

@@ -59,6 +59,12 @@ export type FeatureKey =
   | "arena_results"
   | "arena_transfers";
 
+/** Every feature that gates the E-Sports League's organiser ("Admin") tier. */
+export const ARENA_FEATURES: FeatureKey[] = ["arena_seasons", "arena_clubs", "arena_results", "arena_transfers"];
+
+/** Holds at least one Arena organiser feature, i.e. may open the Esports Admin dashboard. */
+export const canOpenArenaAdmin = (canView: (feature: FeatureKey) => boolean) => ARENA_FEATURES.some(canView);
+
 type AccessUser = Pick<User, "role" | "permissions"> | null | undefined;
 
 /** A user's access to one feature. app_admin is the superuser: full on everything. */

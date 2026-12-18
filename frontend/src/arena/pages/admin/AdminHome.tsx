@@ -13,7 +13,7 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
-import { Button, ButtonLink, Spinner } from '../../../components';
+import { Button, ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
@@ -44,11 +44,11 @@ const pickCurrent = (seasons: ArenaSeason[]): ArenaSeason | undefined => {
 };
 
 const QUICK_LINKS: { to: string; label: string; description: string; icon: ComponentType<{ className?: string }>; feature: 'arena_seasons' | 'arena_clubs' | 'arena_results' | 'arena_transfers' }[] = [
-  { to: '/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
-  { to: '/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
-  { to: '/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
-  { to: '/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
-  { to: '/admin/transfers', label: 'Transfers', description: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
+  { to: '/esports/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
+  { to: '/esports/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
+  { to: '/esports/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
+  { to: '/esports/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
+  { to: '/esports/admin/transfers', label: 'Transfers', description: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
 ];
 
 export const ArenaAdminHome = () => {
@@ -96,14 +96,14 @@ export const ArenaAdminHome = () => {
       return (matchQueries[i]?.data?.matches ?? []).some((m) => m.stage === 'league');
     });
 
-  const seasonPath = season ? `/admin/seasons/${season.id}` : '/admin/seasons';
+  const seasonPath = season ? `/esports/admin/seasons/${season.id}` : '/esports/admin/seasons';
   const steps: Step[] = season
     ? [
         {
           title: 'Create a season',
           description: `${season.name} exists.`,
           done: true,
-          actions: [{ to: '/admin/seasons', label: 'All seasons' }],
+          actions: [{ to: '/esports/admin/seasons', label: 'All seasons' }],
         },
         {
           title: 'Add divisions',
@@ -115,7 +115,7 @@ export const ArenaAdminHome = () => {
           title: 'Register clubs and put them in divisions',
           description: `${registered !== undefined ? `${registered} registered, ` : ''}${placed} in divisions. You need at least 2 clubs in a division.`,
           done: placed >= 2,
-          actions: [...(canClubs ? [{ to: '/admin/clubs', label: 'Register clubs' }] : []), { to: seasonPath, label: 'Choose division clubs' }],
+          actions: [...(canClubs ? [{ to: '/esports/admin/clubs', label: 'Register clubs' }] : []), { to: seasonPath, label: 'Choose division clubs' }],
         },
         {
           title: 'Make fixtures',
@@ -141,6 +141,8 @@ export const ArenaAdminHome = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <DashboardPageHeader title="Dashboard" subtitle="What needs doing this season." />
+
       {canSeasons && season && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-600 dark:text-gray-400">Follow the checklist to get a season running, then jump to anything you look after.</p>
@@ -156,7 +158,7 @@ export const ArenaAdminHome = () => {
             <ClipboardDocumentCheckIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             {pendingReports === 1 ? '1 score reported by a club is waiting for you to confirm.' : `${pendingReports} scores reported by clubs are waiting for you to confirm.`}
           </p>
-          <ButtonLink shape="square" variant="info" size="sm" to="/admin/results">
+          <ButtonLink shape="square" variant="info" size="sm" to="/esports/admin/results">
             Review reports
           </ButtonLink>
         </div>
@@ -193,7 +195,7 @@ export const ArenaAdminHome = () => {
               title="No season yet"
               description="A season holds your divisions, clubs and fixtures. Create the first one and this page will walk you through the rest."
               action={
-                <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
+                <ButtonLink shape="square" to="/esports/admin/seasons" icon={PlusIcon}>
                   Create the first season
                 </ButtonLink>
               }
@@ -242,7 +244,7 @@ export const ArenaAdminHome = () => {
                   title={`${season.name} is finished`}
                   description="Its tables and results are final. Create the next season when you are ready to start again."
                   action={
-                    <ButtonLink shape="square" to="/admin/seasons" icon={PlusIcon}>
+                    <ButtonLink shape="square" to="/esports/admin/seasons" icon={PlusIcon}>
                       Create the next season
                     </ButtonLink>
                   }

@@ -13,7 +13,7 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DataTable, RowActions, Select, type Column } from '../../../components';
+import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, RowActions, Select, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaPlayer } from '../../../types';
 import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
@@ -76,7 +76,7 @@ export const ArenaAdminPlayers = () => {
         accessor: 'gamertag',
         sortable: true,
         cell: (p) => (
-          <Link to={`/players/${p.id}`} className="flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/esports/players/${p.id}`} className="flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white">
             <span className="max-w-56 truncate">{p.gamertag}</span>
           </Link>
         ),
@@ -91,7 +91,7 @@ export const ArenaAdminPlayers = () => {
         cell: (p) =>
           p.club_id ? (
             <span className="block max-w-56 truncate">
-              <Link to={`/admin/clubs/${p.club_id}`} className="font-semibold hover:underline">
+              <Link to={`/esports/admin/clubs/${p.club_id}`} className="font-semibold hover:underline">
                 {p.club_name}
               </Link>
               {p.shirt_number ? <span className="text-gray-500 dark:text-gray-400"> &middot; #{p.shirt_number}</span> : null}
@@ -113,7 +113,7 @@ export const ArenaAdminPlayers = () => {
           <RowActions
             label={`Actions for ${p.gamertag}`}
             actions={[
-              { label: 'Open profile', icon: EyeIcon, onSelect: () => navigate(`/players/${p.id}`) },
+              { label: 'Open profile', icon: EyeIcon, onSelect: () => navigate(`/esports/players/${p.id}`) },
               { label: 'Edit details', icon: PencilSquareIcon, onSelect: () => setDialog({ kind: 'form', player: p }) },
               p.user_id
                 ? { label: 'Unlink account', icon: LinkSlashIcon, onSelect: () => setPending({ kind: 'unlink', player: p }) }
@@ -192,10 +192,7 @@ export const ArenaAdminPlayers = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600 dark:text-gray-400">Everyone who plays in Arena: their details, club and linked account.</p>
-        {addButton}
-      </div>
+      <DashboardPageHeader title="Players" subtitle="Players and their registrations." actions={addButton} />
 
       {!isLoading && !filtered && rows.length === 0 ? (
         <Reveal>

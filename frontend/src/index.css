@@ -217,10 +217,9 @@ body:has([role="dialog"]) nav.fixed.bottom-0 {
   --max-width-page: 76rem; /* 1216px — a touch wider than 6xl, still narrower
                                  than the shell so the letterbox stays visible. */
 
-  /* Chrome width — used by Navbar/Footer. Slightly wider than --max-width-page
-       so the header and footer extend past the content edges (Amazon-style
-       letterbox effect — visually frames the narrower body). */
-  --max-width-shell: 80rem; /* 1280px (Tailwind's 7xl) */
+  /* Chrome width — used by Navbar/Footer, and now also by Layout's <main>,
+       so the header, footer and page content all share one width. */
+  --max-width-shell: 96rem; /* 1536px (Tailwind's 2xl) */
 }
 
 @custom-variant dark (&:where(.dark, .dark *));

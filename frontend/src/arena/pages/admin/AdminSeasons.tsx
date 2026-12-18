@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowTopRightOnSquareIcon, PencilSquareIcon, PlusIcon, TrophyIcon } from '@heroicons/react/24/outline';
-import { Button, DataTable, RowActions, type Column } from '../../../components';
+import { Button, DashboardPageHeader, DataTable, RowActions, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
 import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
@@ -28,7 +28,7 @@ export const ArenaAdminSeasons = () => {
         accessor: 'name',
         sortable: true,
         cell: (s) => (
-          <Link to={`/admin/seasons/${s.id}`} className="font-bold text-sffl-red hover:underline">
+          <Link to={`/esports/admin/seasons/${s.id}`} className="font-bold text-sffl-red hover:underline">
             {s.name}
           </Link>
         ),
@@ -48,7 +48,7 @@ export const ArenaAdminSeasons = () => {
           <RowActions
             label={`Actions for ${s.name}`}
             actions={[
-              { label: 'Open', icon: ArrowTopRightOnSquareIcon, onSelect: () => navigate(`/admin/seasons/${s.id}`) },
+              { label: 'Open', icon: ArrowTopRightOnSquareIcon, onSelect: () => navigate(`/esports/admin/seasons/${s.id}`) },
               { label: 'Edit', icon: PencilSquareIcon, onSelect: () => setEditing(s) },
             ]}
           />
@@ -60,12 +60,15 @@ export const ArenaAdminSeasons = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600 dark:text-gray-400">Create a season, then open it to add divisions, put clubs in them and make the fixtures.</p>
-        <Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>
-          New season
-        </Button>
-      </div>
+      <DashboardPageHeader
+        title="Seasons"
+        subtitle="Seasons, divisions, fixtures and playoffs."
+        actions={
+          <Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>
+            New season
+          </Button>
+        }
+      />
 
       <Reveal>
         <Panel title="All seasons" flush>
@@ -101,7 +104,7 @@ export const ArenaAdminSeasons = () => {
         <SeasonFormModal
           suggestedNumber={nextNumber}
           onClose={() => setCreating(false)}
-          onSaved={(s) => navigate(`/admin/seasons/${s.id}`)}
+          onSaved={(s) => navigate(`/esports/admin/seasons/${s.id}`)}
         />
       )}
       {editing && <SeasonFormModal season={editing} onClose={() => setEditing(null)} />}

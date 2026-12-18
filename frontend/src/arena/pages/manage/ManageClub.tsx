@@ -72,7 +72,7 @@ export const ArenaManageClub = () => {
         cell: (p) => (
           <span className="flex min-w-0 items-center gap-3">
             <PlayerFace name={p.gamertag} src={p.avatar_url} size="sm" />
-            <Link to={`/players/${p.id}`} className="truncate font-bold text-sffl-navy hover:underline dark:text-white">
+            <Link to={`/esports/players/${p.id}`} className="truncate font-bold text-sffl-navy hover:underline dark:text-white">
               {p.gamertag}
             </Link>
           </span>
@@ -116,7 +116,7 @@ export const ArenaManageClub = () => {
       key: 'squad',
       icon: UserGroupIcon,
       text: 'Your squad is empty. You need at least one player to field a team.',
-      to: '/manage/transfers?tab=free',
+      to: '/esports/manage/transfers?tab=free',
       label: 'Sign players',
     });
   }
@@ -125,7 +125,7 @@ export const ArenaManageClub = () => {
       key: 'releases',
       icon: DocumentTextIcon,
       text: `${pendingReleases} ${pendingReleases === 1 ? 'club wants' : 'clubs want'} to sign one of your players and ${pendingReleases === 1 ? 'is' : 'are'} waiting for your answer.`,
-      to: '/manage/transfers?tab=requests',
+      to: '/esports/manage/transfers?tab=requests',
       label: 'Answer requests',
     });
   }
@@ -134,7 +134,7 @@ export const ArenaManageClub = () => {
       key: 'sheet',
       icon: ClipboardDocumentListIcon,
       text: `Your team sheet for ${opponent?.name ?? 'your next match'} on ${formatMatchDate(nextMatch.kickoff_at)} hasn't been submitted.`,
-      to: `/manage/teamsheets?match=${nextMatch.id}`,
+      to: `/esports/manage/teamsheets?match=${nextMatch.id}`,
       label: 'Pick your XI',
     });
   }
@@ -145,7 +145,7 @@ export const ArenaManageClub = () => {
       key: 'results',
       icon: ClipboardDocumentCheckIcon,
       text: `${toReport} ${toReport === 1 ? 'match has' : 'matches have'} kicked off and still ${toReport === 1 ? 'needs' : 'need'} a result from you.`,
-      to: '/me/results',
+      to: '/esports/me/results',
       label: 'Report results',
     });
   }
@@ -164,7 +164,7 @@ export const ArenaManageClub = () => {
               Manager: <span className="font-bold text-sffl-navy dark:text-white">{club.manager_name || 'You'}</span>
             </p>
           </div>
-          <ButtonLink shape="square" to="/manage/teamsheets" icon={ClipboardDocumentListIcon}>
+          <ButtonLink shape="square" to="/esports/manage/teamsheets" icon={ClipboardDocumentListIcon}>
             Pick team sheet
           </ButtonLink>
         </section>
@@ -222,7 +222,7 @@ export const ArenaManageClub = () => {
               title="No players in your squad yet"
               description="Players join your squad when they sign a contract you've offered. Free agents are the quickest way to start."
               action={
-                <ButtonLink shape="square" to="/manage/transfers?tab=free" icon={ArrowsRightLeftIcon}>
+                <ButtonLink shape="square" to="/esports/manage/transfers?tab=free" icon={ArrowsRightLeftIcon}>
                   Find players to sign
                 </ButtonLink>
               }
@@ -241,7 +241,7 @@ export const ArenaManageClub = () => {
       </Reveal>
 
       <Reveal>
-        <Panel title="Next fixtures" link={{ to: '/matches', label: 'All matches' }} flush={fixtures.length > 0}>
+        <Panel title="Next fixtures" link={{ to: '/esports/matches', label: 'All matches' }} flush={fixtures.length > 0}>
           {fixturesQ.isLoading ? (
             <Spinner size="sm" className="py-3" label="Loading fixtures" />
           ) : fixtures.length === 0 ? (

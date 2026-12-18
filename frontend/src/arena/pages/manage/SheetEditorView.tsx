@@ -238,7 +238,7 @@ export const SheetEditorView = ({ editor, clubId, onDirtyChange }: SheetEditorVi
       {roster.length === 0 && !readOnly && (
         <Callout tone="warning" icon={ExclamationTriangleIcon} title="Your squad is empty">
           You have no players yet, so there is nobody to pick.{' '}
-          <Link to="/manage/transfers?tab=free" className="font-bold underline">
+          <Link to="/esports/manage/transfers?tab=free" className="font-bold underline">
             Sign players
           </Link>
         </Callout>

@@ -1,7 +1,7 @@
-export { ArenaShell } from './ArenaShell';
+export { ArenaRouteScope } from './ArenaRouteScope';
 export { ArenaPublicLayout } from './ArenaPublicLayout';
 export { ArenaMeLayout } from './ArenaMeLayout';
 export { ArenaManageLayout } from './ArenaManageLayout';
-export { ArenaAdminLayout } from './ArenaAdminLayout';
-export { arenaBottomNav, arenaFullNavFor, arenaPrimaryLinksFor, arenaMeNavFor, arenaManageNavFor, arenaAdminNavFor, ARENA_PUBLIC_NAV } from './arenaNav';
-export type { ArenaNavItem } from './arenaNav';
+export { EsportsAdminLayout } from './EsportsAdminLayout';
+export { arenaPublicNavFor, arenaMeNavFor, arenaManageNavFor, arenaAdminNavFor, esportsAdminSectionsFor, esportsAdminBottomNavFor } from './esportsNav';
+export type { ArenaNavItem } from './esportsNav';

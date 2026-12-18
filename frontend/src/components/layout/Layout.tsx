@@ -8,7 +8,8 @@ import {
   LatestMatchesCarousel,
   LatestMatchesInfoStrip,
 } from "./LatestMatchesCarousel";
-import { useHideOnScrollDown, useScrollLock } from "../../hooks";
+import { useHideOnScrollDown, usePermissions, useScrollLock } from "../../hooks";
+import { canOpenArenaAdmin } from "../../config/featureAccess";
 import { CompleteProfileModal } from "../auth";
 import { PrivacyPolicyUpdateModal } from "../legal";
 import { portalLinkFor, type PortalKind } from "./portalLink";
@@ -20,7 +21,7 @@ import {
   ShoppingBagIcon,
   NewspaperIcon,
   StarIcon,
-  LightBulbIcon,
+  // LightBulbIcon, // only used by Predict, taken out for now
   QuestionMarkCircleIcon,
   ChevronRightIcon,
   ChevronLeftIcon,
@@ -36,6 +37,9 @@ import {
   UserGroupIcon,
   ChartPieIcon,
   TrophyIcon,
+  CpuChipIcon,
+  Cog6ToothIcon,
+  DocumentTextIcon,
   UserCircleIcon,
   ClipboardDocumentListIcon,
   WalletIcon,
@@ -70,6 +74,8 @@ export const Layout = () => {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const { isAuthenticated, user, logout } = useAuth();
   const portal = portalLinkFor(user);
+  const { canView } = usePermissions();
+  const canArenaAdmin = canOpenArenaAdmin(canView);
   const { count: cartCount } = useCart();
   const location = useLocation();
   // Folds away while reading down the page. It also folds while a dialog is
@@ -80,6 +86,10 @@ export const Layout = () => {
     location.pathname === "/store" || location.pathname.startsWith("/store/");
   // About's hero sits flush under the navbar's red line, so it also skips the strip.
   const isAboutPage = location.pathname.startsWith("/about/");
+  // E-Sports League has its own section hero and scores, so the SFFL strip is noise there.
+  const isEsportsPage =
+    location.pathname === "/esports" ||
+    location.pathname.startsWith("/esports/");
 
   // The sticky chrome's height, published as a CSS variable so dialogs can
   // open below it instead of being cut off by it. It is measured rather than
@@ -154,8 +164,8 @@ export const Layout = () => {
                 this wrapper the outer sticky is what actually pins. */}
       <div ref={chromeRef} className="sticky top-0 z-50">
         <Navbar onMoreClick={() => setIsMoreMenuOpen(true)} />
-        {/* Store and About pages skip the strip entirely, so it is not mounted there. */}
-        {!isStorePage && !isAboutPage && (
+        {/* Store, About and E-Sports pages skip the strip entirely, so it is not mounted there. */}
+        {!isStorePage && !isAboutPage && !isEsportsPage && (
           /* Reading down the page, the scores roll up out of the way and
                     give the content back its room; the first flick upward brings
                     them straight back. The 0fr/1fr grid animates to the row's
@@ -183,7 +193,7 @@ export const Layout = () => {
       {/* Home-only info strip sits below the sticky chrome and scrolls
                 away with the rest of the page. */}
       {location.pathname === "/" && <LatestMatchesInfoStrip />}
-      <main className="grow w-full max-w-shell mx-auto px-4 py-3 md:py-8 pb-[calc(9rem+2*env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 overscroll-y-none">
+      <main className="grow w-full max-w-shell mx-auto px-4 sm:px-6 lg:px-16 py-3 md:py-8 pb-[calc(9rem+2*env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 overscroll-y-none">
         <Outlet />
       </main>
 
@@ -235,7 +245,7 @@ export const Layout = () => {
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-6 bg-sffl-red rounded-full" />
                   <h2 className="text-xl font-black italic text-sffl-navy dark:text-white uppercase tracking-tighter">
-                    Explore Showtime
+                    {isEsportsPage ? "Esports League" : "Explore Showtime"}
                   </h2>
                 </div>
                 <IconButton
@@ -282,7 +292,45 @@ export const Layout = () => {
                     </div>
 
                     {/* Role Specific Portals */}
-                    {portal && portal.kind !== "account" && (
+                    {isEsportsPage ? (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <Link
+                          to="/esports/me"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                        >
+                          <div className="flex items-center gap-2">
+                            <UserCircleIcon className="w-4 h-4 text-sffl-red" />
+                            <span>My Profile</span>
+                          </div>
+                          <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                        </Link>
+                        <Link
+                          to="/esports/me/contracts"
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                        >
+                          <div className="flex items-center gap-2">
+                            <DocumentTextIcon className="w-4 h-4 text-sffl-red" />
+                            <span>My Contracts</span>
+                          </div>
+                          <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                        </Link>
+                        {canArenaAdmin && (
+                          <Link
+                            to="/esports/admin"
+                            onClick={() => setIsMoreMenuOpen(false)}
+                            className="flex items-center justify-between p-3 text-white rounded-xl shadow-sm font-bold text-xs uppercase tracking-wider active:scale-[0.98] transition-all bg-sffl-navy"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Cog6ToothIcon className="w-4 h-4 text-sffl-red" />
+                              <span>Esports Admin</span>
+                            </div>
+                            <ChevronRightIcon className="w-4 h-4 text-gray-300" />
+                          </Link>
+                        )}
+                      </div>
+                    ) : portal && portal.kind !== "account" && (
                       <Link
                         to={portal.to}
                         onClick={() => setIsMoreMenuOpen(false)}
@@ -334,6 +382,11 @@ export const Layout = () => {
                 )}
               </div>
 
+              {/* Sections 1-5 and the E-Sports League card are Showtime-specific wayfinding;
+                  on an esports page the Esports Admin card above (or nothing, for a fan) already
+                  covers it, so none of it is shown here. */}
+              {!isEsportsPage && (
+              <>
               {/* Section 1: League & Franchises (Brings back Teams!) */}
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
@@ -405,7 +458,7 @@ export const Layout = () => {
                     </div>
                   </Link>
 
-                  {/* Predict: free fan predictions */}
+                  {/* Predict temporarily disabled — uncomment to restore.
                   <Link
                     to="/predict"
                     onClick={() => setIsMoreMenuOpen(false)}
@@ -423,6 +476,7 @@ export const Layout = () => {
                       </p>
                     </div>
                   </Link>
+                  */}
 
                   {/* Player of the Week */}
                   <Link
@@ -491,7 +545,35 @@ export const Layout = () => {
                 </div>
               </div>
 
-              {/* Section 3: Official Store & Orders */}
+              {/* Section 3: News */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    News
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    to="/news"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-sffl-navy/10 dark:bg-sffl-navy/40 text-sffl-navy dark:text-white flex items-center justify-center shrink-0">
+                      <NewspaperIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
+                        Latest News
+                      </span>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        Articles & Bulletins
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Section 4: Official Store & Orders */}
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
@@ -539,6 +621,34 @@ export const Layout = () => {
                       <ChevronRightIcon className="w-4 h-4 text-gray-400 shrink-0" />
                     </Link>
                   )}
+                </div>
+              </div>
+
+              {/* Section: E-Sports League. */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    E-Sports League
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    to="/esports"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <CpuChipIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
+                        E-Sports League
+                      </span>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        Matches, Standings & Clubs
+                      </p>
+                    </div>
+                  </Link>
                 </div>
               </div>
 
@@ -617,34 +727,6 @@ export const Layout = () => {
                 </div>
               )}
 
-              {/* Section 4: News */}
-              <div className="mb-5">
-                <div className="flex items-center justify-between mb-2 px-1">
-                  <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                    News
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Link
-                    to="/news"
-                    onClick={() => setIsMoreMenuOpen(false)}
-                    className="col-span-2 flex items-center gap-3 p-3 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 active:scale-[0.98] transition-all shadow-xs hover:border-sffl-red/40"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-sffl-navy/10 dark:bg-sffl-navy/40 text-sffl-navy dark:text-white flex items-center justify-center shrink-0">
-                      <NewspaperIcon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
-                        Latest News
-                      </span>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-                        Articles & Bulletins
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              </div>
-
               {/* Section 5: About Showtime Trigger */}
               <div className="mb-5">
                 <button
@@ -667,6 +749,8 @@ export const Layout = () => {
                   <ChevronRightIcon className="w-4 h-4 text-gray-400 shrink-0 ml-2" />
                 </button>
               </div>
+              </>
+              )}
 
               {/* Section 6: Auth Sign Out & Footer Info */}
               {isAuthenticated && (
@@ -684,7 +768,7 @@ export const Layout = () => {
               )}
 
               <p className="text-center text-[10px] text-gray-400 font-medium uppercase tracking-widest pt-2">
-                Showtime Flag Football League • Season 2026
+                {isEsportsPage ? "Esports League • Season 2026" : "Showtime Flag Football League • Season 2026"}
               </p>
             </div>
 

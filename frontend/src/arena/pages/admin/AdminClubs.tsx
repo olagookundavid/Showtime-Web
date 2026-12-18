@@ -17,6 +17,7 @@ import {
   Checkbox,
   ConfirmDialog,
   ConfirmSummary,
+  DashboardPageHeader,
   DataTable,
   RowActions,
   Select,
@@ -75,7 +76,7 @@ export const ArenaAdminClubs = () => {
         accessor: 'name',
         sortable: true,
         cell: (c) => (
-          <Link to={`/admin/clubs/${c.id}`} className="flex min-h-11 min-w-0 items-center gap-3 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/esports/admin/clubs/${c.id}`} className="flex min-h-11 min-w-0 items-center gap-3 font-bold text-sffl-navy hover:underline dark:text-white">
             <Crest club={c} size="md" />
             <span className="max-w-56 truncate">{c.name}</span>
           </Link>
@@ -115,7 +116,7 @@ export const ArenaAdminClubs = () => {
           <RowActions
             label={`Actions for ${c.name}`}
             actions={[
-              { label: 'Open club', icon: EyeIcon, onSelect: () => navigate(`/admin/clubs/${c.id}`) },
+              { label: 'Open club', icon: EyeIcon, onSelect: () => navigate(`/esports/admin/clubs/${c.id}`) },
               { label: 'Edit details', icon: PencilSquareIcon, onSelect: () => setForm({ club: c }) },
               c.status === 'active'
                 ? { label: 'Archive', icon: ArchiveBoxIcon, onSelect: () => setPending({ kind: 'archive', club: c }), hint: 'Hide it but keep its history' }
@@ -189,10 +190,7 @@ export const ArenaAdminClubs = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600 dark:text-gray-400">Register the clubs in the tournament, choose their divisions and give each one a manager.</p>
-        {addButton}
-      </div>
+      <DashboardPageHeader title="Clubs" subtitle="Register clubs and assign managers." actions={addButton} />
 
       {!isLoading && !filtered && clubs.length === 0 ? (
         <Reveal>

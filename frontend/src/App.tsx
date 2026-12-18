@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, ThemeProvider, FontProvider, CartProvider } from "./contexts";
 import { ProtectedRoute, FeatureGuard, Layout, AboutLayout, FantasyLayout, StoreLayout, TicketsLayout, ScrollToTop, CanonicalLink, Loader, ErrorBoundary, AdSenseScript, PageViewTracker, GoogleAnalytics } from "./components";
+import { RequireFeature, RequireManager, RequireSignIn } from "./arena/guards";
+import { ARENA_FEATURES } from "./config/featureAccess";
 import {
   Landing,
   AboutShowtimeFlag,
@@ -89,15 +91,16 @@ const Cart = lazy(() =>
   import("./pages/store/Cart").then((m) => ({ default: m.Cart })),
 );
 
-// Lazy load Fan Predictions
-const Predict = lazy(() =>
-  import("./pages/predictions/Predict").then((m) => ({ default: m.Predict })),
-);
-const AdminPredictions = lazy(() =>
-  import("./pages/admin/AdminPredictions").then((m) => ({
-    default: m.AdminPredictions,
-  })),
-);
+// Predict pages temporarily disabled — uncomment to restore.
+// // Lazy load Fan Predictions
+// const Predict = lazy(() =>
+//   import("./pages/predictions/Predict").then((m) => ({ default: m.Predict })),
+// );
+// const AdminPredictions = lazy(() =>
+//   import("./pages/admin/AdminPredictions").then((m) => ({
+//     default: m.AdminPredictions,
+//   })),
+// );
 
 // Lazy load Fantasy Pages
 const FantasyDashboard = lazy(() =>
@@ -416,6 +419,50 @@ const SellerSales = lazy(() =>
   })),
 );
 
+// E-Sports League ("Arena") pages load on demand so a visitor only
+// downloads the area they open. Each imports its own file (not the
+// folder's barrel) so every page keeps its own chunk.
+const arenaPage = <K extends string>(
+  loader: () => Promise<Record<K, React.ComponentType>>,
+  name: K,
+) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const ArenaRouteScope = arenaPage(() => import("./arena/layout/ArenaRouteScope"), "ArenaRouteScope");
+const ArenaPublicLayout = arenaPage(() => import("./arena/layout/ArenaPublicLayout"), "ArenaPublicLayout");
+const ArenaMeLayout = arenaPage(() => import("./arena/layout/ArenaMeLayout"), "ArenaMeLayout");
+const ArenaManageLayout = arenaPage(() => import("./arena/layout/ArenaManageLayout"), "ArenaManageLayout");
+const EsportsAdminLayout = arenaPage(() => import("./arena/layout/EsportsAdminLayout"), "EsportsAdminLayout");
+
+const ArenaLanding = arenaPage(() => import("./arena/pages/public/ArenaLanding"), "ArenaLanding");
+const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
+const ArenaMatches = arenaPage(() => import("./arena/pages/public/Matches"), "ArenaMatches");
+const ArenaMatchDetail = arenaPage(() => import("./arena/pages/public/MatchDetail"), "ArenaMatchDetail");
+const ArenaStandings = arenaPage(() => import("./arena/pages/public/Standings"), "ArenaStandings");
+const ArenaPlayers = arenaPage(() => import("./arena/pages/public/Players"), "ArenaPlayers");
+const ArenaPlayerProfile = arenaPage(() => import("./arena/pages/public/PlayerProfile"), "ArenaPlayerProfile");
+const ArenaClubs = arenaPage(() => import("./arena/pages/public/Clubs"), "ArenaClubs");
+const ArenaClubProfile = arenaPage(() => import("./arena/pages/public/ClubProfile"), "ArenaClubProfile");
+const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
+
+const ArenaMyProfile = arenaPage(() => import("./arena/pages/me/MyProfile"), "ArenaMyProfile");
+const ArenaMyContracts = arenaPage(() => import("./arena/pages/me/MyContracts"), "ArenaMyContracts");
+const ArenaMyResults = arenaPage(() => import("./arena/pages/me/MyResults"), "ArenaMyResults");
+const ArenaMyResultReport = arenaPage(() => import("./arena/pages/me/MyResultReport"), "ArenaMyResultReport");
+
+const ArenaManageClub = arenaPage(() => import("./arena/pages/manage/ManageClub"), "ArenaManageClub");
+const ArenaManageTransfers = arenaPage(() => import("./arena/pages/manage/ManageTransfers"), "ArenaManageTransfers");
+const ArenaManageTeamSheets = arenaPage(() => import("./arena/pages/manage/ManageTeamSheets"), "ArenaManageTeamSheets");
+
+const ArenaAdminHome = arenaPage(() => import("./arena/pages/admin/AdminHome"), "ArenaAdminHome");
+const ArenaAdminSeasons = arenaPage(() => import("./arena/pages/admin/AdminSeasons"), "ArenaAdminSeasons");
+const ArenaAdminSeasonDetail = arenaPage(() => import("./arena/pages/admin/AdminSeasonDetail"), "ArenaAdminSeasonDetail");
+const ArenaAdminClubs = arenaPage(() => import("./arena/pages/admin/AdminClubs"), "ArenaAdminClubs");
+const ArenaAdminClubDetail = arenaPage(() => import("./arena/pages/admin/AdminClubDetail"), "ArenaAdminClubDetail");
+const ArenaAdminPlayers = arenaPage(() => import("./arena/pages/admin/AdminPlayers"), "ArenaAdminPlayers");
+const ArenaAdminResults = arenaPage(() => import("./arena/pages/admin/AdminResults"), "ArenaAdminResults");
+const ArenaAdminResultEntry = arenaPage(() => import("./arena/pages/admin/AdminResultEntry"), "ArenaAdminResultEntry");
+const ArenaAdminTransfers = arenaPage(() => import("./arena/pages/admin/AdminTransfers"), "ArenaAdminTransfers");
+
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
 import "./index.css";
@@ -597,9 +644,10 @@ function App() {
                         }
                       />
 
-                      {/* Fan Predictions: anyone can look, saving needs an account */}
+                      {/* Fan Predictions temporarily disabled — uncomment to restore.
                       <Route path="/predict" element={<Predict />} />
                       <Route path="/predict/:roundId" element={<Predict />} />
+                      */}
 
                       {/* Fantasy Flag Football */}
                       <Route element={<FantasyLayout />}>
@@ -745,7 +793,56 @@ function App() {
                           element={<PrivacyPolicy />}
                         />
                       </Route>
+
+                      {/* E-Sports League ("Arena") */}
+                      <Route element={<ArenaRouteScope />}>
+                        <Route element={<ArenaPublicLayout />}>
+                          <Route path="/esports" element={<ArenaLanding />} />
+                          <Route path="/esports/overview" element={<ArenaOverview />} />
+                          <Route path="/esports/matches" element={<ArenaMatches />} />
+                          <Route path="/esports/matches/:id" element={<ArenaMatchDetail />} />
+                          <Route path="/esports/standings" element={<ArenaStandings />} />
+                          <Route path="/esports/players" element={<ArenaPlayers />} />
+                          <Route path="/esports/players/:id" element={<ArenaPlayerProfile />} />
+                          <Route path="/esports/clubs" element={<ArenaClubs />} />
+                          <Route path="/esports/clubs/:slug" element={<ArenaClubProfile />} />
+                          <Route path="/esports/tournament" element={<ArenaTournament />} />
+                        </Route>
+
+                        <Route element={<ArenaMeLayout />}>
+                          <Route path="/esports/me" element={<RequireSignIn actionText="see your profile"><ArenaMyProfile /></RequireSignIn>} />
+                          <Route path="/esports/me/contracts" element={<RequireSignIn actionText="see your contract offers"><ArenaMyContracts /></RequireSignIn>} />
+                          <Route path="/esports/me/results" element={<RequireSignIn actionText="report your results"><ArenaMyResults /></RequireSignIn>} />
+                          <Route path="/esports/me/results/:matchId" element={<RequireSignIn actionText="report a result"><ArenaMyResultReport /></RequireSignIn>} />
+                        </Route>
+
+                        <Route element={<ArenaManageLayout />}>
+                          <Route path="/esports/manage" element={<RequireManager><ArenaManageClub /></RequireManager>} />
+                          <Route path="/esports/manage/transfers" element={<RequireManager><ArenaManageTransfers /></RequireManager>} />
+                          <Route path="/esports/manage/teamsheets" element={<RequireManager><ArenaManageTeamSheets /></RequireManager>} />
+                        </Route>
+
+                        <Route path="/esports/*" element={<Navigate to="/esports" replace />} />
+                      </Route>
+
                       <Route path="/sitemap" element={<Sitemap />} />
+                    </Route>
+
+                    {/* Esports Admin Routes (No public Layout — same pattern as /admin). Still under
+                        ArenaRouteScope: the admin pages need its body.arena-theme class, Arena fonts
+                        and ArenaScopeProvider, none of which depend on the public Layout. */}
+                    <Route element={<ArenaRouteScope />}>
+                      <Route element={<EsportsAdminLayout />}>
+                        <Route path="/esports/admin" element={<RequireFeature features={[...ARENA_FEATURES]}><ArenaAdminHome /></RequireFeature>} />
+                        <Route path="/esports/admin/seasons" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasons /></RequireFeature>} />
+                        <Route path="/esports/admin/seasons/:id" element={<RequireFeature features={["arena_seasons"]}><ArenaAdminSeasonDetail /></RequireFeature>} />
+                        <Route path="/esports/admin/clubs" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubs /></RequireFeature>} />
+                        <Route path="/esports/admin/clubs/:id" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminClubDetail /></RequireFeature>} />
+                        <Route path="/esports/admin/players" element={<RequireFeature features={["arena_clubs"]}><ArenaAdminPlayers /></RequireFeature>} />
+                        <Route path="/esports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
+                        <Route path="/esports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
+                        <Route path="/esports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
+                      </Route>
                     </Route>
 
                     {/* Admin Routes (No Layout) */}
@@ -1097,6 +1194,7 @@ function App() {
                           </FeatureGuard>
                         }
                       />
+                      {/* Admin Predictions temporarily disabled — uncomment to restore.
                       <Route
                         path="predictions"
                         element={
@@ -1105,6 +1203,7 @@ function App() {
                           </FeatureGuard>
                         }
                       />
+                      */}
                       <Route
                         path="settings"
                         element={

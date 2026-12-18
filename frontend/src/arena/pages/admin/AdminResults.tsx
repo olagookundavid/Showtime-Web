@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { CalendarDaysIcon, ClipboardDocumentCheckIcon, ClipboardDocumentListIcon, ExclamationTriangleIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
+import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch } from '../../../types';
 import { Crest, EmptyState, Panel, Reveal, StatusBadge, type StatusTone } from '../../components';
@@ -109,7 +109,7 @@ export const ArenaAdminResults = () => {
         accessor: 'fixture',
         sortable: true,
         cell: (m) => (
-          <Link to={`/admin/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
+          <Link to={`/esports/admin/results/${m.id}`} className="flex min-h-11 items-center gap-2 font-bold text-sffl-navy hover:underline dark:text-white">
             {m.home && <Crest club={m.home} size="sm" />}
             <span className="max-w-64 truncate">{m.fixture}</span>
             {m.away && <Crest club={m.away} size="sm" />}
@@ -151,7 +151,7 @@ export const ArenaAdminResults = () => {
                   icon: PencilSquareIcon,
                   disabled: m.state === 'waiting',
                   hint: m.state === 'waiting' ? 'Waiting for the earlier round to finish' : undefined,
-                  onSelect: () => navigate(`/admin/results/${m.id}`),
+                  onSelect: () => navigate(`/esports/admin/results/${m.id}`),
                 },
                 { label: 'Clear result', icon: TrashIcon, danger: true, disabled: !played, hint: played ? undefined : 'There is no result to clear', onSelect: () => setClearing(m) },
               ]}
@@ -166,13 +166,14 @@ export const ArenaAdminResults = () => {
   if (!scopeLoading && divisions.length === 0) {
     return (
       <div className="space-y-6">
+        <DashboardPageHeader title="Results" subtitle="Enter scores, and confirm the ones clubs report." />
         <Reveal>
           <Panel title="No divisions yet">
             <EmptyState
               icon={ClipboardDocumentListIcon}
               title="There is nothing to enter results for yet"
               description="Results belong to fixtures, and fixtures belong to a division. Set up a season, add a division and generate its fixtures first."
-              action={<ButtonLink shape="square" to="/admin/seasons">Go to Seasons</ButtonLink>}
+              action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
             />
           </Panel>
         </Reveal>
@@ -182,6 +183,8 @@ export const ArenaAdminResults = () => {
 
   return (
     <div className="space-y-6">
+      <DashboardPageHeader title="Results" subtitle="Enter scores, and confirm the ones clubs report." />
+
       <div className="w-full sm:max-w-xs">
         <Field label="Division" htmlFor="results-division">
           <Select shape="square" id="results-division" value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
@@ -239,7 +242,7 @@ export const ArenaAdminResults = () => {
               icon={CalendarDaysIcon}
               title="This division has no fixtures yet"
               description="Generate the league fixtures from the season's page, then come back to enter results as matches are played."
-              action={<ButtonLink shape="square" to="/admin/seasons">Go to Seasons</ButtonLink>}
+              action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
             />
           </Panel>
         </Reveal>
