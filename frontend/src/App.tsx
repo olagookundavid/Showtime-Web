@@ -91,15 +91,16 @@ const Cart = lazy(() =>
   import("./pages/store/Cart").then((m) => ({ default: m.Cart })),
 );
 
-// Lazy load Fan Predictions
-const Predict = lazy(() =>
-  import("./pages/predictions/Predict").then((m) => ({ default: m.Predict })),
-);
-const AdminPredictions = lazy(() =>
-  import("./pages/admin/AdminPredictions").then((m) => ({
-    default: m.AdminPredictions,
-  })),
-);
+// Predict pages temporarily disabled — uncomment to restore.
+// // Lazy load Fan Predictions
+// const Predict = lazy(() =>
+//   import("./pages/predictions/Predict").then((m) => ({ default: m.Predict })),
+// );
+// const AdminPredictions = lazy(() =>
+//   import("./pages/admin/AdminPredictions").then((m) => ({
+//     default: m.AdminPredictions,
+//   })),
+// );
 
 // Lazy load Fantasy Pages
 const FantasyDashboard = lazy(() =>
@@ -643,9 +644,10 @@ function App() {
                         }
                       />
 
-                      {/* Fan Predictions: anyone can look, saving needs an account */}
+                      {/* Fan Predictions temporarily disabled — uncomment to restore.
                       <Route path="/predict" element={<Predict />} />
                       <Route path="/predict/:roundId" element={<Predict />} />
+                      */}
 
                       {/* Fantasy Flag Football */}
                       <Route element={<FantasyLayout />}>
@@ -1192,6 +1194,7 @@ function App() {
                           </FeatureGuard>
                         }
                       />
+                      {/* Admin Predictions temporarily disabled — uncomment to restore.
                       <Route
                         path="predictions"
                         element={
@@ -1200,6 +1203,7 @@ function App() {
                           </FeatureGuard>
                         }
                       />
+                      */}
                       <Route
                         path="settings"
                         element={

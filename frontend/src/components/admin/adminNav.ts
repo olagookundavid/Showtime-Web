@@ -36,7 +36,7 @@ import {
   QuestionMarkCircleIcon,
   FolderOpenIcon,
   ClipboardDocumentListIcon,
-  LightBulbIcon,
+  // LightBulbIcon, // only used by Predictions, taken out for now
 } from "@heroicons/react/24/outline";
 import {
   Squares2X2Icon as SquaresSolid,
@@ -94,11 +94,12 @@ export const ADMIN_NAV_SECTIONS: DashboardNavSection[] = [
       { name: "Team of the Week", path: "/admin/totw", icon: StarIcon },
       { name: "Badges & Honors", path: "/admin/badges", icon: CheckBadgeIcon },
       { name: "Fantasy", path: "/admin/fantasy", icon: SparklesIcon },
-      {
-        name: "Predictions",
-        path: "/admin/predictions",
-        icon: LightBulbIcon,
-      },
+      // Predictions temporarily disabled — uncomment to restore.
+      // {
+      //   name: "Predictions",
+      //   path: "/admin/predictions",
+      //   icon: LightBulbIcon,
+      // },
     ],
   },
   {

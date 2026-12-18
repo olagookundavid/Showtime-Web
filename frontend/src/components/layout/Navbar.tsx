@@ -282,6 +282,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             >
               Fantasy
             </Link>
+            {/* Predict temporarily disabled — uncomment to restore.
             <Link
               to="/predict"
               aria-current={isActive("/predict") ? "page" : undefined}
@@ -289,6 +290,7 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
             >
               Predict
             </Link>
+            */}
 
             {/* Store: one link into the store layout, which holds the
                 Gameday Tickets and Showtime Store tabs. */}

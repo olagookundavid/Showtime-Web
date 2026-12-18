@@ -21,7 +21,7 @@ import {
   ShoppingBagIcon,
   NewspaperIcon,
   StarIcon,
-  LightBulbIcon,
+  // LightBulbIcon, // only used by Predict, taken out for now
   QuestionMarkCircleIcon,
   ChevronRightIcon,
   ChevronLeftIcon,
@@ -458,7 +458,7 @@ export const Layout = () => {
                     </div>
                   </Link>
 
-                  {/* Predict: free fan predictions */}
+                  {/* Predict temporarily disabled — uncomment to restore.
                   <Link
                     to="/predict"
                     onClick={() => setIsMoreMenuOpen(false)}
@@ -476,6 +476,7 @@ export const Layout = () => {
                       </p>
                     </div>
                   </Link>
+                  */}
 
                   {/* Player of the Week */}
                   <Link

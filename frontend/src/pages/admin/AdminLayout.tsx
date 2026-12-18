@@ -1,4 +1,4 @@
-import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
+import { ArrowsRightLeftIcon, ArrowUturnLeftIcon } from "@heroicons/react/24/outline";
 import { useAuth } from "../../contexts";
 import { canOpenArenaAdmin } from "../../config/featureAccess";
 import { usePermissions } from "../../hooks";
@@ -26,11 +26,12 @@ export const AdminLayout = () => {
       collapsedStorageKey="sffl_admin_sidebar_collapsed"
       bottomNavItems={adminBottomNavFor(user)}
       logoutDescription="You will need to sign in again to use the admin panel."
-      userMenuLinks={
-        canOpenArenaAdmin(canView)
+      userMenuLinks={[
+        { to: "/", label: "Back to site", icon: ArrowUturnLeftIcon },
+        ...(canOpenArenaAdmin(canView)
           ? [{ to: "/esports/admin", label: "Switch to Esports Admin", icon: ArrowsRightLeftIcon }]
-          : undefined
-      }
+          : []),
+      ]}
     />
   );
 };
