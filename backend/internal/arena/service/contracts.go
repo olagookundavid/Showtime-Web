@@ -32,9 +32,11 @@ func (s *Service) managedClub(ctx context.Context, tx *store.Store, userID strin
 	return club, season, nil
 }
 
-func transferWindowOpen(season *domain.Season) error {
-	if season.Status == domain.SeasonCompleted || !season.TransferWindowOpen {
-		return conflict("%s", domain.ErrWindowClosed.Error()+". Contracts can only be made or signed while it is open.")
+// contractsAllowed stops contracts being made or signed in a finished season.
+// There is no transfer window: until then, offers and signing work at any time.
+func contractsAllowed(season *domain.Season) error {
+	if season.Status == domain.SeasonCompleted {
+		return conflict("This season is completed, so contracts can't be made or signed.")
 	}
 	return nil
 }
@@ -64,7 +66,7 @@ func (s *Service) MakeOffer(ctx context.Context, userID string, in OfferInput) (
 		if err != nil {
 			return err
 		}
-		if err := transferWindowOpen(season); err != nil {
+		if err := contractsAllowed(season); err != nil {
 			return err
 		}
 		if _, err := tx.DivisionOfClub(ctx, club.ID, season.ID); err != nil {
@@ -182,7 +184,7 @@ func (s *Service) ApproveRelease(ctx context.Context, userID, contractID string)
 		if err != nil {
 			return err
 		}
-		if err := transferWindowOpen(season); err != nil {
+		if err := contractsAllowed(season); err != nil {
 			return err
 		}
 		k, err := s.lockedContract(ctx, tx, contractID)
@@ -366,7 +368,7 @@ func (s *Service) SignContract(ctx context.Context, userID, contractID string, i
 		if err != nil {
 			return err
 		}
-		if err := transferWindowOpen(season); err != nil {
+		if err := contractsAllowed(season); err != nil {
 			return err
 		}
 		if _, terr := domain.Sign(k.Status); terr != nil {

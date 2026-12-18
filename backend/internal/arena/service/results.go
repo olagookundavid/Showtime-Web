@@ -43,7 +43,7 @@ func (s *Service) RecordResult(ctx context.Context, matchID string, in ResultInp
 // confirmed, the others as replaced.
 func (s *Service) RecordResultBy(ctx context.Context, reviewerID, matchID string, in ResultInput) (*domain.Match, error) {
 	err := s.store.InTx(ctx, func(tx *store.Store) error {
-		applied, err := s.applyResult(ctx, tx, matchID, in, true)
+		applied, err := s.applyResult(ctx, tx, matchID, in)
 		if err != nil {
 			return err
 		}
@@ -62,10 +62,9 @@ type appliedResult struct {
 	penalty    *string
 }
 
-// applyResult writes a result inside tx. strict demands that player goals add up
-// to the score exactly (an organiser entering the match); otherwise they may fall
-// short, because a reporter only has to give the numbers they know.
-func (s *Service) applyResult(ctx context.Context, tx *store.Store, matchID string, in ResultInput, strict bool) (appliedResult, error) {
+// applyResult writes a result inside tx. Player goals may fall short of the
+// score, because whoever enters it only has to give the numbers they know.
+func (s *Service) applyResult(ctx context.Context, tx *store.Store, matchID string, in ResultInput) (appliedResult, error) {
 	if err := tx.LockMatch(ctx, matchID); err != nil {
 		return appliedResult{}, err
 	}
@@ -121,7 +120,7 @@ func (s *Service) applyResult(ctx context.Context, tx *store.Store, matchID stri
 		}
 	}
 
-	lines, err := s.checkStats(ctx, tx, m, stats, home, away, strict)
+	lines, err := s.checkStats(ctx, tx, m, stats, home, away)
 	if err != nil {
 		return appliedResult{}, err
 	}
@@ -134,9 +133,10 @@ func (s *Service) applyResult(ctx context.Context, tx *store.Store, matchID stri
 	return appliedResult{home: home, away: away, penalty: penalty}, s.advanceWinner(ctx, tx, matchID)
 }
 
-// checkStats validates the player lines against the score and the squads. Strict
-// also requires each club's player goals to equal its score.
-func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Match, in []StatLine, home, away int, strict bool) ([]domain.PlayerStat, error) {
+// checkStats validates the player lines against the score and the squads. A
+// club's player goals may add up to less than its score (not everything gets
+// recorded) but never to more.
+func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Match, in []StatLine, home, away int) ([]domain.PlayerStat, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
@@ -206,10 +206,7 @@ func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Mat
 		if cid == *m.AwayClubID {
 			name = m.Away.Name
 		}
-		if strict && goals[cid] != score[cid] {
-			return nil, badRequest("%s scored %d, but the players' goals add up to %d.", name, score[cid], goals[cid])
-		}
-		if !strict && goals[cid] > score[cid] {
+		if goals[cid] > score[cid] {
 			return nil, badRequest("%s scored %d, but the players' goals add up to %d.", name, score[cid], goals[cid])
 		}
 		if assists[cid] > score[cid] {
@@ -449,7 +446,8 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 			return badRequest("%s", err.Error())
 		}
 
-		// Playoffs come the weekend after the last league matchweek, same slots.
+		// Playoffs come on the next game day after the last league match, same
+		// kick-off times; the final is on the game day after the semi-finals.
 		lastWeek, err := tx.ListMatches(ctx, store.MatchFilter{DivisionID: divisionID, Stage: domain.StageLeague, Newest: true, Limit: 1})
 		if err != nil {
 			return err
@@ -458,10 +456,10 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 		if len(lastWeek) == 1 && lastWeek[0].KickoffAt != nil {
 			startAfter = *lastWeek[0].KickoffAt
 		}
-		semiDay := nextKickoffDay(startAfter, d.KickoffDay)
+		semiDay := nextMatchDay(startAfter, d.MatchDays)
 		finalDay := semiDay
 		if len(plan) > 1 {
-			finalDay = semiDay.AddDate(0, 0, 7)
+			finalDay = nextMatchDay(semiDay, d.MatchDays)
 		}
 
 		matchweek := 1

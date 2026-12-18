@@ -89,8 +89,8 @@ func TestTournamentLifecycle(t *testing.T) {
 	} else {
 		status(t, err, http.StatusConflict, "duplicate season")
 	}
-	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier Division", PlayoffSpots: 4, KickoffDay: 0, KickoffSlots: []string{"20:00", "20:30"}}))
-	if _, err := svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "x", PlayoffSpots: 3, KickoffSlots: []string{"20:00"}}); err == nil {
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier Division", PlayoffSpots: 4}))
+	if _, err := svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "x", PlayoffSpots: 3}); err == nil {
 		t.Fatal("bad division should fail")
 	}
 
@@ -170,15 +170,15 @@ func TestTournamentLifecycle(t *testing.T) {
 	}
 	first := all.Matches[0]
 
-	// Stats must add up to the score, name squad members and have one MOTM.
+	// Stats may fall short of the score but never exceed it, name squad members and have one MOTM.
 	home := players[*first.HomeClubID]
 	away := players[*first.AwayClubID]
 	rating := 8.4
 	bad := ResultInput{HomeScore: 2, AwayScore: 1, Stats: []StatLine{
-		{PlayerID: home[10].ID, ClubID: *first.HomeClubID, Started: true, Goals: 1, Rating: &rating},
+		{PlayerID: home[10].ID, ClubID: *first.HomeClubID, Started: true, Goals: 3, Rating: &rating},
 	}}
 	if _, err := svc.RecordResult(ctx, first.ID, bad); err == nil || !strings.Contains(err.Error(), "add up") {
-		t.Fatalf("goals that don't add up should be refused, got %v", err)
+		t.Fatalf("more player goals than the score should be refused, got %v", err)
 	}
 	bad.Stats = []StatLine{{PlayerID: away[10].ID, ClubID: *first.HomeClubID, Goals: 2}}
 	if _, err := svc.RecordResult(ctx, first.ID, bad); err == nil || !strings.Contains(err.Error(), "squad") {
@@ -318,7 +318,7 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 	svc.now = func() time.Time { return now }
 
 	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 4, Name: "Season 04", EndsOn: "2026-12-31"}))
-	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2, KickoffSlots: []string{"20:00"}}))
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2}))
 
 	mgrA, mgrB := newUser(t, pool, "a@example.com"), newUser(t, pool, "b@example.com")
 	clubA := must(svc.CreateClub(ctx, ClubInput{Name: "Alpha FC", Short: "AL", DivisionID: div.ID, ManagerEmail: "a@example.com"}))
@@ -336,13 +336,9 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 	must(svc.GenerateFixtures(ctx, div.ID, FixtureRequest{FirstDate: "2026-10-18"}))
 	must(svc.SetSeasonStatus(ctx, sea.ID, domain.SeasonActive))
 
-	// ---- the window gates offers ------------------------------------------
+	// ---- offers work at any time: there is no transfer window ------------------
 	endDate := "2026-12-01"
 	offer := OfferInput{PlayerID: sb[10].ID, SquadRole: "first_team", EndDate: endDate, FeeNGN: 5000, Terms: "Play on match nights."}
-	if _, err := svc.MakeOffer(ctx, mgrA, offer); err == nil || !strings.Contains(err.Error(), "window") {
-		t.Fatalf("an offer with the window closed should fail, got %v", err)
-	}
-	must(svc.SetTransferWindow(ctx, sea.ID, true))
 
 	if _, err := svc.MakeOffer(ctx, newUser(t, pool, "nobody@example.com"), offer); err == nil {
 		t.Fatal("only a club manager can make an offer")
@@ -471,6 +467,17 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 	if draft.Sheet.Status != domain.SheetDraft || draft.Sheet.Formation != "4-3-3" || len(draft.Sheet.Starters) != 1 {
 		t.Fatalf("draft: %+v", draft.Sheet)
 	}
+	// A club can field fewer than 11 people: ten starters submit fine.
+	few := submit
+	few.Starters = map[int]string{}
+	for i, id := range starters {
+		if i != 3 {
+			few.Starters[i] = id
+		}
+	}
+	if ed := must(svc.SaveSheet(ctx, clubB.ID, fixB[0].ID, few, false)); ed.Sheet.Status != domain.SheetSubmitted || len(ed.Sheet.Starters) != 10 {
+		t.Fatalf("a sheet with 10 starters should submit: %+v", ed.Sheet)
+	}
 	must(svc.SaveSheet(ctx, clubB.ID, fixB[0].ID, submit, false))
 
 	// B approves the release; the player signs.
@@ -527,12 +534,8 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 		t.Fatalf("admin withdraw: %+v", w)
 	}
 
-	// Closing the window stops signing.
-	k8 := must(svc.MakeOffer(ctx, mgrB, OfferInput{PlayerID: fa2.ID, EndDate: endDate, Terms: "Join."}))
-	must(svc.SetTransferWindow(ctx, sea.ID, false))
-	if _, err := svc.SignContract(ctx, fa2User, k8.ID, SignInput{Signature: "Wanderer", Consent: true}); err == nil || !strings.Contains(err.Error(), "window") {
-		t.Fatalf("signing with the window closed should fail, got %v", err)
-	}
+	// An offer left open stays open (nothing closes it).
+	must(svc.MakeOffer(ctx, mgrB, OfferInput{PlayerID: fa2.ID, EndDate: endDate, Terms: "Join."}))
 
 	// ---- team sheet lock at kick-off ------------------------------------------
 	ko := fixB[0].KickoffAt
@@ -565,7 +568,7 @@ func TestAdminRegistrationRules(t *testing.T) {
 		t.Fatal("registering before a season exists should fail")
 	}
 	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01"}))
-	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Div", PlayoffSpots: 0, KickoffSlots: []string{"19:00"}}))
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Div", PlayoffSpots: 0}))
 	a := must(svc.CreateClub(ctx, ClubInput{Name: "A Club", Short: "AC", DivisionID: div.ID}))
 	b := must(svc.CreateClub(ctx, ClubInput{Name: "B Club", Short: "BC", DivisionID: div.ID}))
 
@@ -634,15 +637,105 @@ func TestAdminRegistrationRules(t *testing.T) {
 		t.Fatal("a season in setup can't jump to playoffs")
 	}
 	bare := must(svc.CreateSeason(ctx, SeasonInput{Number: 9, Name: "Bare"}))
-	must(svc.CreateDivision(ctx, bare.ID, DivisionInput{Name: "Empty", PlayoffSpots: 0, KickoffSlots: []string{"19:00"}}))
+	must(svc.CreateDivision(ctx, bare.ID, DivisionInput{Name: "Empty", PlayoffSpots: 0}))
 	if _, err := svc.SetSeasonStatus(ctx, bare.ID, domain.SeasonActive); err == nil {
 		t.Fatal("a season needs a division with 2 clubs to start")
 	}
 	must(svc.SetSeasonStatus(ctx, sea.ID, domain.SeasonActive))
 	s2 := must(svc.CreateSeason(ctx, SeasonInput{Number: 2, Name: "Season 02"}))
-	d2 := must(svc.CreateDivision(ctx, s2.ID, DivisionInput{Name: "Div", PlayoffSpots: 2, KickoffSlots: []string{"19:00"}}))
+	d2 := must(svc.CreateDivision(ctx, s2.ID, DivisionInput{Name: "Div", PlayoffSpots: 2}))
 	must(svc.SetDivisionClubs(ctx, d2.ID, []string{a.ID, b.ID}))
 	if _, err := svc.SetSeasonStatus(ctx, s2.ID, domain.SeasonActive); err == nil {
 		t.Fatal("two seasons can't be live at once")
 	}
 }
+
+// The season sets the schedule, divisions follow it, and prizes are whatever
+// the organiser lists.
+func TestSeasonScheduleAndPrizes(t *testing.T) {
+	curT = t
+	pool := testdb.New(t)
+	ctx := context.Background()
+	svc := New(store.New(pool), &fakeMail{}, "https://arena.example")
+	svc.now = func() time.Time { return time.Date(2026, 10, 12, 9, 0, 0, 0, domain.Lagos) } // a Monday
+
+	// A season with no schedule gets Sundays at 20:00 and 20:30, a round per day.
+	plain := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Plain"}))
+	if len(plain.MatchDays) != 1 || plain.MatchDays[0] != 0 || len(plain.KickoffSlots) != 2 || plain.MatchesPerDay != 0 || plain.PrizeCurrency != "$" || plain.Prizes == nil || len(plain.Prizes) != 0 {
+		t.Fatalf("defaults: %+v", plain)
+	}
+	for name, in := range map[string]SeasonInput{
+		"bad weekday":      {Number: 2, Name: "Bad", MatchDays: []int{7}},
+		"bad time":         {Number: 2, Name: "Bad", KickoffSlots: []string{"8pm"}},
+		"negative per day": {Number: 2, Name: "Bad", MatchesPerDay: intp(-1)},
+	} {
+		if _, err := svc.CreateSeason(ctx, in); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+
+	// Three game days a week, two matches each, any number of times.
+	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 3, Name: "Busy", MatchDays: []int{6, 2, 4, 2}, KickoffSlots: []string{"18:00", "19:00", "20:00"}, MatchesPerDay: intp(2)}))
+	if fmt.Sprint(sea.MatchDays) != "[2 4 6]" || sea.MatchesPerDay != 2 || len(sea.KickoffSlots) != 3 {
+		t.Fatalf("schedule: %+v", sea)
+	}
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2}))
+	if fmt.Sprint(div.MatchDays) != "[2 4 6]" || div.MatchesPerDay != 2 || len(div.KickoffSlots) != 3 {
+		t.Fatalf("a division follows its season: %+v", div)
+	}
+	for i, n := range []string{"Alpha FC", "Bravo FC", "Cobra FC", "Delta FC"} {
+		must(svc.CreateClub(ctx, ClubInput{Name: n, Short: fmt.Sprintf("C%d", i), DivisionID: div.ID}))
+	}
+	plan := must(svc.PreviewFixtures(ctx, div.ID, FixtureRequest{FirstDate: "2026-10-12"}))
+	if len(plan.Fixtures) != 12 {
+		t.Fatalf("%d fixtures, want 12", len(plan.Fixtures))
+	}
+	days := map[string]int{}
+	for _, f := range plan.Fixtures {
+		k := f.KickoffAt.In(domain.Lagos)
+		days[k.Format("2006-01-02")]++
+		if w := k.Weekday(); w != time.Tuesday && w != time.Thursday && w != time.Saturday {
+			t.Errorf("a match on %v", w)
+		}
+	}
+	if len(days) != 6 {
+		t.Errorf("%d game days, want 6: %v", len(days), days)
+	}
+
+	// Editing the season changes the schedule; leaving it out keeps it.
+	up := must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Busy 2"}))
+	if up.Name != "Busy 2" || fmt.Sprint(up.MatchDays) != "[2 4 6]" || up.MatchesPerDay != 2 {
+		t.Fatalf("an edit without a schedule keeps it: %+v", up)
+	}
+	up = must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Busy 2", MatchDays: []int{1}, MatchesPerDay: intp(0)}))
+	if fmt.Sprint(up.MatchDays) != "[1]" || up.MatchesPerDay != 0 {
+		t.Fatalf("changed schedule: %+v", up)
+	}
+
+	// Prizes: any labels, kept in order, replaced as a whole.
+	if _, err := svc.SetPrizes(ctx, sea.ID, PrizesInput{Prizes: []PrizeInput{{Label: "x", Amount: 5}}}); err == nil {
+		t.Error("a one-letter prize name should be refused")
+	}
+	if _, err := svc.SetPrizes(ctx, sea.ID, PrizesInput{Prizes: []PrizeInput{{Label: "Winner", Amount: -1}}}); err == nil {
+		t.Error("a negative prize should be refused")
+	}
+	got := must(svc.SetPrizes(ctx, sea.ID, PrizesInput{Currency: "NGN", Prizes: []PrizeInput{
+		{Label: "Playoffs Winner", Amount: 600}, {Label: "Highest Goal Scorer", Amount: 100}, {Label: "Best Defender", Amount: 50},
+	}}))
+	if got.PrizeCurrency != "NGN" || len(got.Prizes) != 3 || got.Prizes[0].Label != "Playoffs Winner" || got.Prizes[2].Amount != 50 || len(got.Divisions) != 1 {
+		t.Fatalf("prizes: %+v", got)
+	}
+	got = must(svc.SetPrizes(ctx, sea.ID, PrizesInput{Prizes: []PrizeInput{{Label: "Regular Season Winner", Amount: 200}}}))
+	if len(got.Prizes) != 1 || got.PrizeCurrency != "$" {
+		t.Fatalf("replaced prizes: %+v", got)
+	}
+	sc := must(svc.ResolveScope(ctx, ""))
+	if sc.Season.ID != sea.ID || len(sc.Season.Prizes) != 1 || sc.Season.Prizes[0].Label != "Regular Season Winner" {
+		t.Fatalf("the public scope carries the season's prizes: %+v", sc.Season)
+	}
+	if none := must(svc.SetPrizes(ctx, sea.ID, PrizesInput{})); len(none.Prizes) != 0 {
+		t.Fatalf("clearing: %+v", none.Prizes)
+	}
+}
+
+func intp(n int) *int { return &n }

@@ -23,10 +23,10 @@ export const isOpenContract = (c: Pick<ArenaContract, 'status'>): boolean =>
 /** Today's date (yyyy-mm-dd) in Lagos, where every Arena date is read. */
 export const lagosToday = (): string => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Lagos' }).format(new Date());
 
-/** Whether clubs can make and sign offers right now, as the organiser has set it. */
-export const useTransferWindow = () => {
+/** The season contracts belong to. Offers and signings work any time except once it is completed. */
+export const useTransferSeason = () => {
   const q = useQuery({
-    queryKey: ['arena', 'scope', 'window'],
+    queryKey: ['arena', 'scope', 'transfers'],
     queryFn: () => arenaApi.scope(),
     staleTime: 30_000,
   });
@@ -34,7 +34,7 @@ export const useTransferWindow = () => {
   return {
     season,
     isLoading: q.isLoading,
-    /** True only once we know the window is shut, so nothing is blocked while loading. */
-    closed: season ? !season.transfer_window_open || season.status === 'completed' : false,
+    /** True only once we know the season is completed, so nothing is blocked while loading. */
+    closed: season ? season.status === 'completed' : false,
   };
 };

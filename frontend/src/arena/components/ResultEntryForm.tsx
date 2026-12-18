@@ -196,15 +196,14 @@ interface SectionProps {
   rows: EntryRow[];
   score: number | null;
   columns: Column<EntryRow>[];
-  /** An organiser's goals must add up to the score; a club's report may give fewer. */
-  strict: boolean;
 }
 
 /** One club's player grid, with live totals against the score. */
-const PlayersSection = ({ club, rows, score, columns, strict }: SectionProps) => {
+const PlayersSection = ({ club, rows, score, columns }: SectionProps) => {
   const t = sideScore(rows);
   const target = score ?? 0;
-  const goalsOk = t.count === 0 || ((strict ? t.goals === target : t.goals <= target) && !t.badNumber);
+  // Player goals may fall short of the score (not every scorer is known), but not exceed it.
+  const goalsOk = t.count === 0 || (t.goals <= target && !t.badNumber);
   const assistsOk = t.assists <= target;
   return (
     <section className="space-y-3" aria-label={`${club.name} players`}>
@@ -323,14 +322,13 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
         if (t.badNumber) out.push(`${club.name}: goals and assists must be whole numbers from 0 to 99.`);
         if (t.badRating) out.push(`${club.name}: ratings run from 0 to 10.`);
         if (t.count > 0 && !t.badNumber) {
-          if (!reporting && t.goals !== score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
-          if (reporting && t.goals > score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
+          if (t.goals > score) out.push(`${club.name} scored ${score}, but the players' goals add up to ${t.goals}.`);
           if (t.assists > score) out.push(`${club.name} scored ${score}, so they can't have ${t.assists} assists.`);
         }
       });
     }
     return out;
-  }, [forfeit, forfeitWinner, home, away, needsPenalty, penalty, withStats, rows, reporting, lockReason, form.home.club, form.away.club]);
+  }, [forfeit, forfeitWinner, home, away, needsPenalty, penalty, withStats, rows, lockReason, form.home.club, form.away.club]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -509,8 +507,8 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
           </div>
           {withStats && (
             <>
-              <PlayersSection club={form.home.club} rows={rows.home} score={home} columns={homeColumns} strict={!reporting} />
-              <PlayersSection club={form.away.club} rows={rows.away} score={away} columns={awayColumns} strict={!reporting} />
+              <PlayersSection club={form.home.club} rows={rows.home} score={home} columns={homeColumns} />
+              <PlayersSection club={form.away.club} rows={rows.away} score={away} columns={awayColumns} />
             </>
           )}
         </section>

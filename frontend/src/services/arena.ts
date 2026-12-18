@@ -33,6 +33,7 @@ import type {
   ArenaResultInput,
   ArenaSeason,
   ArenaSeasonInput,
+  ArenaPrizesInput,
   ArenaSeasonStatus,
   ArenaSheetEditor,
   ArenaSheetSave,
@@ -115,7 +116,7 @@ export const arenaApi = {
   createSeason: (body: ArenaSeasonInput) => post<ArenaSeason>('/arena/admin/seasons', body),
   updateSeason: (id: string, body: ArenaSeasonInput) => put<ArenaSeason>(`/arena/admin/seasons/${id}`, body),
   setSeasonStatus: (id: string, status: ArenaSeasonStatus) => post<ArenaSeason>(`/arena/admin/seasons/${id}/status`, { status }),
-  setTransferWindow: (id: string, open: boolean) => post<ArenaSeason>(`/arena/admin/seasons/${id}/window`, { open }),
+  setPrizes: (id: string, body: ArenaPrizesInput) => put<ArenaSeason>(`/arena/admin/seasons/${id}/prizes`, body),
   createDivision: (seasonId: string, body: ArenaDivisionInput) =>
     post<ArenaDivision>(`/arena/admin/seasons/${seasonId}/divisions`, body),
   updateDivision: (id: string, body: ArenaDivisionInput) => put<ArenaDivision>(`/arena/admin/divisions/${id}`, body),

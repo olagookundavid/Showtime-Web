@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { ArenaDivision, ArenaMatch, ArenaSeason, ArenaSeasonStatus } from '../../../types';
+import type { ArenaMatch, ArenaSeason, ArenaSeasonStatus } from '../../../types';
 import type { StatusTone } from '../../components';
-import { WEEKDAYS, formatDateOnly } from '../../utils';
+import { formatDateOnly } from '../../utils';
 
 /** Shared bits of the organiser's Seasons screens. */
 
@@ -45,14 +45,6 @@ export const seasonDates = (s: Pick<ArenaSeason, 'starts_on' | 'ends_on'>): stri
   if (b) return `Until ${b}`;
   return 'Dates not set';
 };
-
-/** "20:00", "20:00 and 20:30", "20:00, 20:30 and 21:00". */
-export const joinTimes = (times: string[]): string =>
-  times.length <= 1 ? (times[0] ?? '') : `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}`;
-
-/** "Sundays at 20:00 and 20:30 WAT". */
-export const describeSchedule = (d: Pick<ArenaDivision, 'kickoff_day' | 'kickoff_slots'>): string =>
-  `${WEEKDAYS[d.kickoff_day] ?? 'Sunday'}s at ${joinTimes(d.kickoff_slots)} WAT`;
 
 /** One plain sentence on what a division's playoff places mean. */
 export const playoffSummary = (spots: number): string => {

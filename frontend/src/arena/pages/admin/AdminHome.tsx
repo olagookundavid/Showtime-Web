@@ -48,7 +48,7 @@ const QUICK_LINKS: { to: string; label: string; description: string; icon: Compo
   { to: '/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
   { to: '/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
   { to: '/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
-  { to: '/admin/transfers', label: 'Transfers', description: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
+  { to: '/admin/transfers', label: 'Transfers', description: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
 ];
 
 export const ArenaAdminHome = () => {
@@ -128,12 +128,6 @@ export const ArenaAdminHome = () => {
           description: season.status === 'setup' ? 'Go live so results can be entered.' : `The season is ${SEASON_STATUS[season.status].label.toLowerCase()}.`,
           done: season.status !== 'setup',
           actions: [{ to: seasonPath, label: 'Start season' }],
-        },
-        {
-          title: 'Open the transfer window',
-          description: season.transfer_window_open ? 'The window is open: managers can offer contracts.' : 'Let managers offer contracts and players sign them.',
-          done: season.transfer_window_open,
-          actions: [{ to: seasonPath, label: 'Open window' }],
         },
       ]
     : [];
@@ -234,7 +228,7 @@ export const ArenaAdminHome = () => {
                   icon={ArrowsRightLeftIcon}
                   label="Open offers"
                   value={offersQuery.data?.length ?? (offersQuery.isError ? '-' : '...')}
-                  note={season.transfer_window_open ? 'Window open' : 'Window closed'}
+                  note="Contracts still waiting to be signed"
                 />
               </StaggerItem>
             )}

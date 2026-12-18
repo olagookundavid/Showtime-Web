@@ -6,7 +6,7 @@ import { Button, ConfirmDialog, ConfirmSummary, DataTable, Field, Input, Modal, 
 import { arenaApi } from '../../../services';
 import type { ArenaDivision, ArenaFixturePlan, ArenaFixtureRequest, ArenaPlannedFixture, ArenaSeason } from '../../../types';
 import { Crest } from '../../components';
-import { WEEKDAYS, errorMessage, formatKickoffTime, formatMatchDate } from '../../utils';
+import { describeSchedule, errorMessage, formatKickoffTime, formatMatchDate } from '../../utils';
 import { dateValue, invalidateArena, todayInLagos } from './seasonHelpers';
 
 const FORM_ID = 'arena-fixture-form';
@@ -170,9 +170,9 @@ export const FixturePreviewModal = ({ division, season, onClose }: FixturePrevie
             }}
           >
             <p className="text-sm text-gray-600 dark:text-gray-400 sm:col-span-2">
-              Fixtures are made for the {division.club_count} clubs in {division.name}. Matches are played on {WEEKDAYS[division.kickoff_day]}s, so the first matchweek is the first {WEEKDAYS[division.kickoff_day]} on or after the date you choose.
+              Fixtures are made for the {division.club_count} clubs in {division.name}. The season's schedule is {describeSchedule(division)}, so the first game day is the first of those days on or after the date you choose.
             </p>
-            <Field label="First date" htmlFor="fixtures-first-date" hint="Matchweek 1 is on or after this date.">
+            <Field label="First date" htmlFor="fixtures-first-date" hint="The first game day is on or after this date.">
               <Input shape="square" id="fixtures-first-date" type="date" value={firstDate} required onChange={(e) => setFirstDate(e.target.value)} />
             </Field>
             <Field

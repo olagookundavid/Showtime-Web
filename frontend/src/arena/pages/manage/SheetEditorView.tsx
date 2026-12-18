@@ -19,7 +19,6 @@ import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '..
 import { manageKeys } from './ContractShared';
 import {
   MAX_BENCH,
-  SLOTS,
   assignSlot,
   changeFormation,
   draftFromEditor,
@@ -158,8 +157,7 @@ export const SheetEditorView = ({ editor, clubId, onDirtyChange }: SheetEditorVi
 
   const problems = useMemo(() => {
     const list = sheetProblems(draft, formation, players);
-    if (roster.length < SLOTS) list.unshift(`Your squad has ${roster.length} players. You need at least ${SLOTS} to fill a team.`);
-    else if (!roster.some((p) => p.primary_position === 'GK')) list.unshift('Your squad has no goalkeeper. Sign one before you can submit.');
+    if (roster.length === 0) list.unshift('Your squad has no players yet. Sign players before you can submit.');
     if (!dirty) for (const e of editor.errors ?? []) if (!list.includes(e)) list.push(e);
     return list;
   }, [draft, formation, players, roster, dirty, editor.errors]);
@@ -237,9 +235,9 @@ export const SheetEditorView = ({ editor, clubId, onDirtyChange }: SheetEditorVi
           {removed === 1 ? 'One player was' : `${removed} players were`} taken off this sheet because they are no longer registered with you. Fill the empty places, then save.
         </Callout>
       )}
-      {roster.length < SLOTS && !readOnly && (
-        <Callout tone="warning" icon={ExclamationTriangleIcon} title="Your squad is too small">
-          You have {roster.length} {roster.length === 1 ? 'player' : 'players'} and need at least {SLOTS}.{' '}
+      {roster.length === 0 && !readOnly && (
+        <Callout tone="warning" icon={ExclamationTriangleIcon} title="Your squad is empty">
+          You have no players yet, so there is nobody to pick.{' '}
           <Link to="/manage/transfers?tab=free" className="font-bold underline">
             Sign players
           </Link>

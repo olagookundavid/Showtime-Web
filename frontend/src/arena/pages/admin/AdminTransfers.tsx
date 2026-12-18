@@ -2,12 +2,10 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowsRightLeftIcon, DocumentTextIcon, XCircleIcon } from '@heroicons/react/24/outline';
-import { ButtonLink, ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, type Column } from '../../../components';
-import { usePermissions } from '../../../hooks';
+import { ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaContract, ArenaContractStatus } from '../../../types';
 import { Crest, EmptyState, Panel, Reveal, StatusBadge, contractTone } from '../../components';
-import { useArenaScope } from '../../scope';
 import { CONTRACT_STATUS_LABEL, errorMessage, formatDateOnly, formatNaira, squadRoleLabel } from '../../utils';
 import { TransferDetailModal } from './TransferDetailModal';
 
@@ -27,8 +25,6 @@ const FILTERS: { value: StatusFilter; label: string }[] = [
 const isOpen = (k: ArenaContract) => k.status === 'awaiting_release' || k.status === 'awaiting_player';
 
 export const ArenaAdminTransfers = () => {
-  const { season } = useArenaScope();
-  const { canView } = usePermissions();
   const qc = useQueryClient();
 
   const [status, setStatus] = useState<StatusFilter>('open');
@@ -104,31 +100,6 @@ export const ArenaAdminTransfers = () => {
 
   return (
     <div className="space-y-6">
-      <Reveal>
-        <Panel title="Transfer window">
-          {season ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                  {season.name} <StatusBadge tone={season.transfer_window_open ? 'success' : 'neutral'}>{season.transfer_window_open ? 'Window open' : 'Window closed'}</StatusBadge>
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {season.transfer_window_open ? 'Managers can make offers and players can sign them.' : 'Contracts can only be made or signed while the window is open.'}
-                </p>
-              </div>
-              {canView('arena_seasons') && (
-                <ButtonLink shape="square" to={`/admin/seasons/${season.id}`} variant="secondary" icon={ArrowsRightLeftIcon}>
-                  {season.transfer_window_open ? 'Close the window' : 'Open the window'}
-                </ButtonLink>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-gray-600 dark:text-gray-400">There is no season yet, so there is no transfer window.</p>
-          )}
-          {season && !canView('arena_seasons') && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">The window is switched on the season's page, which needs Seasons access.</p>}
-        </Panel>
-      </Reveal>
-
       <div className="w-full sm:max-w-xs">
         <Field label="Show" htmlFor="transfers-status">
           <Select shape="square" id="transfers-status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
@@ -147,7 +118,7 @@ export const ArenaAdminTransfers = () => {
             <EmptyState
               icon={ArrowsRightLeftIcon}
               title="No offers have been made this season"
-              description="Club managers make offers to players from their own Transfers page, while the transfer window is open. They will all appear here."
+              description="Club managers make offers to players from their own Transfers page. They will all appear here."
             />
           </Panel>
         </Reveal>
@@ -169,7 +140,7 @@ export const ArenaAdminTransfers = () => {
       <ConfirmDialog
         open={!!closing}
         title="Close this offer?"
-        description="The offer is withdrawn and the player can no longer sign it. The club can make a new offer while the window is open."
+        description="The offer is withdrawn and the player can no longer sign it. The club can make a new offer."
         confirmLabel="Close offer"
         tone="danger"
         icon={XCircleIcon}

@@ -50,14 +50,12 @@ func (h *Handler) AdminSeasonStatus(c *gin.Context) {
 	reply(c, v, err)
 }
 
-func (h *Handler) AdminTransferWindow(c *gin.Context) {
-	var in struct {
-		Open bool `json:"open"`
-	}
+func (h *Handler) AdminSetPrizes(c *gin.Context) {
+	var in service.PrizesInput
 	if !bind(c, &in) {
 		return
 	}
-	v, err := h.svc.SetTransferWindow(c.Request.Context(), c.Param("id"), in.Open)
+	v, err := h.svc.SetPrizes(c.Request.Context(), c.Param("id"), in)
 	reply(c, v, err)
 }
 

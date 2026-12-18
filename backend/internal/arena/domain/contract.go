@@ -21,7 +21,6 @@ import (
 // signed, rejected, release_declined and withdrawn are final.
 
 var (
-	ErrWindowClosed    = errors.New("the transfer window is closed")
 	ErrAlreadyAtClub   = errors.New("this player is already registered to your club")
 	ErrOpenOffer       = errors.New("you already have an open offer to this player")
 	ErrBadTransition   = errors.New("this offer can't be changed from its current status")

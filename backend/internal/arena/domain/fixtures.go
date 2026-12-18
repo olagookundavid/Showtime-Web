@@ -13,13 +13,17 @@ var Lagos = time.FixedZone("WAT", 60*60)
 // FixtureInput describes the league to schedule.
 type FixtureInput struct {
 	ClubIDs []string
-	// FirstDate is the earliest the first matchweek may fall; it lands on the first
-	// KickoffDay on or after this date.
+	// FirstDate is the earliest the first game day may fall; it lands on the first
+	// of MatchDays on or after this date.
 	FirstDate time.Time
-	// KickoffDay is 0 (Sunday) to 6 (Saturday), in Lagos.
-	KickoffDay int
-	// Slots are kick-off times ("20:00") used in turn within each matchweek.
+	// MatchDays are the weekdays games are played on, 0 (Sunday) to 6 (Saturday),
+	// in Lagos. Any number of them.
+	MatchDays []int
+	// Slots are kick-off times ("20:00") used in turn within each game day.
 	Slots []string
+	// MatchesPerDay is how many matches are played on each game day. 0 plays a
+	// whole matchweek per game day, so every club plays once.
+	MatchesPerDay int
 	// Legs is 1 (everyone plays everyone once) or 2 (home and away).
 	Legs int
 }
@@ -52,8 +56,18 @@ func GenerateFixtures(in FixtureInput) ([]Fixture, error) {
 	if in.Legs != 1 && in.Legs != 2 {
 		return nil, errors.New("legs must be 1 or 2")
 	}
-	if in.KickoffDay < 0 || in.KickoffDay > 6 {
-		return nil, errors.New("kick-off day must be between 0 (Sunday) and 6 (Saturday)")
+	if len(in.MatchDays) == 0 {
+		return nil, errors.New("pick at least one match day")
+	}
+	days := map[int]bool{}
+	for _, d := range in.MatchDays {
+		if d < 0 || d > 6 {
+			return nil, errors.New("match days must be between 0 (Sunday) and 6 (Saturday)")
+		}
+		days[d] = true
+	}
+	if in.MatchesPerDay < 0 {
+		return nil, errors.New("matches per day can't be negative")
 	}
 	if len(in.Slots) == 0 {
 		return nil, errors.New("add at least one kick-off time")
@@ -104,32 +118,66 @@ func GenerateFixtures(in FixtureInput) ([]Fixture, error) {
 		teams[1] = last
 	}
 
-	day := in.FirstDate.In(Lagos)
-	day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, Lagos)
-	for int(day.Weekday()) != in.KickoffDay {
-		day = day.AddDate(0, 0, 1)
+	// Flatten the rounds into one ordered list, then deal it out to game days.
+	type slotted struct {
+		week       int
+		home, away string
 	}
-
-	var out []Fixture
+	var queue [][]slotted // one entry per matchweek, in play order
 	week := 0
 	for leg := 0; leg < in.Legs; leg++ {
 		for r := 0; r < rounds; r++ {
 			week++
-			date := day.AddDate(0, 0, 7*(week-1))
-			for i, p := range first[r] {
+			var round []slotted
+			for _, p := range first[r] {
 				home, away := p.home, p.away
 				if leg == 1 {
 					home, away = away, home
 				}
-				s := slots[i%len(slots)]
-				out = append(out, Fixture{
-					Matchweek:  week,
-					HomeClubID: home,
-					AwayClubID: away,
-					KickoffAt:  time.Date(date.Year(), date.Month(), date.Day(), s.h, s.m, 0, 0, Lagos),
-				})
+				round = append(round, slotted{week, home, away})
 			}
+			queue = append(queue, round)
 		}
+	}
+	var flat []slotted
+	for _, round := range queue {
+		flat = append(flat, round...)
+	}
+
+	day := in.FirstDate.In(Lagos)
+	day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, Lagos)
+	var out []Fixture
+	next := 0     // next fixture in flat
+	roundIdx := 0 // next round when a whole round is played per game day
+	for next < len(flat) {
+		for !days[int(day.Weekday())] {
+			day = day.AddDate(0, 0, 1)
+		}
+		var today []slotted
+		if in.MatchesPerDay == 0 {
+			for len(today) == 0 && roundIdx < len(queue) { // a bye-only round has no matches
+				today = queue[roundIdx]
+				roundIdx++
+			}
+			next += len(today)
+		} else {
+			end := next + in.MatchesPerDay
+			if end > len(flat) {
+				end = len(flat)
+			}
+			today = flat[next:end]
+			next = end
+		}
+		for i, f := range today {
+			s := slots[i%len(slots)]
+			out = append(out, Fixture{
+				Matchweek:  f.week,
+				HomeClubID: f.home,
+				AwayClubID: f.away,
+				KickoffAt:  time.Date(day.Year(), day.Month(), day.Day(), s.h, s.m, 0, 0, Lagos),
+			})
+		}
+		day = day.AddDate(0, 0, 1)
 	}
 	return out, nil
 }

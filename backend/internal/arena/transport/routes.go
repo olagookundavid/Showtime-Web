@@ -80,7 +80,7 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 		seasons.GET("/seasons/:id", h.AdminSeason)
 		seasons.PUT("/seasons/:id", h.AdminUpdateSeason)
 		seasons.POST("/seasons/:id/status", h.AdminSeasonStatus)
-		seasons.POST("/seasons/:id/window", h.AdminTransferWindow)
+		seasons.PUT("/seasons/:id/prizes", h.AdminSetPrizes)
 		seasons.POST("/seasons/:id/divisions", h.AdminCreateDivision)
 		seasons.PUT("/divisions/:id", h.AdminUpdateDivision)
 		seasons.DELETE("/divisions/:id", h.AdminDeleteDivision)

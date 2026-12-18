@@ -15,29 +15,48 @@ export type ArenaSquadRole = "first_team" | "rotation" | "reserve";
 export type ArenaPlatform = "PS" | "XBOX" | "PC";
 export type ArenaSheetStatus = "draft" | "submitted";
 
-export interface ArenaSeason {
+/** When matches are played. A season sets it once and its divisions use it. */
+export interface ArenaSchedule {
+  /** Weekdays matches are played on: 0 = Sunday ... 6 = Saturday, in Lagos time. */
+  match_days: number[];
+  /** Kick-off times (HH:MM, WAT) used in turn on each game day. */
+  kickoff_slots: string[];
+  /** 0 = a whole round (every club plays once) each game day; N = exactly N matches a game day. */
+  matches_per_day: number;
+}
+
+/** One prize the organiser has set for a season. */
+export interface ArenaPrize {
+  id: string;
+  label: string;
+  /** Whole amount, in the season's prize currency. */
+  amount: number;
+  sort_order: number;
+}
+
+export interface ArenaSeason extends ArenaSchedule {
   id: string;
   number: number;
   name: string;
   starts_on: string | null;
   ends_on: string | null;
   status: ArenaSeasonStatus;
-  transfer_window_open: boolean;
+  /** Currency symbol shown before each prize amount. */
+  prize_currency: string;
+  /** Always present on a single season and on the public scope; may be missing on the seasons list. */
+  prizes?: ArenaPrize[];
   created_at: string;
   updated_at: string;
   divisions?: ArenaDivision[];
 }
 
-export interface ArenaDivision {
+export interface ArenaDivision extends ArenaSchedule {
   id: string;
   season_id: string;
   name: string;
   description: string;
   sort_order: number;
   playoff_spots: 0 | 2 | 4;
-  /** 0 = Sunday ... 6 = Saturday, in Lagos time. */
-  kickoff_day: number;
-  kickoff_slots: string[];
   club_ids: string[];
   club_count: number;
   /** True once a result is in: clubs can't be moved and fixtures can't be deleted. */
@@ -436,19 +455,22 @@ export interface ArenaReportQueue {
 
 // ---- request bodies ----------------------------------------------------------
 
-export interface ArenaSeasonInput {
+export interface ArenaSeasonInput extends ArenaSchedule {
   number: number;
   name: string;
   starts_on: string;
   ends_on: string;
 }
 
+export interface ArenaPrizesInput {
+  currency: string;
+  prizes: { label: string; amount: number }[];
+}
+
 export interface ArenaDivisionInput {
   name: string;
   description: string;
   playoff_spots: number;
-  kickoff_day: number;
-  kickoff_slots: string[];
 }
 
 export interface ArenaFixtureRequest {

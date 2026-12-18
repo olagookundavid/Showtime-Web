@@ -42,11 +42,6 @@ export const ArenaAdminSeasons = () => {
       },
       { header: 'Dates', sortValue: (s) => s.starts_on ?? '', sortable: true, cell: (s) => <span className="whitespace-nowrap">{seasonDates(s)}</span> },
       {
-        header: 'Transfer window',
-        accessor: 'transfer_window_open',
-        cell: (s) => <StatusBadge tone={s.transfer_window_open ? 'success' : 'neutral'}>{s.transfer_window_open ? 'Open' : 'Closed'}</StatusBadge>,
-      },
-      {
         header: 'Actions',
         align: 'right',
         cell: (s) => (

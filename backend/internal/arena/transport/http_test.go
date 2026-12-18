@@ -122,7 +122,7 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 	season := e.expect(201, "POST", "/admin/seasons", admin, map[string]any{"number": 4, "name": "Season 04", "ends_on": "2099-12-31"})
 	sid := str(season, "id")
 	div := e.expect(201, "POST", "/admin/seasons/"+sid+"/divisions", admin, map[string]any{
-		"name": "Premier", "playoff_spots": 2, "kickoff_day": 0, "kickoff_slots": []string{"20:00"},
+		"name": "Premier", "playoff_spots": 2,
 	})
 	did := str(div, "id")
 
@@ -148,6 +148,13 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 
 	e.expect(201, "POST", "/admin/divisions/"+did+"/fixtures", admin, map[string]any{"first_date": time.Now().AddDate(0, 0, 3).Format("2006-01-02")})
 	e.expect(409, "POST", "/admin/divisions/"+did+"/fixtures", admin, nil)
+	// Prizes: staff only, and the public scope carries them.
+	e.expect(403, "PUT", "/admin/seasons/"+sid+"/prizes", fan, map[string]any{"prizes": []map[string]any{{"label": "Winner", "amount": 100}}})
+	e.expect(400, "PUT", "/admin/seasons/"+sid+"/prizes", admin, map[string]any{"prizes": []map[string]any{{"label": "W", "amount": 100}}})
+	e.expect(200, "PUT", "/admin/seasons/"+sid+"/prizes", admin, map[string]any{"currency": "$", "prizes": []map[string]any{{"label": "Playoffs Winner", "amount": 600}}})
+	if scope := e.expect(200, "GET", "/scope", "", nil); len(scope["season"].(map[string]any)["prizes"].([]any)) != 1 {
+		t.Fatalf("the public scope should list the prize: %v", scope["season"])
+	}
 	e.expect(200, "POST", "/admin/seasons/"+sid+"/status", admin, map[string]any{"status": "active"})
 
 	// Public pages now have data.
@@ -189,14 +196,14 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 		t.Fatalf("staff should still see the player: %v", staff)
 	}
 
-	// Results: the fan can't, staff can, and a wrong total is refused.
+	// Results: the fan can't, staff can, and more player goals than the score is refused.
 	e.expect(403, "PUT", "/admin/matches/"+mid+"/result", fan, map[string]any{"home_score": 1, "away_score": 0})
 	e.expect(200, "GET", "/admin/matches/"+mid+"/result-form", admin, nil)
 	e.expect(200, "PUT", "/admin/matches/"+mid+"/result", admin, map[string]any{"home_score": 1, "away_score": 0})
 	e.expect(400, "PUT", "/admin/matches/"+mid+"/result", admin, map[string]any{"home_score": 150, "away_score": 0})
 	e.expect(400, "PUT", "/admin/matches/"+mid+"/result", admin, map[string]any{
 		"home_score": 2, "away_score": 0,
-		"stats": []map[string]any{{"player_id": aPlayers[10], "club_id": str(first["home"].(map[string]any), "id"), "goals": 1}},
+		"stats": []map[string]any{{"player_id": aPlayers[10], "club_id": str(first["home"].(map[string]any), "id"), "goals": 3}},
 	})
 
 	// A view-only role can read admin data but not change it.
@@ -233,8 +240,6 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 	_ = pUserID
 	e.expect(201, "POST", "/me/player", pToken, map[string]any{"gamertag": "FreeBird", "platform": "PS", "primary_position": "ST"})
 	e.expect(409, "POST", "/me/player", pToken, map[string]any{"gamertag": "Again", "primary_position": "ST"})
-	e.expect(409, "POST", "/manage/contracts", mgrAToken, map[string]any{"player_id": aPlayers[0], "end_date": "2026-12-01", "terms": "x"}) // window closed
-	e.expect(200, "POST", "/admin/seasons/"+sid+"/window", admin, map[string]any{"open": true})
 	fa := e.expect(200, "GET", "/manage/players/search?q=FreeBird", mgrAToken, nil)
 	_ = fa
 	_, _, found := e.call("GET", "/manage/free-agents", mgrAToken, nil)
@@ -290,7 +295,7 @@ func TestHTTPReportRoutes(t *testing.T) {
 
 	season := e.expect(201, "POST", "/admin/seasons", admin, map[string]any{"number": 1, "name": "Season 01", "ends_on": "2099-12-31"})
 	div := e.expect(201, "POST", "/admin/seasons/"+str(season, "id")+"/divisions", admin, map[string]any{
-		"name": "Premier", "playoff_spots": 2, "kickoff_day": 0, "kickoff_slots": []string{"20:00"},
+		"name": "Premier", "playoff_spots": 2,
 	})
 	e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Alpha FC", "short": "AL", "division_id": str(div, "id"), "manager_email": "mgr-a@example.com"})
 	e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Bravo FC", "short": "BR", "division_id": str(div, "id"), "manager_email": "mgr-b@example.com"})

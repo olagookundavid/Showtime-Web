@@ -68,11 +68,19 @@ func TestValidateSheetCatchesProblems(t *testing.T) {
 			t.Error("expected formation error")
 		}
 	})
-	t.Run("missing starter", func(t *testing.T) {
+	t.Run("fewer than 11 starters is allowed", func(t *testing.T) {
 		in := clone(good)
 		delete(in.Starters, 3)
-		if !hasError(ValidateSheet(in, roster), "all 11") {
-			t.Error("expected missing starter error")
+		if errs := ValidateSheet(in, roster); len(errs) != 0 {
+			t.Errorf("a sheet with 10 starters should be valid, got %v", errs)
+		}
+	})
+	t.Run("no starters", func(t *testing.T) {
+		in := clone(good)
+		in.Starters = map[int]string{}
+		in.Captain = ""
+		if !hasError(ValidateSheet(in, roster), "at least one") {
+			t.Error("expected a no-starter error")
 		}
 	})
 	t.Run("duplicate starter", func(t *testing.T) {
