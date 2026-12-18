@@ -16,11 +16,11 @@ func ids(n int) []string {
 
 func input(n, legs int) FixtureInput {
 	return FixtureInput{
-		ClubIDs:    ids(n),
-		FirstDate:  time.Date(2026, 10, 12, 9, 0, 0, 0, Lagos), // a Monday
-		KickoffDay: 0,
-		Slots:      []string{"20:00", "20:30"},
-		Legs:       legs,
+		ClubIDs:   ids(n),
+		FirstDate: time.Date(2026, 10, 12, 9, 0, 0, 0, Lagos), // a Monday
+		MatchDays: []int{0},
+		Slots:     []string{"20:00", "20:30"},
+		Legs:      legs,
 	}
 }
 
@@ -132,19 +132,89 @@ func TestGenerateFixturesDatesAndSlots(t *testing.T) {
 
 func TestGenerateFixturesErrors(t *testing.T) {
 	cases := map[string]func(*FixtureInput){
-		"one club":    func(i *FixtureInput) { i.ClubIDs = []string{"a"} },
-		"duplicate":   func(i *FixtureInput) { i.ClubIDs = []string{"a", "a"} },
-		"bad legs":    func(i *FixtureInput) { i.Legs = 3 },
-		"bad day":     func(i *FixtureInput) { i.KickoffDay = 7 },
-		"no slots":    func(i *FixtureInput) { i.Slots = nil },
-		"bad slot":    func(i *FixtureInput) { i.Slots = []string{"8pm"} },
-		"bad minutes": func(i *FixtureInput) { i.Slots = []string{"20:75"} },
+		"one club":         func(i *FixtureInput) { i.ClubIDs = []string{"a"} },
+		"duplicate":        func(i *FixtureInput) { i.ClubIDs = []string{"a", "a"} },
+		"bad legs":         func(i *FixtureInput) { i.Legs = 3 },
+		"bad day":          func(i *FixtureInput) { i.MatchDays = []int{7} },
+		"no days":          func(i *FixtureInput) { i.MatchDays = nil },
+		"negative per day": func(i *FixtureInput) { i.MatchesPerDay = -1 },
+		"no slots":         func(i *FixtureInput) { i.Slots = nil },
+		"bad slot":         func(i *FixtureInput) { i.Slots = []string{"8pm"} },
+		"bad minutes":      func(i *FixtureInput) { i.Slots = []string{"20:75"} },
 	}
 	for name, mutate := range cases {
 		in := input(4, 2)
 		mutate(&in)
 		if _, err := GenerateFixtures(in); err == nil {
 			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+// Several game days a week and a set number of matches per game day.
+func TestGenerateFixturesManyDaysAndMatchesPerDay(t *testing.T) {
+	in := input(4, 2)             // 12 matches over 6 rounds of 2
+	in.MatchDays = []int{2, 4, 6} // Tue, Thu, Sat
+	in.MatchesPerDay = 2
+	fx, err := GenerateFixtures(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fx) != 12 {
+		t.Fatalf("%d fixtures, want 12", len(fx))
+	}
+	perDay := map[string]int{}
+	for _, f := range fx {
+		k := f.KickoffAt.In(Lagos)
+		perDay[k.Format("2006-01-02")]++
+		if k.Weekday() != time.Tuesday && k.Weekday() != time.Thursday && k.Weekday() != time.Saturday {
+			t.Errorf("match on %v, not a game day", k.Weekday())
+		}
+	}
+	if len(perDay) != 6 {
+		t.Errorf("%d game days, want 6: %v", len(perDay), perDay)
+	}
+	for d, n := range perDay {
+		if n != 2 {
+			t.Errorf("%s has %d matches, want 2", d, n)
+		}
+	}
+	// 6 game days over Tue, Thu, Sat from Mon 12 Oct: 13, 15, 17, 20, 22, 24 Oct.
+	if got := fx[0].KickoffAt.In(Lagos); got.Day() != 13 {
+		t.Errorf("first game day %v, want Tue 13 Oct", got)
+	}
+	if got := fx[len(fx)-1].KickoffAt.In(Lagos); got.Day() != 24 {
+		t.Errorf("last game day %v, want Sat 24 Oct", got)
+	}
+
+	// Any number of matches per day, even more than a round holds.
+	in.MatchesPerDay = 5
+	fx, err = GenerateFixtures(in)
+	if err != nil || len(fx) != 12 {
+		t.Fatalf("5 per day: %v, %d fixtures", err, len(fx))
+	}
+	days := map[string]bool{}
+	for _, f := range fx {
+		days[f.KickoffAt.In(Lagos).Format("2006-01-02")] = true
+	}
+	if len(days) != 3 { // 5 + 5 + 2
+		t.Errorf("%d game days, want 3", len(days))
+	}
+}
+
+// A whole round per game day, on two weekdays a week.
+func TestGenerateFixturesWholeRoundPerGameDay(t *testing.T) {
+	in := input(4, 1) // 3 rounds
+	in.MatchDays = []int{1, 4}
+	fx, err := GenerateFixtures(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mon 12, Thu 15, Mon 19.
+	want := map[int]int{1: 12, 2: 15, 3: 19}
+	for _, f := range fx {
+		if f.KickoffAt.In(Lagos).Day() != want[f.Matchweek] {
+			t.Errorf("matchweek %d on day %d, want %d", f.Matchweek, f.KickoffAt.In(Lagos).Day(), want[f.Matchweek])
 		}
 	}
 }

@@ -54,15 +54,20 @@ func (s *Service) table(ctx context.Context, st *store.Store, divisionID string)
 	return domain.ComputeStandings(refs, ms), nil
 }
 
-// nextKickoffDay is the first date after `after` that falls on weekday (0 =
-// Sunday), as midnight in Lagos.
-func nextKickoffDay(after time.Time, weekday int) time.Time {
+// nextMatchDay is the first date after `after` that falls on one of the game
+// days (0 = Sunday), as midnight in Lagos.
+func nextMatchDay(after time.Time, weekdays []int) time.Time {
 	a := after.In(domain.Lagos)
 	day := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, domain.Lagos).AddDate(0, 0, 1)
-	for int(day.Weekday()) != weekday {
+	for i := 0; i < 7; i++ {
+		for _, w := range weekdays {
+			if int(day.Weekday()) == w {
+				return day
+			}
+		}
 		day = day.AddDate(0, 0, 1)
 	}
-	return day
+	return day.AddDate(0, 0, -7) // no game days at all: the next day
 }
 
 // kickoffOn is the day at the i-th slot (wrapping), in Lagos.
@@ -103,6 +108,9 @@ func (s *Service) ResolveScope(ctx context.Context, divisionID string) (*Scope, 
 			return nil, notFoundErr("Season")
 		}
 		return nil, s.wrap(err, "Season")
+	}
+	if season.Prizes, err = s.store.ListPrizes(ctx, season.ID); err != nil {
+		return nil, s.wrap(err, "prizes")
 	}
 	divs, err := s.store.ListDivisions(ctx, season.ID)
 	if err != nil {

@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDaysIcon, FlagIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, FlagIcon, GiftIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { DataTable, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
 import { Crest, DivisionGate, EmptyState, MatchRow, Panel, Reveal, Stagger, StaggerItem, StatusBadge } from '../../components';
 import { useArenaScope } from '../../scope';
 import { useBracket, useOverview } from '../../hooks';
-import { formatDateOnly, WEEKDAYS } from '../../utils';
+import { describeSchedule, formatDateOnly, formatPrize } from '../../utils';
 
 const NO_SEASONS: ArenaSeason[] = [];
 const STATUS_LABEL = { setup: 'Being set up', active: 'In progress', playoffs: 'Playoffs', completed: 'Completed' } as const;
@@ -53,8 +53,8 @@ export const ArenaTournament = () => {
                 },
                 {
                   icon: CalendarDaysIcon,
-                  label: 'Match night',
-                  title: `${WEEKDAYS[division.kickoff_day]}s, ${division.kickoff_slots.join(' and ')}`,
+                  label: 'Match days',
+                  title: describeSchedule(division),
                   text: 'All times are West Africa Time (WAT). Fixtures and confirmed scores live in the match centre.',
                 },
                 {
@@ -81,6 +81,24 @@ export const ArenaTournament = () => {
                 </StaggerItem>
               ))}
             </Stagger>
+
+            {season.prizes && season.prizes.length > 0 && (
+              <Reveal>
+                <Panel title="Prizes" accent="gold">
+                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {season.prizes.map((p) => (
+                      <li key={p.id} className="flex min-w-0 items-center gap-3 border border-gray-200 p-4 dark:border-white/10">
+                        <GiftIcon className="h-6 w-6 shrink-0 text-sffl-gold" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-bold text-sffl-navy dark:text-white">{p.label}</p>
+                          <p className="text-xl font-extrabold text-sffl-red">{formatPrize(p.amount, season.prize_currency)}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </Reveal>
+            )}
 
             {divisions.length > 1 && (
               <Reveal>

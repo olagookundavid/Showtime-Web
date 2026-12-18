@@ -100,7 +100,7 @@ export const sheetProblems = (d: SheetDraft, formation: ArenaFormation | undefin
   const out: string[] = [];
   if (!formation) return ['Choose one of the available formations.'];
   const chosen = d.starters.filter(Boolean);
-  if (chosen.length < SLOTS) out.push('Select all 11 starting players.');
+  if (chosen.length === 0) out.push('Pick at least one starting player.');
   if (new Set(chosen).size !== chosen.length) out.push('Each player can appear only once in the starting XI.');
   formation.slots.forEach((pos, i) => {
     const id = d.starters[i];
@@ -113,7 +113,7 @@ export const sheetProblems = (d: SheetDraft, formation: ArenaFormation | undefin
       out.push('A goalkeeper cannot fill an outfield slot.');
     }
   });
-  if (!d.captain || !chosen.includes(d.captain)) out.push('Select a captain from the starting XI.');
+  if (chosen.length > 0 && (!d.captain || !chosen.includes(d.captain))) out.push('Select a captain from the starting XI.');
   return [...new Set(out)];
 };
 

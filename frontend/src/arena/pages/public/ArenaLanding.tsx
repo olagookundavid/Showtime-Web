@@ -19,7 +19,7 @@ const HOW_IT_WORKS: { icon: HeroIcon; title: string; body: string }[] = [
   { icon: CalendarDaysIcon, title: 'Fixtures & Match Centre', body: "Every match is scheduled and tracked, with results landing in the match centre as soon as they're confirmed." },
   { icon: TableCellsIcon, title: 'Live Standings', body: 'A real-time league table, updated after every matchweek, with promotion, relegation and playoff spots on the line.' },
   { icon: ChartBarIcon, title: 'Stats & Top Scorers', body: 'Goals, assists and ratings tracked for every player, all season long.' },
-  { icon: ClipboardDocumentListIcon, title: 'Contracts & Transfers', body: 'Sign for a club, track your contract, and move between clubs during the transfer window.' },
+  { icon: ClipboardDocumentListIcon, title: 'Contracts & Transfers', body: 'Sign for a club, track your contract, and move between clubs.' },
   { icon: TrophyIcon, title: 'Cup & Tournament', body: 'A knockout bracket runs alongside the league, for one more shot at a trophy.' },
 ];
 

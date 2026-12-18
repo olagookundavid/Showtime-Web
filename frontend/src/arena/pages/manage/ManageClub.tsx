@@ -9,8 +9,6 @@ import {
   ClipboardDocumentListIcon,
   DocumentTextIcon,
   ExclamationTriangleIcon,
-  LockClosedIcon,
-  LockOpenIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { Button, ButtonLink, DataTable, Loader, Spinner, type Column } from '../../../components';
@@ -19,13 +17,13 @@ import type { ArenaMatch, ArenaPlayer } from '../../../types';
 import { Crest, EmptyState, MatchRow, Panel, PlayerFace, Reveal, Stagger, StaggerItem, StatTile } from '../../components';
 import { useArenaMe } from '../../hooks';
 import { PLATFORMS, errorMessage, formatKickoffTime, formatMatchDate, squadRoleLabel } from '../../utils';
-import { NO_CONTRACTS, isOpenContract, manageKeys, useTransferWindow } from './ContractShared';
+import { NO_CONTRACTS, isOpenContract, manageKeys } from './ContractShared';
 
 const NO_PLAYERS: ArenaPlayer[] = [];
 const NO_MATCHES: ArenaMatch[] = [];
 
 /** A team sheet needs 11 starters, so a smaller squad can't field a side. */
-const MIN_SQUAD = 11;
+const MIN_SQUAD = 1;
 
 interface Todo {
   key: string;
@@ -42,7 +40,6 @@ export const ArenaManageClub = () => {
   const clubQ = useQuery({ queryKey: manageKeys.club(), queryFn: () => arenaApi.manageClub() });
   const fixturesQ = useQuery({ queryKey: manageKeys.fixtures(), queryFn: () => arenaApi.manageFixtures() });
   const contractsQ = useQuery({ queryKey: manageKeys.contracts, queryFn: () => arenaApi.manageContracts() });
-  const tw = useTransferWindow();
   const resultsQ = useQuery({ queryKey: ['arena', 'my-results'], queryFn: arenaApi.myResults });
 
   const club = clubQ.data?.club ?? me.data?.managed_club ?? null;
@@ -118,7 +115,7 @@ export const ArenaManageClub = () => {
     todos.push({
       key: 'squad',
       icon: UserGroupIcon,
-      text: `Your squad has ${roster.length} ${roster.length === 1 ? 'player' : 'players'}. You need at least ${MIN_SQUAD} to field a team.`,
+      text: 'Your squad is empty. You need at least one player to field a team.',
       to: '/esports/manage/transfers?tab=free',
       label: 'Sign players',
     });
@@ -173,9 +170,9 @@ export const ArenaManageClub = () => {
         </section>
       </Reveal>
 
-      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StaggerItem>
-          <StatTile label="Squad size" value={roster.length} note={roster.length < MIN_SQUAD ? `${MIN_SQUAD - roster.length} more needed` : 'players registered'} icon={UserGroupIcon} />
+          <StatTile label="Squad size" value={roster.length} note={roster.length < MIN_SQUAD ? 'No players yet' : 'players registered'} icon={UserGroupIcon} />
         </StaggerItem>
         <StaggerItem>
           <StatTile
@@ -187,14 +184,6 @@ export const ArenaManageClub = () => {
         </StaggerItem>
         <StaggerItem>
           <StatTile label="Open offers" value={openOffers} note="offers you've made, still waiting" icon={ArrowsRightLeftIcon} />
-        </StaggerItem>
-        <StaggerItem>
-          <StatTile
-            label="Transfer window"
-            value={tw.isLoading ? '—' : tw.closed ? 'Closed' : 'Open'}
-            note={tw.closed ? 'No offers or signings for now' : 'Offers and signings allowed'}
-            icon={tw.closed ? LockClosedIcon : LockOpenIcon}
-          />
         </StaggerItem>
       </Stagger>
 

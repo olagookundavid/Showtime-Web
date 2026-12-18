@@ -1,4 +1,4 @@
-import type { ArenaContractStatus, ArenaMatch, ArenaSquadRole } from '../../types';
+import type { ArenaContractStatus, ArenaMatch, ArenaSchedule, ArenaSquadRole } from '../../types';
 
 /** Every time in Arena is shown in West Africa Time, wherever the visitor is. */
 const TZ = 'Africa/Lagos';
@@ -41,6 +41,20 @@ export const toLagosInput = (iso: string | null): string => {
 export const fromLagosInput = (value: string): string => new Date(`${value}:00+01:00`).toISOString();
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** "a", "a and b", "a, b and c". */
+export const joinWords = (items: string[]): string =>
+  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+/** "Tuesdays, Thursdays and Saturdays at 20:00 and 20:30 WAT, 2 matches a game day". */
+export const describeSchedule = (s: Pick<ArenaSchedule, 'match_days' | 'kickoff_slots' | 'matches_per_day'>): string => {
+  const days = joinWords(s.match_days.map((d) => `${WEEKDAYS[d] ?? 'Sunday'}s`));
+  const base = `${days} at ${joinWords(s.kickoff_slots)} WAT`;
+  return s.matches_per_day > 0 ? `${base}, ${s.matches_per_day} ${s.matches_per_day === 1 ? 'match' : 'matches'} a game day` : base;
+};
+
+/** A prize amount with its currency in front: "$1,200". */
+export const formatPrize = (amount: number, currency: string): string => `${currency}${amount.toLocaleString('en-US')}`;
 
 export const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST'] as const;
 

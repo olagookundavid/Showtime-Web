@@ -15,12 +15,12 @@ import { Button, ConfirmDialog, ConfirmSummary, DataTable, RowActions, Select, S
 import { arenaApi } from '../../../services';
 import type { ArenaClub, ArenaClubRef, ArenaDivision, ArenaMatch, ArenaSeason } from '../../../types';
 import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
-import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
+import { describeSchedule, errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
 import { DivisionClubsModal } from './DivisionClubsModal';
 import { DivisionFormModal } from './DivisionFormModal';
 import { FixturePreviewModal } from './FixturePreviewModal';
 import { RescheduleModal } from './RescheduleModal';
-import { NO_MATCHES, describeSchedule, invalidateArena, isPlayed, playoffRule, playoffSummary, seasonKeys } from './seasonHelpers';
+import { NO_MATCHES, invalidateArena, isPlayed, playoffRule, playoffSummary, seasonKeys } from './seasonHelpers';
 
 type Pending = { kind: 'deleteFixtures' } | { kind: 'deleteDivision' } | { kind: 'playoffs' };
 
@@ -255,7 +255,7 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
           <Fact label="Clubs">
             {division.club_count} {division.club_count === 1 ? 'club' : 'clubs'}
           </Fact>
-          <Fact label="Match day">{describeSchedule(division)}</Fact>
+          <Fact label="Schedule">{describeSchedule(division)}</Fact>
           <Fact label="Playoffs">{playoffSummary(division.playoff_spots)}</Fact>
         </dl>
 
@@ -384,7 +384,7 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
         </div>
       </div>
 
-      {editing && <DivisionFormModal seasonId={season.id} division={division} onClose={() => setEditing(false)} />}
+      {editing && <DivisionFormModal seasonId={season.id} schedule={division} division={division} onClose={() => setEditing(false)} />}
       {managingClubs && <DivisionClubsModal division={division} divisions={divisions} onClose={() => setManagingClubs(false)} />}
       {makingFixtures && <FixturePreviewModal division={division} season={season} onClose={() => setMakingFixtures(false)} />}
       {rescheduling && <RescheduleModal match={rescheduling} onClose={() => setRescheduling(null)} />}

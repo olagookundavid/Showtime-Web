@@ -172,7 +172,7 @@ func (s *Service) SubmitReport(ctx context.Context, userID, matchID string, in R
 		if len(note) > maxNote {
 			return badRequest("Keep the note under %d characters.", maxNote)
 		}
-		lines, err := s.checkStats(ctx, tx, m, in.Stats, in.HomeScore, in.AwayScore, false)
+		lines, err := s.checkStats(ctx, tx, m, in.Stats, in.HomeScore, in.AwayScore)
 		if err != nil {
 			return err
 		}
@@ -366,7 +366,7 @@ func (s *Service) AcceptReport(ctx context.Context, reviewerID, reportID string)
 		for _, x := range r.Stats {
 			in.Stats = append(in.Stats, StatLine{PlayerID: x.PlayerID, ClubID: x.ClubID, Started: x.Started, Goals: x.Goals, Assists: x.Assists, Rating: x.Rating, MOTM: x.MOTM})
 		}
-		applied, err := s.applyResult(ctx, tx, matchID, in, false)
+		applied, err := s.applyResult(ctx, tx, matchID, in)
 		if err != nil {
 			return err
 		}

@@ -61,7 +61,8 @@ type RosterPlayer struct {
 }
 
 // ValidateSheet returns every reason the sheet can't be submitted; an empty
-// result means it is ready. roster is the club's current squad.
+// result means it is ready. roster is the club's current squad. A sheet may
+// have fewer than 11 starters, but needs at least one.
 func ValidateSheet(in SheetInput, roster map[string]RosterPlayer) []string {
 	return validateSheet(in, roster, true)
 }
@@ -81,12 +82,11 @@ func validateSheet(in SheetInput, roster map[string]RosterPlayer, complete bool)
 	var errs []string
 
 	chosen := make(map[string]bool, 11)
-	missing, dup, gone, gkWrong, outfieldGK := false, false, false, false, false
+	dup, gone, gkWrong, outfieldGK := false, false, false, false
 	for i, pos := range f.Slots {
 		id, set := in.Starters[i]
 		if !set || id == "" {
-			missing = true
-			continue
+			continue // a slot may stay empty: a club can field fewer than 11 people
 		}
 		if chosen[id] {
 			dup = true
@@ -110,8 +110,8 @@ func validateSheet(in SheetInput, roster map[string]RosterPlayer, complete bool)
 			break
 		}
 	}
-	if missing && complete {
-		errs = append(errs, "Select all 11 starting players.")
+	if complete && len(chosen) == 0 {
+		errs = append(errs, "Pick at least one starting player.")
 	}
 	if dup {
 		errs = append(errs, "Each player can appear only once in the starting XI.")

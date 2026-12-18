@@ -15,11 +15,11 @@ func TestSchemaAndQueries(t *testing.T) {
 	ctx := context.Background()
 	s := New(pool)
 
-	season, err := s.CreateSeason(ctx, 4, "Season 04", nil, nil)
+	season, err := s.CreateSeason(ctx, 4, "Season 04", nil, nil, SeasonSchedule{MatchDays: []int{0}, KickoffSlots: []string{"20:00", "20:30"}})
 	if err != nil {
 		t.Fatalf("create season: %v", err)
 	}
-	div, err := s.CreateDivision(ctx, season.ID, DivisionInput{Name: "Premier", PlayoffSpots: 4, KickoffDay: 0, KickoffSlots: []string{"20:00", "20:30"}})
+	div, err := s.CreateDivision(ctx, season.ID, DivisionInput{Name: "Premier", PlayoffSpots: 4})
 	if err != nil {
 		t.Fatalf("create division: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestSchemaAndQueries(t *testing.T) {
 	}
 
 	// A club is in one division per season.
-	div2, err := s.CreateDivision(ctx, season.ID, DivisionInput{Name: "Championship", PlayoffSpots: 2, KickoffDay: 0, KickoffSlots: []string{"20:00"}})
+	div2, err := s.CreateDivision(ctx, season.ID, DivisionInput{Name: "Championship", PlayoffSpots: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSchemaAndQueries(t *testing.T) {
 	}
 
 	// Fixtures, results, standings.
-	fx, err := domain.GenerateFixtures(domain.FixtureInput{ClubIDs: clubIDs, FirstDate: refDate(), KickoffDay: 0, Slots: []string{"20:00", "20:30"}, Legs: 2})
+	fx, err := domain.GenerateFixtures(domain.FixtureInput{ClubIDs: clubIDs, FirstDate: refDate(), MatchDays: []int{0}, Slots: []string{"20:00", "20:30"}, Legs: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSchemaAndQueries(t *testing.T) {
 	if err := s.SetSeasonStatus(ctx, season.ID, domain.SeasonActive); err != nil {
 		t.Fatal(err)
 	}
-	s2, err := s.CreateSeason(ctx, 5, "Season 05", nil, nil)
+	s2, err := s.CreateSeason(ctx, 5, "Season 05", nil, nil, SeasonSchedule{MatchDays: []int{0}, KickoffSlots: []string{"20:00"}})
 	if err != nil {
 		t.Fatal(err)
 	}

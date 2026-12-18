@@ -5,8 +5,7 @@ import toast from 'react-hot-toast';
 import {
   ArrowUturnLeftIcon,
   FlagIcon,
-  LockClosedIcon,
-  LockOpenIcon,
+  GiftIcon,
   PencilSquareIcon,
   PlayIcon,
   PlusIcon,
@@ -16,15 +15,18 @@ import {
 import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, Spinner } from '../../../components';
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
-import type { ArenaClub, ArenaSeasonStatus } from '../../../types';
+import type { ArenaClub, ArenaPrize, ArenaSeasonStatus } from '../../../types';
 import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
-import { errorMessage } from '../../utils';
+import { describeSchedule, errorMessage, formatPrize } from '../../utils';
 import { DivisionFormModal } from './DivisionFormModal';
 import { DivisionPanel } from './DivisionPanel';
+import { PrizesModal } from './PrizesModal';
 import { SeasonFormModal } from './SeasonFormModal';
 import { SEASON_STATUS, invalidateArena, seasonDates, seasonKeys } from './seasonHelpers';
 
-type PendingAction = { kind: 'status'; to: ArenaSeasonStatus } | { kind: 'window'; open: boolean };
+const NO_PRIZES: ArenaPrize[] = [];
+
+type PendingAction = { kind: 'status'; to: ArenaSeasonStatus };
 
 interface StageAction {
   to: ArenaSeasonStatus;
@@ -70,11 +72,11 @@ const BACK_TO_LEAGUE: StageAction = {
 const COMPLETE: StageAction = {
   to: 'completed',
   title: 'Complete the season',
-  explain: "Ends the season for good: tables and results are final and the transfer window closes. This can't be undone.",
+  explain: "Ends the season for good: tables and results are final. This can't be undone.",
   button: 'Complete season',
   variant: 'warning',
   icon: FlagIcon,
-  confirmDescription: "The season is finished. Its tables and results become final, the transfer window closes and nothing can be changed afterwards. This can't be undone.",
+  confirmDescription: "The season is finished. Its tables and results become final and nothing can be changed afterwards. This can't be undone.",
   tone: 'warning',
 };
 
@@ -111,6 +113,7 @@ export const ArenaAdminSeasonDetail = () => {
 
   const [editingSeason, setEditingSeason] = useState(false);
   const [addingDivision, setAddingDivision] = useState(false);
+  const [editingPrizes, setEditingPrizes] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
   const { data: season, isLoading, error, refetch } = useQuery({
@@ -129,6 +132,7 @@ export const ArenaAdminSeasonDetail = () => {
   );
 
   const divisions = season?.divisions ?? [];
+  const prizes = season?.prizes ?? NO_PRIZES;
   const clubTotal = divisions.reduce((n, d) => n + d.club_count, 0);
 
   const closePending = () => setPending(null);
@@ -149,15 +153,6 @@ export const ArenaAdminSeasonDetail = () => {
     },
     onError: onFail,
   });
-  const setWindow = useMutation({
-    mutationFn: (open: boolean) => arenaApi.setTransferWindow(id, open),
-    onSuccess: (s) => {
-      toast.success(s.transfer_window_open ? 'Transfer window opened.' : 'Transfer window closed.');
-      onDone();
-    },
-    onError: onFail,
-  });
-
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
@@ -229,9 +224,7 @@ export const ArenaAdminSeasonDetail = () => {
             <Fact label="Divisions">
               {divisions.length} {divisions.length === 1 ? 'division' : 'divisions'}, {clubTotal} {clubTotal === 1 ? 'club' : 'clubs'}
             </Fact>
-            <Fact label="Transfer window">
-              <StatusBadge tone={season.transfer_window_open ? 'success' : 'neutral'}>{season.transfer_window_open ? 'Open' : 'Closed'}</StatusBadge>
-            </Fact>
+            <Fact label="Match schedule">{describeSchedule(season)}</Fact>
           </dl>
           <p className="text-sm text-gray-600 dark:text-gray-400">{status.blurb}</p>
 
@@ -249,24 +242,6 @@ export const ArenaAdminSeasonDetail = () => {
                 {a.explain}
               </ActionBlock>
             ))}
-            <ActionBlock
-              title="Transfer window"
-              action={
-                season.transfer_window_open ? (
-                  <Button shape="square" variant="outline" icon={LockClosedIcon} onClick={() => setPending({ kind: 'window', open: false })}>
-                    Close transfer window
-                  </Button>
-                ) : (
-                  <Button shape="square" variant="info" icon={LockOpenIcon} disabled={completed} onClick={() => setPending({ kind: 'window', open: true })}>
-                    Open transfer window
-                  </Button>
-                )
-              }
-            >
-              {completed && !season.transfer_window_open
-                ? "A completed season can't open its transfer window."
-                : 'Contracts can only be offered and signed while the window is open. Closing it pauses all transfers.'}
-            </ActionBlock>
           </div>
 
           <div>
@@ -275,6 +250,34 @@ export const ArenaAdminSeasonDetail = () => {
             </Button>
           </div>
         </div>
+        </Panel>
+      </Reveal>
+
+      <Reveal>
+        <Panel title="Prizes">
+          <div className="flex flex-col gap-4">
+            {prizes.length === 0 ? (
+              <EmptyState
+                icon={GiftIcon}
+                title="No prizes yet"
+                description="Add any prize you like, for example Regular Season Winner or Highest Goal Scorer. Prizes only show on the Tournament page once you add them."
+              />
+            ) : (
+              <ul className="divide-y divide-gray-200 border border-gray-200 dark:divide-white/10 dark:border-white/10">
+                {prizes.map((p) => (
+                  <li key={p.id} className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
+                    <span className="min-w-0 break-words text-sm font-bold text-sffl-navy dark:text-white">{p.label}</span>
+                    <span className="shrink-0 text-sm font-extrabold text-sffl-red">{formatPrize(p.amount, season.prize_currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <Button shape="square" variant="outline" size="sm" icon={PencilSquareIcon} onClick={() => setEditingPrizes(true)}>
+                {prizes.length === 0 ? 'Add prizes' : 'Edit prizes'}
+              </Button>
+            </div>
+          </div>
         </Panel>
       </Reveal>
 
@@ -320,7 +323,8 @@ export const ArenaAdminSeasonDetail = () => {
       </div>
 
       {editingSeason && <SeasonFormModal season={season} onClose={() => setEditingSeason(false)} />}
-      {addingDivision && <DivisionFormModal seasonId={season.id} onClose={() => setAddingDivision(false)} />}
+      {editingPrizes && <PrizesModal season={season} onClose={() => setEditingPrizes(false)} />}
+      {addingDivision && <DivisionFormModal seasonId={season.id} schedule={season} onClose={() => setAddingDivision(false)} />}
 
       <ConfirmDialog
         open={pending?.kind === 'status' && Boolean(stage)}
@@ -332,22 +336,6 @@ export const ArenaAdminSeasonDetail = () => {
         icon={stage?.icon}
         pending={setStatus.isPending}
         onConfirm={() => pending?.kind === 'status' && setStatus.mutate(pending.to)}
-        onCancel={closePending}
-      />
-      <ConfirmDialog
-        open={pending?.kind === 'window'}
-        title={pending?.kind === 'window' && pending.open ? 'Open the transfer window?' : 'Close the transfer window?'}
-        description={
-          pending?.kind === 'window' && pending.open
-            ? 'Club managers can start offering contracts, and players can sign or turn them down.'
-            : 'No new contracts can be offered or signed until the window is opened again. Offers already made stay as they are.'
-        }
-        body={<ConfirmSummary rows={[['Season', season.name], ['Window now', season.transfer_window_open ? 'Open' : 'Closed']]} />}
-        confirmLabel={pending?.kind === 'window' && pending.open ? 'Open window' : 'Close window'}
-        tone={pending?.kind === 'window' && pending.open ? 'success' : 'warning'}
-        icon={pending?.kind === 'window' && pending.open ? LockOpenIcon : LockClosedIcon}
-        pending={setWindow.isPending}
-        onConfirm={() => pending?.kind === 'window' && setWindow.mutate(pending.open)}
         onCancel={closePending}
       />
     </div>

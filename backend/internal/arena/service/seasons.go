@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,6 +17,68 @@ type SeasonInput struct {
 	Name     string `json:"name"`
 	StartsOn string `json:"starts_on"`
 	EndsOn   string `json:"ends_on"`
+	// The schedule. Left out, a new season plays Sundays at 20:00 and 20:30, a
+	// whole round each game day, and an edited season keeps what it had.
+	MatchDays     []int    `json:"match_days"`
+	KickoffSlots  []string `json:"kickoff_slots"`
+	MatchesPerDay *int     `json:"matches_per_day"`
+}
+
+const (
+	maxKickoffSlots = 24
+	maxMatchesDay   = 100
+)
+
+// validateSchedule cleans the match days, kick-off times and matches per day,
+// falling back to current (or the defaults) for anything left out.
+func validateSchedule(in SeasonInput, current store.SeasonSchedule) (store.SeasonSchedule, error) {
+	out := current
+	if len(out.MatchDays) == 0 {
+		out.MatchDays = []int{0}
+	}
+	if len(out.KickoffSlots) == 0 {
+		out.KickoffSlots = []string{"20:00", "20:30"}
+	}
+	if len(in.MatchDays) > 0 {
+		seen := map[int]bool{}
+		days := []int{}
+		for _, d := range in.MatchDays {
+			if d < 0 || d > 6 {
+				return out, badRequest("Match days must be from Sunday to Saturday.")
+			}
+			if !seen[d] {
+				seen[d] = true
+				days = append(days, d)
+			}
+		}
+		sort.Ints(days)
+		out.MatchDays = days
+	}
+	if len(in.KickoffSlots) > 0 {
+		if len(in.KickoffSlots) > maxKickoffSlots {
+			return out, badRequest("Add up to %d kick-off times.", maxKickoffSlots)
+		}
+		seen := map[string]bool{}
+		slots := make([]string, 0, len(in.KickoffSlots))
+		for _, sl := range in.KickoffSlots {
+			sl = strings.TrimSpace(sl)
+			if _, _, err := domain.ParseSlot(sl); err != nil {
+				return out, badRequest("%s", err.Error())
+			}
+			if !seen[sl] {
+				seen[sl] = true
+				slots = append(slots, sl)
+			}
+		}
+		out.KickoffSlots = slots
+	}
+	if in.MatchesPerDay != nil {
+		if *in.MatchesPerDay < 0 || *in.MatchesPerDay > maxMatchesDay {
+			return out, badRequest("Matches per game day must be between 0 and %d.", maxMatchesDay)
+		}
+		out.MatchesPerDay = *in.MatchesPerDay
+	}
+	return out, nil
 }
 
 func validateSeason(in SeasonInput) (name string, starts, ends *string, err error) {
@@ -37,7 +100,15 @@ func validateSeason(in SeasonInput) (name string, starts, ends *string, err erro
 
 func (s *Service) ListSeasons(ctx context.Context) ([]domain.Season, error) {
 	out, err := s.store.ListSeasons(ctx)
-	return out, s.wrap(err, "seasons")
+	if err != nil {
+		return nil, s.wrap(err, "seasons")
+	}
+	for i := range out {
+		if out[i].Prizes, err = s.store.ListPrizes(ctx, out[i].ID); err != nil {
+			return nil, s.wrap(err, "prizes")
+		}
+	}
+	return out, nil
 }
 
 // SeasonWithDivisions is a season and its divisions.
@@ -45,6 +116,9 @@ func (s *Service) SeasonWithDivisions(ctx context.Context, id string) (*domain.S
 	season, err := s.store.GetSeason(ctx, id)
 	if err != nil {
 		return nil, s.wrap(err, "Season")
+	}
+	if season.Prizes, err = s.store.ListPrizes(ctx, id); err != nil {
+		return nil, s.wrap(err, "prizes")
 	}
 	season.Divisions, err = s.store.ListDivisions(ctx, id)
 	return season, s.wrap(err, "divisions")
@@ -58,8 +132,16 @@ func (s *Service) CreateSeason(ctx context.Context, in SeasonInput) (*domain.Sea
 	if err != nil {
 		return nil, err
 	}
-	season, err := s.store.CreateSeason(ctx, in.Number, name, starts, ends)
-	return season, s.wrap(err, "season")
+	sched, err := validateSchedule(in, store.SeasonSchedule{})
+	if err != nil {
+		return nil, err
+	}
+	season, err := s.store.CreateSeason(ctx, in.Number, name, starts, ends, sched)
+	if err != nil {
+		return nil, s.wrap(err, "season")
+	}
+	season.Prizes = []domain.Prize{}
+	return season, nil
 }
 
 func (s *Service) UpdateSeason(ctx context.Context, id string, in SeasonInput) (*domain.Season, error) {
@@ -67,8 +149,20 @@ func (s *Service) UpdateSeason(ctx context.Context, id string, in SeasonInput) (
 	if err != nil {
 		return nil, err
 	}
-	season, err := s.store.UpdateSeason(ctx, id, name, starts, ends)
-	return season, s.wrap(err, "Season")
+	current, err := s.store.GetSeason(ctx, id)
+	if err != nil {
+		return nil, s.wrap(err, "Season")
+	}
+	sched, err := validateSchedule(in, store.SeasonSchedule{MatchDays: current.MatchDays, KickoffSlots: current.KickoffSlots, MatchesPerDay: current.MatchesPerDay})
+	if err != nil {
+		return nil, err
+	}
+	season, err := s.store.UpdateSeason(ctx, id, name, starts, ends, sched)
+	if err != nil {
+		return nil, s.wrap(err, "Season")
+	}
+	season.Prizes, err = s.store.ListPrizes(ctx, id)
+	return season, s.wrap(err, "prizes")
 }
 
 // allowedSeasonMoves is where a season's status may go next.
@@ -110,43 +204,69 @@ func (s *Service) SetSeasonStatus(ctx context.Context, id, to string) (*domain.S
 				return badRequest("Add a division with at least 2 clubs before starting the season.")
 			}
 		}
-		if err := tx.SetSeasonStatus(ctx, id, to); err != nil {
-			return err
-		}
-		if to == domain.SeasonCompleted {
-			// A finished season can't keep transfers open.
-			return tx.SetTransferWindow(ctx, id, false)
-		}
-		return nil
+		return tx.SetSeasonStatus(ctx, id, to)
 	})
 	if err != nil {
 		return nil, s.wrap(err, "Season")
 	}
-	return s.store.GetSeason(ctx, id)
+	return s.SeasonWithDivisions(ctx, id)
 }
 
-func (s *Service) SetTransferWindow(ctx context.Context, id string, open bool) (*domain.Season, error) {
-	season, err := s.store.GetSeason(ctx, id)
-	if err != nil {
+// ---- prizes ----------------------------------------------------------------
+
+const maxPrizes = 30
+
+// PrizeInput is one prize in the list an organiser saves.
+type PrizeInput struct {
+	Label  string `json:"label"`
+	Amount int64  `json:"amount"`
+}
+
+// PrizesInput replaces a season's prizes.
+type PrizesInput struct {
+	Currency string       `json:"currency"`
+	Prizes   []PrizeInput `json:"prizes"`
+}
+
+// SetPrizes replaces a season's whole prize list, and the currency symbol shown
+// with it. Only listed prizes appear on the public Tournament page.
+func (s *Service) SetPrizes(ctx context.Context, id string, in PrizesInput) (*domain.Season, error) {
+	currency := cleanText(in.Currency)
+	if currency == "" {
+		currency = "$"
+	}
+	if len([]rune(currency)) > 5 {
+		return nil, badRequest("The currency symbol can be up to 5 characters.")
+	}
+	if len(in.Prizes) > maxPrizes {
+		return nil, badRequest("Add up to %d prizes.", maxPrizes)
+	}
+	list := make([]store.PrizeInput, 0, len(in.Prizes))
+	for _, p := range in.Prizes {
+		label := cleanText(p.Label)
+		if n := len([]rune(label)); n < 2 || n > 60 {
+			return nil, badRequest("Give each prize a name of 2 to 60 characters.")
+		}
+		if p.Amount < 0 || p.Amount > 1_000_000_000_000 {
+			return nil, badRequest("A prize amount can't be negative.")
+		}
+		list = append(list, store.PrizeInput{Label: label, Amount: p.Amount})
+	}
+	if _, err := s.store.GetSeason(ctx, id); err != nil {
 		return nil, s.wrap(err, "Season")
 	}
-	if open && season.Status == domain.SeasonCompleted {
-		return nil, badRequest("A completed season can't open its transfer window.")
+	if err := s.store.InTx(ctx, func(tx *store.Store) error { return tx.ReplacePrizes(ctx, id, currency, list) }); err != nil {
+		return nil, s.wrap(err, "prizes")
 	}
-	if err := s.store.SetTransferWindow(ctx, id, open); err != nil {
-		return nil, s.wrap(err, "Season")
-	}
-	return s.store.GetSeason(ctx, id)
+	return s.SeasonWithDivisions(ctx, id)
 }
 
 // ---- divisions -------------------------------------------------------------
 
 type DivisionInput struct {
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	PlayoffSpots int      `json:"playoff_spots"`
-	KickoffDay   int      `json:"kickoff_day"`
-	KickoffSlots []string `json:"kickoff_slots"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	PlayoffSpots int    `json:"playoff_spots"`
 }
 
 func validateDivision(in DivisionInput) (store.DivisionInput, error) {
@@ -160,25 +280,7 @@ func validateDivision(in DivisionInput) (store.DivisionInput, error) {
 	if in.PlayoffSpots != 0 && in.PlayoffSpots != 2 && in.PlayoffSpots != 4 {
 		return store.DivisionInput{}, badRequest("Playoff places must be 0, 2 or 4.")
 	}
-	if in.KickoffDay < 0 || in.KickoffDay > 6 {
-		return store.DivisionInput{}, badRequest("Pick a match day from Sunday to Saturday.")
-	}
-	if len(in.KickoffSlots) == 0 || len(in.KickoffSlots) > 6 {
-		return store.DivisionInput{}, badRequest("Add between 1 and 6 kick-off times.")
-	}
-	seen := map[string]bool{}
-	slots := make([]string, 0, len(in.KickoffSlots))
-	for _, sl := range in.KickoffSlots {
-		sl = strings.TrimSpace(sl)
-		if _, _, err := domain.ParseSlot(sl); err != nil {
-			return store.DivisionInput{}, badRequest("%s", err.Error())
-		}
-		if !seen[sl] {
-			seen[sl] = true
-			slots = append(slots, sl)
-		}
-	}
-	return store.DivisionInput{Name: name, Description: cleanText(in.Description), PlayoffSpots: in.PlayoffSpots, KickoffDay: in.KickoffDay, KickoffSlots: slots}, nil
+	return store.DivisionInput{Name: name, Description: cleanText(in.Description), PlayoffSpots: in.PlayoffSpots}, nil
 }
 
 func (s *Service) CreateDivision(ctx context.Context, seasonID string, in DivisionInput) (*domain.Division, error) {
@@ -347,7 +449,7 @@ func (s *Service) planFixtures(ctx context.Context, tx *store.Store, divisionID 
 		ids = append(ids, r.ID)
 	}
 	fx, gerr := domain.GenerateFixtures(domain.FixtureInput{
-		ClubIDs: ids, FirstDate: first, KickoffDay: d.KickoffDay, Slots: d.KickoffSlots, Legs: legs,
+		ClubIDs: ids, FirstDate: first, MatchDays: d.MatchDays, Slots: d.KickoffSlots, MatchesPerDay: d.MatchesPerDay, Legs: legs,
 	})
 	if gerr != nil {
 		return nil, nil, nil, badRequest("%s", gerr.Error())

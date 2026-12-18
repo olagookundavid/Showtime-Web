@@ -95,7 +95,7 @@ export const arenaAdminNavFor = (canView: (feature: FeatureKey) => boolean): Are
     nav.push({ to: '/esports/admin/results', eyebrow: ORGANISER_EYEBROW, title: 'Results', subtitle: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, matchPaths: ['/esports/admin/results/:matchId'] });
   }
   if (canView('arena_transfers')) {
-    nav.push({ to: '/esports/admin/transfers', eyebrow: ORGANISER_EYEBROW, title: 'Transfers', subtitle: 'Every contract and the transfer window.', icon: ArrowsRightLeftIcon });
+    nav.push({ to: '/esports/admin/transfers', eyebrow: ORGANISER_EYEBROW, title: 'Transfers', subtitle: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon });
   }
   return nav;
 };

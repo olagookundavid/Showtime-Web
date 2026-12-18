@@ -21,7 +21,7 @@ func TestResultReports(t *testing.T) {
 	svc.now = func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, domain.Lagos) }
 
 	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01", StartsOn: "2026-10-12", EndsOn: "2026-12-31"}))
-	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2, KickoffSlots: []string{"20:00"}}))
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2}))
 
 	mgrA := newUser(t, pool, "mgr-a@example.com")
 	mgrB := newUser(t, pool, "mgr-b@example.com")

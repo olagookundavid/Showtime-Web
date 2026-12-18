@@ -38,7 +38,7 @@ import {
   formatNaira,
   squadRoleLabel,
 } from '../../utils';
-import { MANAGE_KEY, NO_CONTRACTS, isOpenContract, manageKeys, useTransferWindow } from './ContractShared';
+import { MANAGE_KEY, NO_CONTRACTS, isOpenContract, manageKeys, useTransferSeason } from './ContractShared';
 import { OfferDeclineModal } from './OfferDeclineModal';
 import { OfferDetailModal } from './OfferDetailModal';
 import { OfferMakeModal } from './OfferMakeModal';
@@ -48,7 +48,7 @@ type PendingAction = { kind: 'withdraw' | 'approve'; contract: ArenaContract };
 
 const NO_PLAYERS: ArenaPlayer[] = [];
 const TABS: Tab[] = ['offers', 'requests', 'free'];
-const CLOSED_HINT = 'The transfer window is closed.';
+const CLOSED_HINT = 'This season is completed, so contracts can no longer be made or signed.';
 
 const platformLabel = (p: string) => PLATFORMS.find((x) => x.value === p)?.label ?? p;
 
@@ -59,7 +59,7 @@ const FeeNote = () => (
 export const ArenaManageTransfers = () => {
   const qc = useQueryClient();
   const me = useArenaMe();
-  const tw = useTransferWindow();
+  const tw = useTransferSeason();
   const [params, setParams] = useSearchParams();
 
   const requested = params.get('tab');
@@ -241,7 +241,7 @@ export const ArenaManageTransfers = () => {
         <div role="status" className="flex items-start gap-3 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <LockClosedIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p>
-            <span className="font-bold">The transfer window is closed.</span> Offers can't be made or signed, and releases can't be approved, until the organiser opens it. You can still look at your offers, withdraw them and decline requests.
+            <span className="font-bold">This season is completed.</span> Offers can't be made or signed, and releases can't be approved. You can still look at your offers, withdraw them and decline requests.
           </p>
         </div>
       )}

@@ -70,29 +70,50 @@ func ValidSquadRole(r string) bool {
 }
 
 type Season struct {
-	ID                 string     `json:"id"`
-	Number             int        `json:"number"`
-	Name               string     `json:"name"`
-	StartsOn           *string    `json:"starts_on"`
-	EndsOn             *string    `json:"ends_on"`
-	Status             string     `json:"status"`
-	TransferWindowOpen bool       `json:"transfer_window_open"`
-	CreatedAt          time.Time  `json:"created_at"`
-	UpdatedAt          time.Time  `json:"updated_at"`
-	Divisions          []Division `json:"divisions,omitempty"`
+	ID       string  `json:"id"`
+	Number   int     `json:"number"`
+	Name     string  `json:"name"`
+	StartsOn *string `json:"starts_on"`
+	EndsOn   *string `json:"ends_on"`
+	Status   string  `json:"status"`
+	// The schedule every division of the season plays to: the weekdays that are
+	// game days (0 = Sunday ... 6 = Saturday, Lagos time), the kick-off times used
+	// in turn on each of them, and how many matches are played per game day (0 =
+	// a whole round, so every club plays once).
+	MatchDays     []int    `json:"match_days"`
+	KickoffSlots  []string `json:"kickoff_slots"`
+	MatchesPerDay int      `json:"matches_per_day"`
+	// PrizeCurrency is the symbol shown before every prize amount, e.g. "$".
+	PrizeCurrency string     `json:"prize_currency"`
+	Prizes        []Prize    `json:"prizes"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	Divisions     []Division `json:"divisions,omitempty"`
+}
+
+// Prize is something the organiser has put up for a season, for any place or
+// award they like ("Regular Season Winner", "Highest Goal Scorer"). Only listed
+// prizes are shown publicly.
+type Prize struct {
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Amount    int64  `json:"amount"`
+	SortOrder int    `json:"sort_order"`
 }
 
 type Division struct {
-	ID           string   `json:"id"`
-	SeasonID     string   `json:"season_id"`
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	SortOrder    int      `json:"sort_order"`
-	PlayoffSpots int      `json:"playoff_spots"`
-	KickoffDay   int      `json:"kickoff_day"`
-	KickoffSlots []string `json:"kickoff_slots"`
-	ClubIDs      []string `json:"club_ids"`
-	ClubCount    int      `json:"club_count"`
+	ID           string `json:"id"`
+	SeasonID     string `json:"season_id"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	SortOrder    int    `json:"sort_order"`
+	PlayoffSpots int    `json:"playoff_spots"`
+	// The next three are the season's schedule, copied here for convenience.
+	MatchDays     []int    `json:"match_days"`
+	KickoffSlots  []string `json:"kickoff_slots"`
+	MatchesPerDay int      `json:"matches_per_day"`
+	ClubIDs       []string `json:"club_ids"`
+	ClubCount     int      `json:"club_count"`
 	// Locked is true once any of the division's matches has a result, which is
 	// when clubs stop being movable.
 	Locked bool `json:"locked"`

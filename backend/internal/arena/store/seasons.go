@@ -9,13 +9,14 @@ import (
 )
 
 const seasonCols = `s.id, s.number, s.name, to_char(s.starts_on, 'YYYY-MM-DD'), to_char(s.ends_on, 'YYYY-MM-DD'),
-	s.status, s.transfer_window_open, s.created_at, s.updated_at`
+	s.status, s.match_days::int[], s.kickoff_slots, s.matches_per_day, s.prize_currency, s.created_at, s.updated_at`
 
 func scanSeason(row pgx.Row) (*domain.Season, error) {
 	var s domain.Season
-	if err := row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &s.TransferWindowOpen, &s.CreatedAt, &s.UpdatedAt); err != nil {
+	if err := row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &s.MatchDays, &s.KickoffSlots, &s.MatchesPerDay, &s.PrizeCurrency, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, notFound(err)
 	}
+	s.Prizes = []domain.Prize{}
 	return &s, nil
 }
 
@@ -29,9 +30,10 @@ func (s *Store) ListSeasons(ctx context.Context) ([]domain.Season, error) {
 	out := []domain.Season{}
 	for rows.Next() {
 		var x domain.Season
-		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &x.TransferWindowOpen, &x.CreatedAt, &x.UpdatedAt); err != nil {
+		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &x.MatchDays, &x.KickoffSlots, &x.MatchesPerDay, &x.PrizeCurrency, &x.CreatedAt, &x.UpdatedAt); err != nil {
 			return nil, err
 		}
+		x.Prizes = []domain.Prize{}
 		out = append(out, x)
 	}
 	return out, rows.Err()
@@ -52,16 +54,25 @@ func (s *Store) CurrentSeason(ctx context.Context) (*domain.Season, error) {
 		ORDER BY (s.status IN ('active', 'playoffs')) DESC, s.number DESC LIMIT 1`))
 }
 
-func (s *Store) CreateSeason(ctx context.Context, number int, name string, startsOn, endsOn *string) (*domain.Season, error) {
-	return scanSeason(s.db.QueryRow(ctx, `
-		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on) VALUES ($1, $2, $3::date, $4::date)
-		RETURNING `+seasonCols, number, name, startsOn, endsOn))
+// SeasonSchedule is when a season's games are played.
+type SeasonSchedule struct {
+	MatchDays     []int
+	KickoffSlots  []string
+	MatchesPerDay int
 }
 
-func (s *Store) UpdateSeason(ctx context.Context, id, name string, startsOn, endsOn *string) (*domain.Season, error) {
+func (s *Store) CreateSeason(ctx context.Context, number int, name string, startsOn, endsOn *string, sc SeasonSchedule) (*domain.Season, error) {
 	return scanSeason(s.db.QueryRow(ctx, `
-		UPDATE arena_seasons s SET name = $2, starts_on = $3::date, ends_on = $4::date, updated_at = NOW()
-		WHERE s.id = $1 RETURNING `+seasonCols, id, name, startsOn, endsOn))
+		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on, match_days, kickoff_slots, matches_per_day)
+		VALUES ($1, $2, $3::date, $4::date, $5::smallint[], $6, $7)
+		RETURNING `+seasonCols, number, name, startsOn, endsOn, sc.MatchDays, sc.KickoffSlots, sc.MatchesPerDay))
+}
+
+func (s *Store) UpdateSeason(ctx context.Context, id, name string, startsOn, endsOn *string, sc SeasonSchedule) (*domain.Season, error) {
+	return scanSeason(s.db.QueryRow(ctx, `
+		UPDATE arena_seasons s SET name = $2, starts_on = $3::date, ends_on = $4::date,
+			match_days = $5::smallint[], kickoff_slots = $6, matches_per_day = $7, updated_at = NOW()
+		WHERE s.id = $1 RETURNING `+seasonCols, id, name, startsOn, endsOn, sc.MatchDays, sc.KickoffSlots, sc.MatchesPerDay))
 }
 
 func (s *Store) SetSeasonStatus(ctx context.Context, id, status string) error {
@@ -75,26 +86,64 @@ func (s *Store) SetSeasonStatus(ctx context.Context, id, status string) error {
 	return nil
 }
 
-func (s *Store) SetTransferWindow(ctx context.Context, id string, open bool) error {
-	tag, err := s.db.Exec(ctx, `UPDATE arena_seasons SET transfer_window_open = $2, updated_at = NOW() WHERE id = $1`, id, open)
+// ---- prizes ----------------------------------------------------------------
+
+// ListPrizes returns a season's prizes in the order the organiser put them.
+func (s *Store) ListPrizes(ctx context.Context, seasonID string) ([]domain.Prize, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, label, amount, sort_order FROM arena_prizes WHERE season_id = $1 ORDER BY sort_order, created_at`, seasonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.Prize{}
+	for rows.Next() {
+		var p domain.Prize
+		if err := rows.Scan(&p.ID, &p.Label, &p.Amount, &p.SortOrder); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PrizeInput is one prize as the organiser enters it.
+type PrizeInput struct {
+	Label  string
+	Amount int64
+}
+
+// ReplacePrizes sets a season's currency symbol and its whole prize list.
+func (s *Store) ReplacePrizes(ctx context.Context, seasonID, currency string, prizes []PrizeInput) error {
+	tag, err := s.db.Exec(ctx, `UPDATE arena_seasons SET prize_currency = $2, updated_at = NOW() WHERE id = $1`, seasonID, currency)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+	if _, err := s.db.Exec(ctx, `DELETE FROM arena_prizes WHERE season_id = $1`, seasonID); err != nil {
+		return err
+	}
+	for i, p := range prizes {
+		if _, err := s.db.Exec(ctx, `INSERT INTO arena_prizes (season_id, label, amount, sort_order) VALUES ($1, $2, $3, $4)`, seasonID, p.Label, p.Amount, i); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 // ---- divisions -------------------------------------------------------------
 
-const divisionCols = `d.id, d.season_id, d.name, d.description, d.sort_order, d.playoff_spots, d.kickoff_day, d.kickoff_slots,
+const divisionCols = `d.id, d.season_id, d.name, d.description, d.sort_order, d.playoff_spots,
+	(SELECT se.match_days::int[] FROM arena_seasons se WHERE se.id = d.season_id),
+	(SELECT se.kickoff_slots FROM arena_seasons se WHERE se.id = d.season_id),
+	(SELECT se.matches_per_day FROM arena_seasons se WHERE se.id = d.season_id),
 	COALESCE((SELECT array_agg(dc.club_id::text ORDER BY dc.club_id) FROM arena_division_clubs dc WHERE dc.division_id = d.id), '{}'),
 	EXISTS (SELECT 1 FROM arena_matches m WHERE m.division_id = d.id AND m.status IN ('completed', 'forfeit'))`
 
 func scanDivision(row pgx.Row) (*domain.Division, error) {
 	var d domain.Division
-	if err := row.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.KickoffDay, &d.KickoffSlots, &d.ClubIDs, &d.Locked); err != nil {
+	if err := row.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.MatchDays, &d.KickoffSlots, &d.MatchesPerDay, &d.ClubIDs, &d.Locked); err != nil {
 		return nil, notFound(err)
 	}
 	d.ClubCount = len(d.ClubIDs)
@@ -110,7 +159,7 @@ func (s *Store) ListDivisions(ctx context.Context, seasonID string) ([]domain.Di
 	out := []domain.Division{}
 	for rows.Next() {
 		var d domain.Division
-		if err := rows.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.KickoffDay, &d.KickoffSlots, &d.ClubIDs, &d.Locked); err != nil {
+		if err := rows.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.MatchDays, &d.KickoffSlots, &d.MatchesPerDay, &d.ClubIDs, &d.Locked); err != nil {
 			return nil, err
 		}
 		d.ClubCount = len(d.ClubIDs)
@@ -132,16 +181,14 @@ type DivisionInput struct {
 	Name         string
 	Description  string
 	PlayoffSpots int
-	KickoffDay   int
-	KickoffSlots []string
 }
 
 func (s *Store) CreateDivision(ctx context.Context, seasonID string, in DivisionInput) (*domain.Division, error) {
 	var id string
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO arena_divisions (season_id, name, description, playoff_spots, kickoff_day, kickoff_slots, sort_order)
-		VALUES ($1, $2, $3, $4, $5, $6, COALESCE((SELECT MAX(sort_order) + 1 FROM arena_divisions WHERE season_id = $1), 0))
-		RETURNING id`, seasonID, in.Name, in.Description, in.PlayoffSpots, in.KickoffDay, in.KickoffSlots).Scan(&id)
+		INSERT INTO arena_divisions (season_id, name, description, playoff_spots, sort_order)
+		VALUES ($1, $2, $3, $4, COALESCE((SELECT MAX(sort_order) + 1 FROM arena_divisions WHERE season_id = $1), 0))
+		RETURNING id`, seasonID, in.Name, in.Description, in.PlayoffSpots).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +197,8 @@ func (s *Store) CreateDivision(ctx context.Context, seasonID string, in Division
 
 func (s *Store) UpdateDivision(ctx context.Context, id string, in DivisionInput) (*domain.Division, error) {
 	tag, err := s.db.Exec(ctx, `
-		UPDATE arena_divisions SET name = $2, description = $3, playoff_spots = $4, kickoff_day = $5, kickoff_slots = $6, updated_at = NOW()
-		WHERE id = $1`, id, in.Name, in.Description, in.PlayoffSpots, in.KickoffDay, in.KickoffSlots)
+		UPDATE arena_divisions SET name = $2, description = $3, playoff_spots = $4, updated_at = NOW()
+		WHERE id = $1`, id, in.Name, in.Description, in.PlayoffSpots)
 	if err != nil {
 		return nil, err
 	}
