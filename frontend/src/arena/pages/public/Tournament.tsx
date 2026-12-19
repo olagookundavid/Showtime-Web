@@ -70,7 +70,7 @@ export const ArenaTournament = () => {
                           : 'League only',
                   text:
                     division.playoff_spots === 7
-                      ? '1st gets a bye to the semi-finals. 2nd, 3rd and 4th are drawn at random against 5th, 6th and 7th in the quarter-finals, and a random quarter-final winner joins 1st in the semis.'
+                      ? '1st gets a bye to the semi-finals. 2nd faces 5th, 3rd faces 6th and 4th faces 7th in the quarter-finals, and a random quarter-final winner joins 1st in the semis.'
                       : division.playoff_spots === 4
                         ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. The winners meet in the final.'
                         : division.playoff_spots === 2

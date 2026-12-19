@@ -21,9 +21,9 @@ type BracketMatch struct {
 // PlanBracket pairs the top of a division for the playoffs. ranked is the league
 // table's club ids, best first. spots is the division's playoff_spots:
 //
-//	7: 1st has a bye to the semis; 2nd, 3rd and 4th each face a random one of
-//	   5th/6th/7th in the quarter-finals, and a random quarter-final's winner
-//	   joins 1st in the semis, the other two meeting in the other semi
+//	7: 1st has a bye to the semis; 2nd faces 5th, 3rd faces 6th and 4th faces
+//	   7th in the quarter-finals, and a random quarter-final's winner joins
+//	   1st in the semis, the other two meeting in the other semi
 //	4: semi-finals 1st v 4th and 2nd v 3rd, winners meet in the final
 //	2: a straight final, 1st v 2nd
 func PlanBracket(spots int, ranked []string) ([]BracketMatch, error) {
@@ -48,10 +48,7 @@ func PlanBracket(spots int, ranked []string) ([]BracketMatch, error) {
 		if len(ranked) < 7 {
 			return nil, fmt.Errorf("at least 7 clubs are needed for this bracket, this division has %d", len(ranked))
 		}
-		opponents, err := shuffleStrings(ranked[4:7])
-		if err != nil {
-			return nil, err
-		}
+		opponents := ranked[4:7]
 		quarterKeys, err := shuffleStrings([]string{"quarter1", "quarter2", "quarter3"})
 		if err != nil {
 			return nil, err

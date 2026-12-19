@@ -48,7 +48,6 @@ func TestPlanBracketSeven(t *testing.T) {
 		t.Error("7 spots with 6 clubs should refuse")
 	}
 
-	quarterOpponents := map[string]bool{}
 	byeFeeders := map[string]bool{}
 	for i := 0; i < 200; i++ {
 		plan, err := PlanBracket(7, ranked)
@@ -73,24 +72,14 @@ func TestPlanBracketSeven(t *testing.T) {
 			}
 		}
 
-		// "b", "c", "d" (2nd-4th) each anchor one quarter-final against one of
-		// "e", "f", "g" (5th-7th), with no repeats.
-		anchors := map[string]string{"quarter1": "b", "quarter2": "c", "quarter3": "d"}
-		seenOpponents := map[string]bool{}
-		for k, anchor := range anchors {
+		// 2nd faces 5th, 3rd faces 6th and 4th faces 7th, fixed every draw.
+		pairings := map[string][2]string{"quarter1": {"b", "e"}, "quarter2": {"c", "f"}, "quarter3": {"d", "g"}}
+		for k, pair := range pairings {
 			m := byKey[k]
-			if m.HomeClubID != anchor {
-				t.Fatalf("%s should be anchored by %s, got %+v", k, anchor, m)
+			if m.HomeClubID != pair[0] || m.AwayClubID != pair[1] {
+				t.Fatalf("%s should be %s v %s, got %+v", k, pair[0], pair[1], m)
 			}
-			if m.AwayClubID != "e" && m.AwayClubID != "f" && m.AwayClubID != "g" {
-				t.Fatalf("%s's opponent should be one of e/f/g, got %+v", k, m)
-			}
-			if seenOpponents[m.AwayClubID] {
-				t.Fatalf("opponent %s assigned to more than one quarter-final", m.AwayClubID)
-			}
-			seenOpponents[m.AwayClubID] = true
 		}
-		quarterOpponents[byKey["quarter1"].AwayClubID] = true
 
 		// Exactly one quarter-final feeds semi1 (joining the bye); the other two
 		// feed semi2. Both semis feed the final.
@@ -121,9 +110,6 @@ func TestPlanBracketSeven(t *testing.T) {
 		}
 	}
 
-	if len(quarterOpponents) < 2 {
-		t.Error("quarter1's opponent should vary across draws, the pairing isn't random")
-	}
 	if len(byeFeeders) < 2 {
 		t.Error("the quarter-final feeding the bye's semi should vary across draws, the draw isn't random")
 	}
