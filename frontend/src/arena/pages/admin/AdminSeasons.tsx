@@ -5,7 +5,7 @@ import { ArrowTopRightOnSquareIcon, PencilSquareIcon, PlusIcon, TrophyIcon } fro
 import { Button, DashboardPageHeader, DataTable, RowActions, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
-import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { EmptyState, Panel, StatusBadge } from '../../components';
 import { errorMessage } from '../../utils';
 import { SeasonFormModal } from './SeasonFormModal';
 import { SEASON_STATUS, seasonDates, seasonKeys } from './seasonHelpers';
@@ -70,8 +70,7 @@ export const ArenaAdminSeasons = () => {
         }
       />
 
-      <Reveal>
-        <Panel title="All seasons" flush>
+      <Panel title="All seasons" flush>
           {error ? (
             <EmptyState
               icon={TrophyIcon}
@@ -97,8 +96,7 @@ export const ArenaAdminSeasons = () => {
               emptyMessage="No seasons yet."
             />
           )}
-        </Panel>
-      </Reveal>
+      </Panel>
 
       {creating && (
         <SeasonFormModal

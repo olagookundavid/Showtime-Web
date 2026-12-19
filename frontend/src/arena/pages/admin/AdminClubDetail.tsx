@@ -19,7 +19,7 @@ import {
 } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaClub, ArenaPlayer } from '../../../types';
-import { Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
 import { PLATFORMS, errorMessage, squadRoleLabel } from '../../utils';
 import { ClubAddPlayerModal } from './ClubAddPlayer';
 import { ClubFormModal } from './ClubForm';
@@ -175,11 +175,9 @@ export const ArenaAdminClubDetail = () => {
     return (
       <div className="space-y-6">
         <DashboardPageHeader title="Club" subtitle="This club could not be loaded." back={{ to: '/esports/admin/clubs', label: 'Clubs' }} />
-        <Reveal>
-          <Panel title="Club not found">
-            <EmptyState title="We couldn't find this club" description="It may have been deleted. Go back to the list to pick another." action={<ButtonLink shape="square" to="/esports/admin/clubs">Back to clubs</ButtonLink>} />
-          </Panel>
-        </Reveal>
+        <Panel title="Club not found">
+          <EmptyState title="We couldn't find this club" description="It may have been deleted. Go back to the list to pick another." action={<ButtonLink shape="square" to="/esports/admin/clubs">Back to clubs</ButtonLink>} />
+        </Panel>
       </div>
     );
   }
@@ -205,7 +203,7 @@ export const ArenaAdminClubDetail = () => {
         }
       />
 
-      <Reveal className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Club">
           <div className="flex items-center gap-4">
             <Crest club={club} size="xl" />
@@ -255,7 +253,7 @@ export const ArenaAdminClubDetail = () => {
             />
           )}
         </Panel>
-      </Reveal>
+      </div>
 
       <section className="space-y-3">
         <div>
@@ -263,32 +261,28 @@ export const ArenaAdminClubDetail = () => {
           <p className="text-sm text-gray-600 dark:text-gray-400">{squad.length === 1 ? '1 player' : `${squad.length} players`} registered to {club.name} this season.</p>
         </div>
         {!squadQuery.isLoading && squad.length === 0 ? (
-          <Reveal>
-            <Panel title="No players yet">
-              <EmptyState
-                icon={UserGroupIcon}
-                title="This squad is empty"
-                description="A club needs players before its manager can pick a team. Add a free agent or create a new player."
-                action={
-                  <Button shape="square" icon={PlusIcon} onClick={() => setAdding(true)} disabled={archived}>
-                    Add player
-                  </Button>
-                }
-              />
-            </Panel>
-          </Reveal>
-        ) : (
-          <Reveal>
-            <DataTable
-              data={squad}
-              columns={columns}
-              loading={squadQuery.isLoading}
-              getRowId={(p) => p.id}
-              searchPlaceholder="Search the squad"
-              emptyMessage="No players match."
-              itemsPerPage={25}
+          <Panel title="No players yet">
+            <EmptyState
+              icon={UserGroupIcon}
+              title="This squad is empty"
+              description="A club needs players before its manager can pick a team. Add a free agent or create a new player."
+              action={
+                <Button shape="square" icon={PlusIcon} onClick={() => setAdding(true)} disabled={archived}>
+                  Add player
+                </Button>
+              }
             />
-          </Reveal>
+          </Panel>
+        ) : (
+          <DataTable
+            data={squad}
+            columns={columns}
+            loading={squadQuery.isLoading}
+            getRowId={(p) => p.id}
+            searchPlaceholder="Search the squad"
+            emptyMessage="No players match."
+            itemsPerPage={25}
+          />
         )}
       </section>
 

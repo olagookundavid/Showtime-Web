@@ -16,7 +16,7 @@ import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader,
 import { usePermissions } from '../../../hooks';
 import { arenaApi } from '../../../services';
 import type { ArenaClub, ArenaPrize, ArenaSeasonStatus } from '../../../types';
-import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { EmptyState, Panel, StatusBadge } from '../../components';
 import { describeSchedule, errorMessage, formatPrize } from '../../utils';
 import { DivisionFormModal } from './DivisionFormModal';
 import { DivisionPanel } from './DivisionPanel';
@@ -166,23 +166,21 @@ export const ArenaAdminSeasonDetail = () => {
     return (
       <div className="flex flex-col gap-6">
         <DashboardPageHeader title="Season" subtitle="This season could not be opened." back={{ to: '/esports/admin/seasons', label: 'Seasons' }} />
-        <Reveal>
-          <Panel title="Something went wrong">
-            <EmptyState
-              icon={TrophyIcon}
-              title="Season not found"
-              description={errorMessage(error, 'It may have been removed, or you may not have access.')}
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button shape="square" variant="outline" onClick={() => refetch()}>
-                    Try again
-                  </Button>
-                  <ButtonLink shape="square" to="/esports/admin/seasons">All seasons</ButtonLink>
-                </div>
-              }
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="Something went wrong">
+          <EmptyState
+            icon={TrophyIcon}
+            title="Season not found"
+            description={errorMessage(error, 'It may have been removed, or you may not have access.')}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button shape="square" variant="outline" onClick={() => refetch()}>
+                  Try again
+                </Button>
+                <ButtonLink shape="square" to="/esports/admin/seasons">All seasons</ButtonLink>
+              </div>
+            }
+          />
+        </Panel>
       </div>
     );
   }
@@ -213,8 +211,7 @@ export const ArenaAdminSeasonDetail = () => {
         }
       />
 
-      <Reveal>
-        <Panel title="Season">
+      <Panel title="Season">
           <div className="flex flex-col gap-5">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Fact label="Status">
@@ -250,11 +247,9 @@ export const ArenaAdminSeasonDetail = () => {
             </Button>
           </div>
         </div>
-        </Panel>
-      </Reveal>
+      </Panel>
 
-      <Reveal>
-        <Panel title="Prizes">
+      <Panel title="Prizes">
           <div className="flex flex-col gap-4">
             {prizes.length === 0 ? (
               <EmptyState
@@ -278,8 +273,7 @@ export const ArenaAdminSeasonDetail = () => {
               </Button>
             </div>
           </div>
-        </Panel>
-      </Reveal>
+      </Panel>
 
       <div className="flex flex-col gap-4">
         <div>
@@ -290,34 +284,31 @@ export const ArenaAdminSeasonDetail = () => {
         </div>
 
         {divisions.length === 0 ? (
-          <Reveal>
-            <Panel title="No divisions yet">
-              <EmptyState
-                icon={Squares2X2Icon}
-                title="Add your first division"
-                description="A division is a league of clubs that play each other. Add one, put clubs in it, then make its fixtures."
-                action={
-                  !completed && (
-                    <Button shape="square" icon={PlusIcon} onClick={() => setAddingDivision(true)}>
-                      Add division
-                    </Button>
-                  )
-                }
-              />
-            </Panel>
-          </Reveal>
+          <Panel title="No divisions yet">
+            <EmptyState
+              icon={Squares2X2Icon}
+              title="Add your first division"
+              description="A division is a league of clubs that play each other. Add one, put clubs in it, then make its fixtures."
+              action={
+                !completed && (
+                  <Button shape="square" icon={PlusIcon} onClick={() => setAddingDivision(true)}>
+                    Add division
+                  </Button>
+                )
+              }
+            />
+          </Panel>
         ) : (
-          divisions.map((d, i) => (
-            <Reveal key={d.id} delay={Math.min(i * 0.05, 0.3)}>
-              <DivisionPanel
-                season={season}
-                division={d}
-                divisions={divisions}
-                clubsById={clubsById}
-                canManageClubs={canSeeClubs}
-                canEnterResults={canEnterResults}
-              />
-            </Reveal>
+          divisions.map((d) => (
+            <DivisionPanel
+              key={d.id}
+              season={season}
+              division={d}
+              divisions={divisions}
+              clubsById={clubsById}
+              canManageClubs={canSeeClubs}
+              canEnterResults={canEnterResults}
+            />
           ))
         )}
       </div>

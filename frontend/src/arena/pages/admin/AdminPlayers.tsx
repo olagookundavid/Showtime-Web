@@ -16,7 +16,7 @@ import {
 import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, RowActions, Select, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaPlayer } from '../../../types';
-import { EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { EmptyState, Panel, StatusBadge } from '../../components';
 import { PLATFORMS, errorMessage } from '../../utils';
 import { PlayerFormModal, PlayerLinkModal, PlayerRegisterModal } from './PlayerForm';
 import { useClubOptions } from './PlayerFormHelpers';
@@ -195,35 +195,31 @@ export const ArenaAdminPlayers = () => {
       <DashboardPageHeader title="Players" subtitle="Players and their registrations." actions={addButton} />
 
       {!isLoading && !filtered && rows.length === 0 ? (
-        <Reveal>
-          <Panel title="No players yet">
-            <EmptyState
-              icon={UserGroupIcon}
-              title="Add your first player"
-              description="Players can also sign up themselves from their own Arena profile. Add one here to put them on a club straight away."
-              action={addButton}
-            />
-          </Panel>
-        </Reveal>
-      ) : (
-        <Reveal>
-          <DataTable
-            data={rows}
-            columns={columns}
-            loading={isLoading || (isFetching && !data)}
-            getRowId={(p) => p.id}
-            searchPlaceholder="Search by gamertag or EA ID"
-            onSearchSubmit={(term) => {
-              setSearch(term.trim());
-              setPage(1);
-            }}
-            serverPage={page}
-            totalServerPages={hasMore ? page + 1 : page}
-            onPageChange={setPage}
-            headerActions={toolbar}
-            emptyMessage={filtered ? 'No players match. Clear the search or a filter to see more.' : 'No players found.'}
+        <Panel title="No players yet">
+          <EmptyState
+            icon={UserGroupIcon}
+            title="Add your first player"
+            description="Players can also sign up themselves from their own Arena profile. Add one here to put them on a club straight away."
+            action={addButton}
           />
-        </Reveal>
+        </Panel>
+      ) : (
+        <DataTable
+          data={rows}
+          columns={columns}
+          loading={isLoading || (isFetching && !data)}
+          getRowId={(p) => p.id}
+          searchPlaceholder="Search by gamertag or EA ID"
+          onSearchSubmit={(term) => {
+            setSearch(term.trim());
+            setPage(1);
+          }}
+          serverPage={page}
+          totalServerPages={hasMore ? page + 1 : page}
+          onPageChange={setPage}
+          headerActions={toolbar}
+          emptyMessage={filtered ? 'No players match. Clear the search or a filter to see more.' : 'No players found.'}
+        />
       )}
 
       {dialog?.kind === 'form' && <PlayerFormModal player={dialog.player} onClose={() => setDialog(null)} />}

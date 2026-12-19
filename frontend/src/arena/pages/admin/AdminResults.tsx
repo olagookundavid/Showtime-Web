@@ -6,7 +6,7 @@ import { CalendarDaysIcon, ClipboardDocumentCheckIcon, ClipboardDocumentListIcon
 import { Button, ButtonLink, ConfirmDialog, ConfirmSummary, DashboardPageHeader, DataTable, Field, RowActions, Select, Tabs, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch } from '../../../types';
-import { Crest, EmptyState, Panel, Reveal, StatusBadge, type StatusTone } from '../../components';
+import { Crest, EmptyState, Panel, StatusBadge, type StatusTone } from '../../components';
 import { useReportQueue } from '../../hooks';
 import { useArenaScope } from '../../scope';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
@@ -167,16 +167,14 @@ export const ArenaAdminResults = () => {
     return (
       <div className="space-y-6">
         <DashboardPageHeader title="Results" subtitle="Enter scores, and confirm the ones clubs report." />
-        <Reveal>
-          <Panel title="No divisions yet">
-            <EmptyState
-              icon={ClipboardDocumentListIcon}
-              title="There is nothing to enter results for yet"
-              description="Results belong to fixtures, and fixtures belong to a division. Set up a season, add a division and generate its fixtures first."
-              action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="No divisions yet">
+          <EmptyState
+            icon={ClipboardDocumentListIcon}
+            title="There is nothing to enter results for yet"
+            description="Results belong to fixtures, and fixtures belong to a division. Set up a season, add a division and generate its fixtures first."
+            action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
+          />
+        </Panel>
       </div>
     );
   }
@@ -236,28 +234,24 @@ export const ArenaAdminResults = () => {
       {filter === 'reports' ? (
         <ReportQueue />
       ) : !isLoading && all.length === 0 ? (
-        <Reveal>
-          <Panel title="No fixtures">
-            <EmptyState
-              icon={CalendarDaysIcon}
-              title="This division has no fixtures yet"
-              description="Generate the league fixtures from the season's page, then come back to enter results as matches are played."
-              action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
-            />
-          </Panel>
-        </Reveal>
-      ) : (
-        <Reveal>
-          <DataTable
-            data={rows}
-            columns={columns}
-            loading={isLoading || scopeLoading}
-            getRowId={(m) => m.id}
-            searchPlaceholder="Search by club or matchweek"
-            emptyMessage={filter === 'needs' ? 'Nothing is waiting for a result. All caught up.' : filter === 'played' ? 'No results have been entered yet.' : 'No matches found.'}
-            itemsPerPage={20}
+        <Panel title="No fixtures">
+          <EmptyState
+            icon={CalendarDaysIcon}
+            title="This division has no fixtures yet"
+            description="Generate the league fixtures from the season's page, then come back to enter results as matches are played."
+            action={<ButtonLink shape="square" to="/esports/admin/seasons">Go to Seasons</ButtonLink>}
           />
-        </Reveal>
+        </Panel>
+      ) : (
+        <DataTable
+          data={rows}
+          columns={columns}
+          loading={isLoading || scopeLoading}
+          getRowId={(m) => m.id}
+          searchPlaceholder="Search by club or matchweek"
+          emptyMessage={filter === 'needs' ? 'Nothing is waiting for a result. All caught up.' : filter === 'played' ? 'No results have been entered yet.' : 'No matches found.'}
+          itemsPerPage={20}
+        />
       )}
 
       <ConfirmDialog

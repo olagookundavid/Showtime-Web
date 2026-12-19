@@ -5,7 +5,7 @@ import { ArrowsRightLeftIcon, DocumentTextIcon, XCircleIcon } from '@heroicons/r
 import { ConfirmDialog, ConfirmSummary, DataTable, Field, RowActions, Select, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaContract, ArenaContractStatus } from '../../../types';
-import { Crest, EmptyState, Panel, Reveal, StatusBadge, contractTone } from '../../components';
+import { Crest, EmptyState, Panel, StatusBadge, contractTone } from '../../components';
 import { CONTRACT_STATUS_LABEL, errorMessage, formatDateOnly, formatNaira, squadRoleLabel } from '../../utils';
 import { TransferDetailModal } from './TransferDetailModal';
 
@@ -113,26 +113,22 @@ export const ArenaAdminTransfers = () => {
       </div>
 
       {!isLoading && contracts.length === 0 && status === 'all' ? (
-        <Reveal>
-          <Panel title="No contracts yet">
-            <EmptyState
-              icon={ArrowsRightLeftIcon}
-              title="No offers have been made this season"
-              description="Club managers make offers to players from their own Transfers page. They will all appear here."
-            />
-          </Panel>
-        </Reveal>
-      ) : (
-        <Reveal>
-          <DataTable
-            data={contracts}
-            columns={columns}
-            loading={isLoading}
-            getRowId={(k) => k.id}
-            searchPlaceholder="Search by player or club"
-            emptyMessage={status === 'open' ? 'No offers are waiting on anyone right now.' : 'No contracts match this filter.'}
+        <Panel title="No contracts yet">
+          <EmptyState
+            icon={ArrowsRightLeftIcon}
+            title="No offers have been made this season"
+            description="Club managers make offers to players from their own Transfers page. They will all appear here."
           />
-        </Reveal>
+        </Panel>
+      ) : (
+        <DataTable
+          data={contracts}
+          columns={columns}
+          loading={isLoading}
+          getRowId={(k) => k.id}
+          searchPlaceholder="Search by player or club"
+          emptyMessage={status === 'open' ? 'No offers are waiting on anyone right now.' : 'No contracts match this filter.'}
+        />
       )}
 
       {viewing && <TransferDetailModal contract={viewing} onClose={() => setViewing(null)} />}

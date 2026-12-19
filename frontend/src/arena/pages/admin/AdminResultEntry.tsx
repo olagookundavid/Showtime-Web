@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
 import { ButtonLink, DashboardPageHeader, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
-import { EmptyState, Panel, Reveal, ResultEntryForm } from '../../components';
+import { EmptyState, Panel, ResultEntryForm } from '../../components';
 import { errorMessage } from '../../utils';
 
 export const ArenaAdminResultEntry = () => {
@@ -31,16 +31,14 @@ export const ArenaAdminResultEntry = () => {
     return (
       <div className="space-y-6">
         <DashboardPageHeader title="Enter Result" subtitle="This match could not be opened." back={{ to: '/esports/admin/results', label: 'Results' }} />
-        <Reveal>
-          <Panel title="Match unavailable">
-            <EmptyState
-              icon={ClipboardDocumentListIcon}
-              title="We couldn't open this match"
-              description={error ? errorMessage(error) : 'It may not exist any more, or it is still waiting for its clubs to be decided.'}
-              action={<ButtonLink shape="square" to="/esports/admin/results">Back to results</ButtonLink>}
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="Match unavailable">
+          <EmptyState
+            icon={ClipboardDocumentListIcon}
+            title="We couldn't open this match"
+            description={error ? errorMessage(error) : 'It may not exist any more, or it is still waiting for its clubs to be decided.'}
+            action={<ButtonLink shape="square" to="/esports/admin/results">Back to results</ButtonLink>}
+          />
+        </Panel>
       </div>
     );
   }

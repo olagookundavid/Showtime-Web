@@ -4,7 +4,7 @@ import { PlusIcon, ScaleIcon } from '@heroicons/react/24/outline';
 import { Button, DashboardPageHeader, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaRuleSection } from '../../../types';
-import { EmptyState, Reveal, Stagger, StaggerItem } from '../../components';
+import { EmptyState } from '../../components';
 import { errorMessage } from '../../utils';
 import { RuleSectionFormModal } from './RuleSectionFormModal';
 import { RuleSectionPanel } from './RuleSectionPanel';
@@ -32,31 +32,25 @@ export const ArenaAdminRules = () => {
       {isLoading ? (
         <Spinner label="Loading the rules" className="py-16" />
       ) : error ? (
-        <Reveal>
-          <EmptyState
-            icon={ScaleIcon}
-            title="The rules could not be loaded"
-            description={errorMessage(error)}
-            action={<Button shape="square" variant="outline" onClick={() => refetch()}>Try again</Button>}
-          />
-        </Reveal>
+        <EmptyState
+          icon={ScaleIcon}
+          title="The rules could not be loaded"
+          description={errorMessage(error)}
+          action={<Button shape="square" variant="outline" onClick={() => refetch()}>Try again</Button>}
+        />
       ) : sections.length === 0 ? (
-        <Reveal>
-          <EmptyState
-            icon={ScaleIcon}
-            title="No rule sections yet"
-            description='A section is a numbered heading in the rulebook, like "1.0 Administration and eligibility". Add the first one to get started.'
-            action={<Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>Add the first section</Button>}
-          />
-        </Reveal>
+        <EmptyState
+          icon={ScaleIcon}
+          title="No rule sections yet"
+          description='A section is a numbered heading in the rulebook, like "1.0 Administration and eligibility". Add the first one to get started.'
+          action={<Button shape="square" icon={PlusIcon} onClick={() => setCreating(true)}>Add the first section</Button>}
+        />
       ) : (
-        <Stagger className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {sections.map((section) => (
-            <StaggerItem key={section.id}>
-              <RuleSectionPanel section={section} />
-            </StaggerItem>
+            <RuleSectionPanel key={section.id} section={section} />
           ))}
-        </Stagger>
+        </div>
       )}
 
       {creating && <RuleSectionFormModal onClose={() => setCreating(false)} />}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -256,6 +256,8 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
   const navigate = useNavigate();
   const qc = useQueryClient();
   const reporting = mode === 'report';
+  // The admin dashboard shows this form with no entrance motion; the player/manager report flow keeps it.
+  const ScoreWrap = reporting ? Reveal : Fragment;
   const backTo = reporting ? '/esports/me/results' : '/esports/admin/results';
   const played = match.status === 'completed' || match.status === 'forfeit';
   const knockout = match.stage !== 'league';
@@ -438,7 +440,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
         </p>
       )}
 
-      <Reveal>
+      <ScoreWrap>
         <Panel title="Final score">
           <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-6">
           {([['home', form.home.club, homeScore, setHomeScore], ['away', form.away.club, awayScore, setAwayScore]] as const).map(([side, club, value, set], i) => (
@@ -482,7 +484,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
           </div>
         )}
         </Panel>
-      </Reveal>
+      </ScoreWrap>
 
       {forfeit ? (
         <p className="flex items-start gap-2 border border-gray-200 p-4 text-sm text-gray-700 dark:border-white/10 dark:text-gray-300">
