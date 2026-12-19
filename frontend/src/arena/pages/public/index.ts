@@ -8,3 +8,4 @@ export { ArenaPlayerProfile } from './PlayerProfile';
 export { ArenaClubs } from './Clubs';
 export { ArenaClubProfile } from './ClubProfile';
 export { ArenaTournament } from './Tournament';
+export { ArenaRules } from './Rules';

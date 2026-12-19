@@ -23,6 +23,10 @@ import type {
   ArenaPlayerProfile,
   ArenaPlayerStatsView,
   ArenaRescheduleInput,
+  ArenaRuleItem,
+  ArenaRuleItemInput,
+  ArenaRuleSection,
+  ArenaRuleSectionInput,
   ArenaScope,
   ArenaReportForm,
   ArenaReportInput,
@@ -71,6 +75,7 @@ export const arenaApi = {
   bracket: (divisionId?: string) => get<ArenaBracketView>('/arena/bracket', { division_id: divisionId }),
   seasons: () => get<ArenaSeason[]>('/arena/seasons'),
   formations: () => get<ArenaFormation[]>('/arena/formations'),
+  rules: () => get<ArenaRuleSection[]>('/arena/rules'),
 
   // ---- signed in ----
   me: () => get<ArenaMe>('/arena/me'),
@@ -158,4 +163,13 @@ export const arenaApi = {
   adminContracts: (status?: ArenaContractStatus | 'open') => get<ArenaContract[]>('/arena/admin/contracts', { status }),
   adminContract: (id: string) => get<ArenaContract>(`/arena/admin/contracts/${id}`),
   adminWithdrawContract: (id: string) => post<ArenaContract>(`/arena/admin/contracts/${id}/withdraw`),
+
+  // ---- staff: rules (arena_rules) ----
+  adminRules: () => get<ArenaRuleSection[]>('/arena/admin/rules'),
+  createRuleSection: (body: ArenaRuleSectionInput) => post<ArenaRuleSection>('/arena/admin/rules/sections', body),
+  updateRuleSection: (id: string, body: ArenaRuleSectionInput) => put<ArenaRuleSection>(`/arena/admin/rules/sections/${id}`, body),
+  deleteRuleSection: (id: string) => del(`/arena/admin/rules/sections/${id}`),
+  createRuleItem: (sectionId: string, body: ArenaRuleItemInput) => post<ArenaRuleItem>(`/arena/admin/rules/sections/${sectionId}/items`, body),
+  updateRuleItem: (id: string, body: ArenaRuleItemInput) => put<ArenaRuleItem>(`/arena/admin/rules/items/${id}`, body),
+  deleteRuleItem: (id: string) => del(`/arena/admin/rules/items/${id}`),
 };

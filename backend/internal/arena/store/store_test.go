@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"showtime-backend/internal/arena/domain"
@@ -258,5 +259,93 @@ func TestSchemaAndQueries(t *testing.T) {
 	}
 	if total, _, _ := s.CountMatches(ctx, div.ID, domain.StageLeague); total != 0 {
 		t.Errorf("matches left: %d", total)
+	}
+}
+
+// TestRuleSectionsAndItems is a smoke test for the rulebook's CRUD queries. The
+// migration already seeds the real rulebook, so this starts from that and adds
+// its own section rather than assuming an empty table.
+func TestRuleSectionsAndItems(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	s := New(pool)
+
+	before, err := s.ListRuleSections(ctx)
+	if err != nil {
+		t.Fatalf("list rule sections: %v", err)
+	}
+	seeded := len(before)
+	if seeded == 0 {
+		t.Fatal("expected the migration's seeded rules to be present")
+	}
+
+	sec, err := s.CreateRuleSection(ctx, RuleSectionInput{Number: "10.0", Title: "Spot checks", SortOrder: 99})
+	if err != nil {
+		t.Fatalf("create rule section: %v", err)
+	}
+	if sec.Title != "Spot checks" || len(sec.Items) != 0 {
+		t.Errorf("created section: %+v", sec)
+	}
+
+	got, err := s.GetRuleSection(ctx, sec.ID)
+	if err != nil || got.Number != "10.0" {
+		t.Fatalf("get rule section: %+v %v", got, err)
+	}
+
+	sec, err = s.UpdateRuleSection(ctx, sec.ID, RuleSectionInput{Number: "10.0", Title: "Spot checks (renamed)", SortOrder: 99})
+	if err != nil || sec.Title != "Spot checks (renamed)" {
+		t.Fatalf("update rule section: %+v %v", sec, err)
+	}
+
+	item, err := s.CreateRuleItem(ctx, sec.ID, RuleItemInput{Number: "10.1", Body: "Line one.\nLine two.", SortOrder: 0, Active: true})
+	if err != nil {
+		t.Fatalf("create rule item: %v", err)
+	}
+	if item.SectionID != sec.ID || item.Body != "Line one.\nLine two." || !item.Active {
+		t.Errorf("created item: %+v", item)
+	}
+
+	item, err = s.UpdateRuleItem(ctx, item.ID, RuleItemInput{Number: "10.1", Body: "Updated body.", SortOrder: 1, Active: false})
+	if err != nil || item.Body != "Updated body." || item.Active {
+		t.Fatalf("update rule item: %+v %v", item, err)
+	}
+
+	all, err := s.ListRuleSections(ctx)
+	if err != nil {
+		t.Fatalf("list rule sections: %v", err)
+	}
+	if len(all) != seeded+1 {
+		t.Fatalf("expected %d sections, got %d", seeded+1, len(all))
+	}
+	var found *domain.RuleSection
+	for i := range all {
+		if all[i].ID == sec.ID {
+			found = &all[i]
+		}
+	}
+	if found == nil || len(found.Items) != 1 || found.Items[0].ID != item.ID {
+		t.Fatalf("new section not listed with its item: %+v", found)
+	}
+
+	if err := s.DeleteRuleItem(ctx, item.ID); err != nil {
+		t.Fatalf("delete rule item: %v", err)
+	}
+	if _, err := s.GetRuleItem(ctx, item.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound after delete, got %v", err)
+	}
+
+	// Deleting a section cascades to any items still under it.
+	item2, err := s.CreateRuleItem(ctx, sec.ID, RuleItemInput{Number: "10.2", Body: "Another rule.", SortOrder: 0, Active: true})
+	if err != nil {
+		t.Fatalf("create second rule item: %v", err)
+	}
+	if err := s.DeleteRuleSection(ctx, sec.ID); err != nil {
+		t.Fatalf("delete rule section: %v", err)
+	}
+	if _, err := s.GetRuleItem(ctx, item2.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected the cascaded item to be gone, got %v", err)
+	}
+	if err := s.DeleteRuleSection(ctx, sec.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleting an already-deleted section: %v", err)
 	}
 }

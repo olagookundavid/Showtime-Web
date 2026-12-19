@@ -7,3 +7,4 @@ export { ArenaAdminPlayers } from './AdminPlayers';
 export { ArenaAdminResults } from './AdminResults';
 export { ArenaAdminResultEntry } from './AdminResultEntry';
 export { ArenaAdminTransfers } from './AdminTransfers';
+export { ArenaAdminRules } from './AdminRules';

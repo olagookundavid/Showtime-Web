@@ -56,11 +56,47 @@ export interface ArenaDivision extends ArenaSchedule {
   name: string;
   description: string;
   sort_order: number;
-  playoff_spots: 0 | 2 | 4;
+  playoff_spots: 0 | 2 | 4 | 7;
   club_ids: string[];
   club_count: number;
   /** True once a result is in: clubs can't be moved and fixtures can't be deleted. */
   locked: boolean;
+}
+
+/** One rule (e.g. "1.1") under a rule section. An inactive rule is a draft: hidden from the public rulebook. */
+export interface ArenaRuleItem {
+  id: string;
+  section_id: string;
+  number: string;
+  body: string;
+  sort_order: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** One numbered heading in the league rulebook (e.g. "1.0 Administration and eligibility"). */
+export interface ArenaRuleSection {
+  id: string;
+  number: string;
+  title: string;
+  sort_order: number;
+  items: ArenaRuleItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ArenaRuleSectionInput {
+  number: string;
+  title: string;
+  sort_order: number;
+}
+
+export interface ArenaRuleItemInput {
+  number: string;
+  body: string;
+  sort_order: number;
+  active: boolean;
 }
 
 export interface ArenaClubRef {

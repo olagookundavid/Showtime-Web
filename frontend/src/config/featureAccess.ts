@@ -57,10 +57,11 @@ export type FeatureKey =
   | "arena_seasons"
   | "arena_clubs"
   | "arena_results"
-  | "arena_transfers";
+  | "arena_transfers"
+  | "arena_rules";
 
 /** Every feature that gates the E-Sports League's organiser ("Admin") tier. */
-export const ARENA_FEATURES: FeatureKey[] = ["arena_seasons", "arena_clubs", "arena_results", "arena_transfers"];
+export const ARENA_FEATURES: FeatureKey[] = ["arena_seasons", "arena_clubs", "arena_results", "arena_transfers", "arena_rules"];
 
 /** Holds at least one Arena organiser feature, i.e. may open the Esports Admin dashboard. */
 export const canOpenArenaAdmin = (canView: (feature: FeatureKey) => boolean) => ARENA_FEATURES.some(canView);

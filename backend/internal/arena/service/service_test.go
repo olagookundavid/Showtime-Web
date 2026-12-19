@@ -850,3 +850,95 @@ func TestSeasonScheduleAndPrizes(t *testing.T) {
 }
 
 func intp(n int) *int { return &n }
+
+// TestRules covers validation, the admin/public split (drafts and empty
+// sections hidden from PublicRules) and error wrapping for the rulebook.
+func TestRules(t *testing.T) {
+	curT = t
+	ctx := context.Background()
+	pool := testdb.New(t)
+	svc := New(store.New(pool), nil, "")
+
+	if _, err := svc.CreateRuleSection(ctx, RuleSectionInput{Number: "", Title: "No number"}); err == nil {
+		t.Error("an empty section number should be refused")
+	}
+	if _, err := svc.CreateRuleSection(ctx, RuleSectionInput{Number: "1.0", Title: "x"}); err == nil {
+		t.Error("a one-letter section title should be refused")
+	}
+
+	draftOnly := must(svc.CreateRuleSection(ctx, RuleSectionInput{Number: "90.0", Title: "Draft-only section", SortOrder: 90}))
+	live := must(svc.CreateRuleSection(ctx, RuleSectionInput{Number: "91.0", Title: "Live section", SortOrder: 91}))
+
+	if _, err := svc.CreateRuleItem(ctx, draftOnly.ID, RuleItemInput{Number: "90.1", Body: ""}); err == nil {
+		t.Error("an empty rule body should be refused")
+	}
+	if _, err := svc.CreateRuleItem(ctx, "not-a-real-section", RuleItemInput{Number: "x", Body: "body"}); err == nil {
+		t.Error("creating a rule under a missing section should fail")
+	}
+
+	draftItem := must(svc.CreateRuleItem(ctx, draftOnly.ID, RuleItemInput{Number: "90.1", Body: "Not published yet.", Active: false}))
+	liveItem := must(svc.CreateRuleItem(ctx, live.ID, RuleItemInput{Number: "91.1", Body: "Published rule.", Active: true}))
+
+	admin := must(svc.AdminRules(ctx))
+	foundDraft, foundLive := false, false
+	for _, sec := range admin {
+		if sec.ID == draftOnly.ID {
+			foundDraft = true
+			if len(sec.Items) != 1 || sec.Items[0].Active {
+				t.Errorf("admin view should still show the draft section and its inactive item: %+v", sec)
+			}
+		}
+		if sec.ID == live.ID {
+			foundLive = true
+		}
+	}
+	if !foundDraft || !foundLive {
+		t.Fatalf("admin rules should list every section, found draft=%v live=%v", foundDraft, foundLive)
+	}
+
+	public := must(svc.PublicRules(ctx))
+	for _, sec := range public {
+		if sec.ID == draftOnly.ID {
+			t.Errorf("a section with only inactive items should be hidden from the public rulebook: %+v", sec)
+		}
+		for _, it := range sec.Items {
+			if !it.Active {
+				t.Errorf("an inactive item leaked into the public rulebook: %+v", it)
+			}
+		}
+	}
+	var publicLive *domain.RuleSection
+	for i := range public {
+		if public[i].ID == live.ID {
+			publicLive = &public[i]
+		}
+	}
+	if publicLive == nil || len(publicLive.Items) != 1 || publicLive.Items[0].ID != liveItem.ID {
+		t.Fatalf("the live section with its active item should be public: %+v", publicLive)
+	}
+
+	// Publishing the draft item makes its section appear publicly too.
+	if _, err := svc.UpdateRuleItem(ctx, draftItem.ID, RuleItemInput{Number: "90.1", Body: "Now published.", Active: true}); err != nil {
+		t.Fatalf("update rule item: %v", err)
+	}
+	public = must(svc.PublicRules(ctx))
+	found := false
+	for _, sec := range public {
+		if sec.ID == draftOnly.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("a section whose only item was just published should now be public")
+	}
+
+	if err := svc.DeleteRuleItem(ctx, liveItem.ID); err != nil {
+		t.Fatalf("delete rule item: %v", err)
+	}
+	if err := svc.DeleteRuleSection(ctx, live.ID); err != nil {
+		t.Fatalf("delete rule section: %v", err)
+	}
+	if err := svc.DeleteRuleSection(ctx, live.ID); err == nil {
+		t.Error("deleting an already-deleted section should fail")
+	}
+}

@@ -26,6 +26,7 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 	g.GET("/bracket", h.Bracket)
 	g.GET("/seasons", h.Seasons)
 	g.GET("/formations", h.Formations)
+	g.GET("/rules", h.Rules)
 
 	// Signed in: the caller's own profile, club and contracts.
 	me := g.Group("/me", auth)
@@ -120,5 +121,14 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 		transfers.GET("/contracts", h.AdminContracts)
 		transfers.GET("/contracts/:id", h.AdminContract)
 		transfers.POST("/contracts/:id/withdraw", h.AdminWithdrawContract)
+
+		rules := admin.Group("", middlewares.FeatureAccessMiddleware(roles, showtime.FeatureArenaRules))
+		rules.GET("/rules", h.AdminRules)
+		rules.POST("/rules/sections", h.AdminCreateRuleSection)
+		rules.PUT("/rules/sections/:id", h.AdminUpdateRuleSection)
+		rules.DELETE("/rules/sections/:id", h.AdminDeleteRuleSection)
+		rules.POST("/rules/sections/:id/items", h.AdminCreateRuleItem)
+		rules.PUT("/rules/items/:id", h.AdminUpdateRuleItem)
+		rules.DELETE("/rules/items/:id", h.AdminDeleteRuleItem)
 	}
 }

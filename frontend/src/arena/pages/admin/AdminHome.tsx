@@ -8,6 +8,7 @@ import {
   ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   PlusIcon,
+  ScaleIcon,
   ShieldCheckIcon,
   TrophyIcon,
   UserGroupIcon,
@@ -43,12 +44,13 @@ const pickCurrent = (seasons: ArenaSeason[]): ArenaSeason | undefined => {
   );
 };
 
-const QUICK_LINKS: { to: string; label: string; description: string; icon: ComponentType<{ className?: string }>; feature: 'arena_seasons' | 'arena_clubs' | 'arena_results' | 'arena_transfers' }[] = [
+const QUICK_LINKS: { to: string; label: string; description: string; icon: ComponentType<{ className?: string }>; feature: 'arena_seasons' | 'arena_clubs' | 'arena_results' | 'arena_transfers' | 'arena_rules' }[] = [
   { to: '/esports/admin/seasons', label: 'Seasons', description: 'Seasons, divisions, fixtures and playoffs.', icon: TrophyIcon, feature: 'arena_seasons' },
   { to: '/esports/admin/clubs', label: 'Clubs', description: 'Register clubs and assign managers.', icon: ShieldCheckIcon, feature: 'arena_clubs' },
   { to: '/esports/admin/players', label: 'Players', description: 'Players and their registrations.', icon: UserGroupIcon, feature: 'arena_clubs' },
   { to: '/esports/admin/results', label: 'Results', description: 'Enter scores, and confirm the ones clubs report.', icon: ClipboardDocumentListIcon, feature: 'arena_results' },
   { to: '/esports/admin/transfers', label: 'Transfers', description: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon, feature: 'arena_transfers' },
+  { to: '/esports/admin/rules', label: 'Rules', description: 'Edit the rules everyone sees.', icon: ScaleIcon, feature: 'arena_rules' },
 ];
 
 export const ArenaAdminHome = () => {

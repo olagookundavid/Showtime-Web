@@ -74,6 +74,12 @@ func (h *Handler) Formations(c *gin.Context) {
 	c.JSON(200, domain.Formations)
 }
 
+// Rules is the public rulebook: every active rule, grouped by section.
+func (h *Handler) Rules(c *gin.Context) {
+	v, err := h.svc.PublicRules(c.Request.Context())
+	reply(c, v, err)
+}
+
 // ---- the signed-in user ------------------------------------------------------
 
 func (h *Handler) Me(c *gin.Context) {

@@ -120,6 +120,31 @@ type Division struct {
 	Locked bool `json:"locked"`
 }
 
+// RuleSection is one numbered heading in the league rulebook (e.g. "1.0
+// Administration and eligibility"), holding the rule items under it.
+type RuleSection struct {
+	ID        string     `json:"id"`
+	Number    string     `json:"number"`
+	Title     string     `json:"title"`
+	SortOrder int        `json:"sort_order"`
+	Items     []RuleItem `json:"items"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+// RuleItem is one numbered rule (e.g. "1.1") under a RuleSection. Inactive
+// items are drafts: kept for editing but left out of the public rulebook.
+type RuleItem struct {
+	ID        string    `json:"id"`
+	SectionID string    `json:"section_id"`
+	Number    string    `json:"number"`
+	Body      string    `json:"body"`
+	SortOrder int       `json:"sort_order"`
+	Active    bool      `json:"active"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type Club struct {
 	ID            string    `json:"id"`
 	Slug          string    `json:"slug"`

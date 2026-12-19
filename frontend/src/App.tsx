@@ -443,6 +443,7 @@ const ArenaPlayerProfile = arenaPage(() => import("./arena/pages/public/PlayerPr
 const ArenaClubs = arenaPage(() => import("./arena/pages/public/Clubs"), "ArenaClubs");
 const ArenaClubProfile = arenaPage(() => import("./arena/pages/public/ClubProfile"), "ArenaClubProfile");
 const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
+const ArenaRules = arenaPage(() => import("./arena/pages/public/Rules"), "ArenaRules");
 
 const ArenaMyProfile = arenaPage(() => import("./arena/pages/me/MyProfile"), "ArenaMyProfile");
 const ArenaMyContracts = arenaPage(() => import("./arena/pages/me/MyContracts"), "ArenaMyContracts");
@@ -462,6 +463,7 @@ const ArenaAdminPlayers = arenaPage(() => import("./arena/pages/admin/AdminPlaye
 const ArenaAdminResults = arenaPage(() => import("./arena/pages/admin/AdminResults"), "ArenaAdminResults");
 const ArenaAdminResultEntry = arenaPage(() => import("./arena/pages/admin/AdminResultEntry"), "ArenaAdminResultEntry");
 const ArenaAdminTransfers = arenaPage(() => import("./arena/pages/admin/AdminTransfers"), "ArenaAdminTransfers");
+const ArenaAdminRules = arenaPage(() => import("./arena/pages/admin/AdminRules"), "ArenaAdminRules");
 
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
@@ -807,6 +809,7 @@ function App() {
                           <Route path="/esports/clubs" element={<ArenaClubs />} />
                           <Route path="/esports/clubs/:slug" element={<ArenaClubProfile />} />
                           <Route path="/esports/tournament" element={<ArenaTournament />} />
+                          <Route path="/esports/rules" element={<ArenaRules />} />
                         </Route>
 
                         <Route element={<ArenaMeLayout />}>
@@ -842,6 +845,7 @@ function App() {
                         <Route path="/esports/admin/results" element={<RequireFeature features={["arena_results"]}><ArenaAdminResults /></RequireFeature>} />
                         <Route path="/esports/admin/results/:matchId" element={<RequireFeature features={["arena_results"]}><ArenaAdminResultEntry /></RequireFeature>} />
                         <Route path="/esports/admin/transfers" element={<RequireFeature features={["arena_transfers"]}><ArenaAdminTransfers /></RequireFeature>} />
+                        <Route path="/esports/admin/rules" element={<RequireFeature features={["arena_rules"]}><ArenaAdminRules /></RequireFeature>} />
                       </Route>
                     </Route>
 

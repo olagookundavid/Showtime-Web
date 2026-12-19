@@ -91,6 +91,7 @@ const (
 	FeatureArenaClubs     = "arena_clubs"
 	FeatureArenaResults   = "arena_results"
 	FeatureArenaTransfers = "arena_transfers"
+	FeatureArenaRules     = "arena_rules"
 )
 
 // FeatureCatalog is every feature a role can be given, in display order.
@@ -150,6 +151,7 @@ var FeatureCatalog = []FeatureDef{
 	{FeatureArenaClubs, "Arena clubs & players", "Clubs Arena", "Register clubs, assign managers, and manage players and squads.", false},
 	{FeatureArenaResults, "Arena results & stats", "Clubs Arena", "Enter match scores and player statistics.", false},
 	{FeatureArenaTransfers, "Arena transfers", "Clubs Arena", "Oversee contracts and the transfer window.", false},
+	{FeatureArenaRules, "Arena rules", "Clubs Arena", "Edit the league rules shown to everyone.", false},
 }
 
 var featureIndex = func() map[string]FeatureDef {

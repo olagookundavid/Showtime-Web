@@ -92,6 +92,57 @@ func (h *Handler) AdminDivisionClubs(c *gin.Context) {
 	reply(c, v, err)
 }
 
+// ---- rules (arena_rules) ---------------------------------------------------
+
+func (h *Handler) AdminRules(c *gin.Context) {
+	out, err := h.svc.AdminRules(c.Request.Context())
+	reply(c, out, err)
+}
+
+func (h *Handler) AdminCreateRuleSection(c *gin.Context) {
+	var in service.RuleSectionInput
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.CreateRuleSection(c.Request.Context(), in)
+	replyCreated(c, v, err)
+}
+
+func (h *Handler) AdminUpdateRuleSection(c *gin.Context) {
+	var in service.RuleSectionInput
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.UpdateRuleSection(c.Request.Context(), c.Param("id"), in)
+	reply(c, v, err)
+}
+
+func (h *Handler) AdminDeleteRuleSection(c *gin.Context) {
+	done(c, h.svc.DeleteRuleSection(c.Request.Context(), c.Param("id")))
+}
+
+func (h *Handler) AdminCreateRuleItem(c *gin.Context) {
+	var in service.RuleItemInput
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.CreateRuleItem(c.Request.Context(), c.Param("id"), in)
+	replyCreated(c, v, err)
+}
+
+func (h *Handler) AdminUpdateRuleItem(c *gin.Context) {
+	var in service.RuleItemInput
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.UpdateRuleItem(c.Request.Context(), c.Param("id"), in)
+	reply(c, v, err)
+}
+
+func (h *Handler) AdminDeleteRuleItem(c *gin.Context) {
+	done(c, h.svc.DeleteRuleItem(c.Request.Context(), c.Param("id")))
+}
+
 func (h *Handler) AdminPreviewFixtures(c *gin.Context) {
 	var in service.FixtureRequest
 	_ = c.ShouldBindJSON(&in)

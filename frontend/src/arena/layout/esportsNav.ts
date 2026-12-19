@@ -7,6 +7,7 @@ import {
   Cog6ToothIcon,
   DocumentTextIcon,
   HomeIcon,
+  ScaleIcon,
   ShieldCheckIcon,
   Squares2X2Icon,
   TableCellsIcon,
@@ -45,6 +46,7 @@ const ARENA_PUBLIC_NAV: ArenaNavItem[] = [
   { to: '/esports/players', eyebrow: COMPETITION_EYEBROW, title: 'Player Stats', subtitle: 'Goals, assists and ratings.', icon: ChartBarIcon, matchPaths: ['/esports/players/:id'] },
   { to: '/esports/clubs', eyebrow: COMPETITION_EYEBROW, title: 'Clubs', subtitle: 'Every club and its squad.', icon: ShieldCheckIcon, matchPaths: ['/esports/clubs/:slug'] },
   { to: '/esports/tournament', eyebrow: COMPETITION_EYEBROW, title: 'Tournament', subtitle: 'Format, divisions and the playoffs.', icon: TrophyIcon },
+  { to: '/esports/rules', eyebrow: COMPETITION_EYEBROW, title: 'Rules', subtitle: 'Eligibility, gameplay, restarts and disputes.', icon: ScaleIcon },
 ];
 
 /**
@@ -96,6 +98,9 @@ export const arenaAdminNavFor = (canView: (feature: FeatureKey) => boolean): Are
   }
   if (canView('arena_transfers')) {
     nav.push({ to: '/esports/admin/transfers', eyebrow: ORGANISER_EYEBROW, title: 'Transfers', subtitle: 'Every contract offered, signed or closed.', icon: ArrowsRightLeftIcon });
+  }
+  if (canView('arena_rules')) {
+    nav.push({ to: '/esports/admin/rules', eyebrow: ORGANISER_EYEBROW, title: 'Rules', subtitle: 'Edit the rules everyone sees.', icon: ScaleIcon });
   }
   return nav;
 };
