@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { Field, Input, Select } from '../../../components';
-import { DivisionGate, EmptyState, PlayerFace, Stagger, StaggerItem } from '../../components';
+import { DivisionGate, EmptyState, PlayerFace } from '../../components';
 import { useDivisionClubs, usePlayerStats } from '../../hooks';
 import type { ArenaPlayerSeasonStats } from '../../../types';
 
@@ -56,42 +56,41 @@ export const ArenaPlayers = () => {
             description={search || clubId ? 'Try another name or club.' : 'Players appear here once clubs have registered their squads.'}
           />
         ) : (
-          <Stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {players.map((p) => (
-              <StaggerItem key={`${p.player_id}-${p.club_id}`}>
-                <Link
-                  to={`/esports/players/${p.player_id}`}
-                  className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5 sm:pl-5"
-                >
-                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />
-                  <div className="flex items-center gap-3">
-                    <PlayerFace name={p.gamertag} src={p.avatar_url} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-extrabold text-sffl-navy dark:text-white">{p.gamertag}</p>
-                      <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                        {p.shirt_number ? `#${p.shirt_number} · ` : ''}
-                        {p.club_name}
-                      </p>
-                    </div>
-                    <span className="rounded bg-sffl-navy px-2 py-1 text-xs font-black text-sffl-red">{p.position}</span>
+              <Link
+                key={`${p.player_id}-${p.club_id}`}
+                to={`/esports/players/${p.player_id}`}
+                className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5 sm:pl-5"
+              >
+                <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />
+                <div className="flex items-center gap-3">
+                  <PlayerFace name={p.gamertag} src={p.avatar_url} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-extrabold text-sffl-navy dark:text-white">{p.gamertag}</p>
+                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                      {p.shirt_number ? `#${p.shirt_number} · ` : ''}
+                      {p.club_name}
+                    </p>
                   </div>
-                  <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
-                    {[
-                      ['Apps', p.apps],
-                      ['Goals', p.goals],
-                      ['Assists', p.assists],
-                      ['Rating', p.avg_rating === null ? '-' : p.avg_rating.toFixed(1)],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dd className="tabular text-lg font-black text-sffl-navy dark:text-white">{value}</dd>
-                        <dt className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{label}</dt>
-                      </div>
-                    ))}
-                  </dl>
-                </Link>
-              </StaggerItem>
+                  <span className="rounded bg-sffl-navy px-2 py-1 text-xs font-black text-sffl-red">{p.position}</span>
+                </div>
+                <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
+                  {[
+                    ['Apps', p.apps],
+                    ['Goals', p.goals],
+                    ['Assists', p.assists],
+                    ['Rating', p.avg_rating === null ? '-' : p.avg_rating.toFixed(1)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dd className="tabular text-lg font-black text-sffl-navy dark:text-white">{value}</dd>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{label}</dt>
+                    </div>
+                  ))}
+                </dl>
+              </Link>
             ))}
-          </Stagger>
+          </div>
         )}
       </DivisionGate>
     </div>

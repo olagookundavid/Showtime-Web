@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
-import { MotionConfig } from 'motion/react';
 import { ArenaScopeProvider } from '../scope';
 import '../index.css';
 
@@ -33,10 +32,8 @@ export const ArenaRouteScope = () => {
   }, []);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <ArenaScopeProvider>
-        <Outlet />
-      </ArenaScopeProvider>
-    </MotionConfig>
+    <ArenaScopeProvider>
+      <Outlet />
+    </ArenaScopeProvider>
   );
 };

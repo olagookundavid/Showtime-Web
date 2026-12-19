@@ -5,7 +5,7 @@ import { ArrowRightIcon, CalendarDaysIcon, ExclamationTriangleIcon, UserCircleIc
 import { Button, ButtonLink, ConfirmDialog, Spinner } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch, ArenaSheetEditor } from '../../../types';
-import { Crest, EmptyState, Panel, Reveal, StatusBadge } from '../../components';
+import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
 import { useArenaMe } from '../../hooks';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
 import { manageKeys } from './ContractShared';
@@ -80,16 +80,14 @@ export const ArenaManageTeamSheets = () => {
   if (fixturesQ.isError) {
     return (
       <div className="space-y-6">
-        <Reveal>
-          <Panel title="We couldn't load your matches">
-            <EmptyState
-              icon={ExclamationTriangleIcon}
-              title="Something went wrong"
-              description={errorMessage(fixturesQ.error)}
-              action={<Button shape="square" onClick={() => fixturesQ.refetch()}>Try again</Button>}
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="We couldn't load your matches">
+          <EmptyState
+            icon={ExclamationTriangleIcon}
+            title="Something went wrong"
+            description={errorMessage(fixturesQ.error)}
+            action={<Button shape="square" onClick={() => fixturesQ.refetch()}>Try again</Button>}
+          />
+        </Panel>
       </div>
     );
   }
@@ -106,23 +104,20 @@ export const ArenaManageTeamSheets = () => {
       )}
 
       {fixtures.length === 0 ? (
-        <Reveal>
-          <Panel title="Upcoming matches">
-            <EmptyState
-              icon={CalendarDaysIcon}
-              title="No upcoming matches"
-              description="You can pick a team sheet once the organiser has scheduled your next fixture."
-              action={
-                <ButtonLink shape="square" to="/esports/matches" variant="outline">
-                  See all matches
-                </ButtonLink>
-              }
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="Upcoming matches">
+          <EmptyState
+            icon={CalendarDaysIcon}
+            title="No upcoming matches"
+            description="You can pick a team sheet once the organiser has scheduled your next fixture."
+            action={
+              <ButtonLink shape="square" to="/esports/matches" variant="outline">
+                See all matches
+              </ButtonLink>
+            }
+          />
+        </Panel>
       ) : (
         <>
-          <Reveal>
           <Panel title="Choose a match">
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {visible.map((m) => {
@@ -163,21 +158,18 @@ export const ArenaManageTeamSheets = () => {
               </div>
             )}
           </Panel>
-          </Reveal>
 
           {editorQ.isLoading ? (
             <Spinner label="Loading your team sheet" />
           ) : editorQ.isError || !editorQ.data ? (
-            <Reveal>
-              <Panel title="We couldn't load this team sheet">
-                <EmptyState
-                  icon={ExclamationTriangleIcon}
-                  title="Something went wrong"
-                  description={errorMessage(editorQ.error)}
-                  action={<Button shape="square" onClick={() => editorQ.refetch()}>Try again</Button>}
-                />
-              </Panel>
-            </Reveal>
+            <Panel title="We couldn't load this team sheet">
+              <EmptyState
+                icon={ExclamationTriangleIcon}
+                title="Something went wrong"
+                description={errorMessage(editorQ.error)}
+                action={<Button shape="square" onClick={() => editorQ.refetch()}>Try again</Button>}
+              />
+            </Panel>
           ) : (
             <SheetEditorView key={`${selectedId}:${clubId ?? ''}`} editor={editorQ.data} clubId={clubId} onDirtyChange={setDirty} />
           )}

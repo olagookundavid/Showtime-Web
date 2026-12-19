@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '@heroicons/react/24/outline';
 import { Tabs } from '../../../components';
-import { DivisionGate, EmptyState, MatchRow, Panel, Reveal } from '../../components';
+import { DivisionGate, EmptyState, MatchRow, Panel } from '../../components';
 import { useMatches } from '../../hooks';
 import type { ArenaMatch } from '../../../types';
 import { matchRound } from '../../utils';
@@ -50,15 +50,13 @@ export const ArenaMatches = () => {
             />
           </Panel>
         ) : (
-          groups.map((g, i) => (
-            <Reveal key={g.key} delay={Math.min(i * 0.05, 0.3)}>
-              <Panel title={g.title} flush>
-                <p className="-mt-2 px-4 pb-2 text-xs text-gray-500 sm:px-5 dark:text-gray-400">{g.matches.length} {g.matches.length === 1 ? 'match' : 'matches'}</p>
-                {g.matches.map((m) => (
-                  <MatchRow key={m.id} match={m} showRound={false} />
-                ))}
-              </Panel>
-            </Reveal>
+          groups.map((g) => (
+            <Panel key={g.key} title={g.title} flush>
+              <p className="-mt-2 px-4 pb-2 text-xs text-gray-500 sm:px-5 dark:text-gray-400">{g.matches.length} {g.matches.length === 1 ? 'match' : 'matches'}</p>
+              {g.matches.map((m) => (
+                <MatchRow key={m.id} match={m} showRound={false} />
+              ))}
+            </Panel>
           ))
         )}
       </DivisionGate>

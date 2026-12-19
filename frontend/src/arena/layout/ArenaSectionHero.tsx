@@ -1,5 +1,4 @@
 import { matchPath, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { PageHeader, Select } from '../../components';
 import { HeroPitchArt } from '../components';
 import { useArenaScope } from '../scope';
@@ -48,11 +47,7 @@ export const ArenaSectionHero = ({ navItems, variant, showDivisionPicker = false
     <div className="relative -mt-3 w-[var(--viewport-w)] ml-[calc(50%_-_var(--viewport-w)/2)] md:-mt-8">
       <PageHeader
         eyebrow={active.eyebrow}
-        title={
-          <motion.span initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }}>
-            {active.title}
-          </motion.span>
-        }
+        title={active.title}
         subtitle={active.subtitle}
         size={variant === 'operator' ? 'compact' : 'default'}
         accent={variant === 'marketing' ? 'gold' : 'red'}
@@ -61,9 +56,7 @@ export const ArenaSectionHero = ({ navItems, variant, showDivisionPicker = false
         {variant === 'marketing' && (
           <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/10 sm:block" />
         )}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.15 }}>
-          <ArenaNavCarousel items={navItems} activeTo={active.to} />
-        </motion.div>
+        <ArenaNavCarousel items={navItems} activeTo={active.to} />
       </PageHeader>
     </div>
   );

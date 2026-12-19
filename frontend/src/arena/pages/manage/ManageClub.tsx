@@ -14,7 +14,7 @@ import {
 import { Button, ButtonLink, DataTable, Loader, Spinner, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaMatch, ArenaPlayer } from '../../../types';
-import { Crest, EmptyState, MatchRow, Panel, PlayerFace, Reveal, Stagger, StaggerItem, StatTile } from '../../components';
+import { Crest, EmptyState, MatchRow, Panel, PlayerFace, StatTile } from '../../components';
 import { useArenaMe } from '../../hooks';
 import { PLATFORMS, errorMessage, formatKickoffTime, formatMatchDate, squadRoleLabel } from '../../utils';
 import { NO_CONTRACTS, isOpenContract, manageKeys } from './ContractShared';
@@ -91,16 +91,14 @@ export const ArenaManageClub = () => {
   if (clubQ.isError || !club) {
     return (
       <div className="space-y-6">
-        <Reveal>
-          <Panel title="We couldn't load your club">
-            <EmptyState
-              icon={ExclamationTriangleIcon}
-              title="Something went wrong"
-              description={errorMessage(clubQ.error, 'Your club could not be loaded. Please try again.')}
-              action={<Button shape="square" onClick={() => clubQ.refetch()}>Try again</Button>}
-            />
-          </Panel>
-        </Reveal>
+        <Panel title="We couldn't load your club">
+          <EmptyState
+            icon={ExclamationTriangleIcon}
+            title="Something went wrong"
+            description={errorMessage(clubQ.error, 'Your club could not be loaded. Please try again.')}
+            action={<Button shape="square" onClick={() => clubQ.refetch()}>Try again</Button>}
+          />
+        </Panel>
       </div>
     );
   }
@@ -154,107 +152,93 @@ export const ArenaManageClub = () => {
 
   return (
     <div className="space-y-6 pb-mobile-nav-2x">
-      <Reveal>
-        <section className="flex min-w-0 flex-wrap items-center gap-4 border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5 sm:p-5">
-          <Crest club={club} size="xl" />
-          <div className="min-w-0 flex-1">
-            <h2 className="wrap-break-word text-2xl font-black text-sffl-navy dark:text-white">{club.name}</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{club.division_name || 'Not in a division yet'}</p>
-            <p className="mt-0.5 truncate text-sm text-gray-600 dark:text-gray-400">
-              Manager: <span className="font-bold text-sffl-navy dark:text-white">{club.manager_name || 'You'}</span>
-            </p>
-          </div>
-          <ButtonLink shape="square" to="/esports/manage/teamsheets" icon={ClipboardDocumentListIcon}>
-            Pick team sheet
-          </ButtonLink>
-        </section>
-      </Reveal>
+      <section className="flex min-w-0 flex-wrap items-center gap-4 border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5 sm:p-5">
+        <Crest club={club} size="xl" />
+        <div className="min-w-0 flex-1">
+          <h2 className="wrap-break-word text-2xl font-black text-sffl-navy dark:text-white">{club.name}</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{club.division_name || 'Not in a division yet'}</p>
+          <p className="mt-0.5 truncate text-sm text-gray-600 dark:text-gray-400">
+            Manager: <span className="font-bold text-sffl-navy dark:text-white">{club.manager_name || 'You'}</span>
+          </p>
+        </div>
+        <ButtonLink shape="square" to="/esports/manage/teamsheets" icon={ClipboardDocumentListIcon}>
+          Pick team sheet
+        </ButtonLink>
+      </section>
 
-      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StaggerItem>
-          <StatTile label="Squad size" value={roster.length} note={roster.length < MIN_SQUAD ? 'No players yet' : 'players registered'} icon={UserGroupIcon} />
-        </StaggerItem>
-        <StaggerItem>
-          <StatTile
-            label="Next match"
-            value={nextMatch ? formatMatchDate(nextMatch.kickoff_at) : 'None'}
-            note={nextMatch ? `${opponent ? `vs ${opponent.short}` : 'Opponent to be decided'}, ${formatKickoffTime(nextMatch.kickoff_at)} WAT` : 'No fixtures scheduled'}
-            icon={CalendarDaysIcon}
-          />
-        </StaggerItem>
-        <StaggerItem>
-          <StatTile label="Open offers" value={openOffers} note="offers you've made, still waiting" icon={ArrowsRightLeftIcon} />
-        </StaggerItem>
-      </Stagger>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <StatTile label="Squad size" value={roster.length} note={roster.length < MIN_SQUAD ? 'No players yet' : 'players registered'} icon={UserGroupIcon} />
+        <StatTile
+          label="Next match"
+          value={nextMatch ? formatMatchDate(nextMatch.kickoff_at) : 'None'}
+          note={nextMatch ? `${opponent ? `vs ${opponent.short}` : 'Opponent to be decided'}, ${formatKickoffTime(nextMatch.kickoff_at)} WAT` : 'No fixtures scheduled'}
+          icon={CalendarDaysIcon}
+        />
+        <StatTile label="Open offers" value={openOffers} note="offers you've made, still waiting" icon={ArrowsRightLeftIcon} />
+      </div>
 
-      <Reveal>
-        <Panel title="What needs doing">
-          {todosLoading ? (
-            <Spinner size="sm" className="py-3" label="Checking your club" />
-          ) : todos.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
-              <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              You're all set. Nothing needs your attention right now.
-            </p>
-          ) : (
-            <ul className="divide-y divide-gray-100 dark:divide-white/10">
-              {todos.map((t) => (
-                <li key={t.key} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <p className="flex min-w-0 items-start gap-3 text-sm text-gray-800 dark:text-gray-200">
-                    <t.icon className="mt-0.5 h-5 w-5 shrink-0 text-sffl-red" aria-hidden="true" />
-                    <span className="min-w-0 wrap-break-word">{t.text}</span>
-                  </p>
-                  <ButtonLink shape="square" to={t.to} variant="outline" size="sm" className="self-start sm:self-auto">
-                    {t.label}
-                  </ButtonLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </Reveal>
-
-      <Reveal>
-        <Panel title="Squad" flush={roster.length > 0}>
-          {roster.length === 0 ? (
-            <EmptyState
-              icon={UserGroupIcon}
-              title="No players in your squad yet"
-              description="Players join your squad when they sign a contract you've offered. Free agents are the quickest way to start."
-              action={
-                <ButtonLink shape="square" to="/esports/manage/transfers?tab=free" icon={ArrowsRightLeftIcon}>
-                  Find players to sign
+      <Panel title="What needs doing">
+        {todosLoading ? (
+          <Spinner size="sm" className="py-3" label="Checking your club" />
+        ) : todos.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            You're all set. Nothing needs your attention right now.
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-100 dark:divide-white/10">
+            {todos.map((t) => (
+              <li key={t.key} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <p className="flex min-w-0 items-start gap-3 text-sm text-gray-800 dark:text-gray-200">
+                  <t.icon className="mt-0.5 h-5 w-5 shrink-0 text-sffl-red" aria-hidden="true" />
+                  <span className="min-w-0 wrap-break-word">{t.text}</span>
+                </p>
+                <ButtonLink shape="square" to={t.to} variant="outline" size="sm" className="self-start sm:self-auto">
+                  {t.label}
                 </ButtonLink>
-              }
-            />
-          ) : (
-            <DataTable
-              data={roster}
-              columns={columns}
-              getRowId={(p) => p.id}
-              searchable={false}
-              paginated={false}
-              emptyMessage="No players in your squad yet."
-            />
-          )}
-        </Panel>
-      </Reveal>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
-      <Reveal>
-        <Panel title="Next fixtures" link={{ to: '/esports/matches', label: 'All matches' }} flush={fixtures.length > 0}>
-          {fixturesQ.isLoading ? (
-            <Spinner size="sm" className="py-3" label="Loading fixtures" />
-          ) : fixtures.length === 0 ? (
-            <EmptyState
-              icon={CalendarDaysIcon}
-              title="No upcoming matches"
-              description="Your fixtures appear here once the organiser has scheduled them."
-            />
-          ) : (
-            fixtures.slice(0, 5).map((m) => <MatchRow key={m.id} match={m} />)
-          )}
-        </Panel>
-      </Reveal>
+      <Panel title="Squad" flush={roster.length > 0}>
+        {roster.length === 0 ? (
+          <EmptyState
+            icon={UserGroupIcon}
+            title="No players in your squad yet"
+            description="Players join your squad when they sign a contract you've offered. Free agents are the quickest way to start."
+            action={
+              <ButtonLink shape="square" to="/esports/manage/transfers?tab=free" icon={ArrowsRightLeftIcon}>
+                Find players to sign
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <DataTable
+            data={roster}
+            columns={columns}
+            getRowId={(p) => p.id}
+            searchable={false}
+            paginated={false}
+            emptyMessage="No players in your squad yet."
+          />
+        )}
+      </Panel>
+
+      <Panel title="Next fixtures" link={{ to: '/esports/matches', label: 'All matches' }} flush={fixtures.length > 0}>
+        {fixturesQ.isLoading ? (
+          <Spinner size="sm" className="py-3" label="Loading fixtures" />
+        ) : fixtures.length === 0 ? (
+          <EmptyState
+            icon={CalendarDaysIcon}
+            title="No upcoming matches"
+            description="Your fixtures appear here once the organiser has scheduled them."
+          />
+        ) : (
+          fixtures.slice(0, 5).map((m) => <MatchRow key={m.id} match={m} />)
+        )}
+      </Panel>
     </div>
   );
 };

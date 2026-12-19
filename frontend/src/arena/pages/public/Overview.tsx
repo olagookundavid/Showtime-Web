@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRightIcon, CalendarDaysIcon, ChartBarIcon, FlagIcon, ShieldCheckIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { ButtonLink, Tabs } from '../../../components';
-import { Crest, DivisionGate, EmptyState, HeroPitchArt, MatchRow, Panel, PlayerFace, Reveal, Stagger, StaggerItem, StandingsTable, StatTile } from '../../components';
+import { Crest, DivisionGate, EmptyState, HeroPitchArt, MatchRow, Panel, PlayerFace, StandingsTable, StatTile } from '../../components';
 import { useFollowedClub, useOverview } from '../../hooks';
 import type { ArenaStandingRow } from '../../../types';
 import { ordinal } from '../../utils';
@@ -23,54 +23,44 @@ export const ArenaOverview = () => {
       <DivisionGate query={overview}>
         {data && (
           <>
-            <Reveal>
-              <section className="relative overflow-hidden bg-sffl-navy p-6 text-white sm:p-10">
-                <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/20 sm:block" />
-                <div className="relative max-w-xl">
-                  <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
-                    <span className="h-px w-8 bg-sffl-gold" aria-hidden="true" />
-                    {data.scope.division?.name}
+            <section className="relative overflow-hidden bg-sffl-navy p-6 text-white sm:p-10">
+              <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/20 sm:block" />
+              <div className="relative max-w-xl">
+                <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
+                  <span className="h-px w-8 bg-sffl-gold" aria-hidden="true" />
+                  {data.scope.division?.name}
+                </p>
+                <h2 className="mt-4 text-4xl font-extrabold uppercase leading-none sm:text-6xl">
+                  The season, <span className="text-sffl-gold">live.</span>
+                </h2>
+                <p className="mt-3 text-white/80">The competition never stops. Stay ahead of every match.</p>
+                {data.champion ? (
+                  <p className="mt-5 inline-flex items-center gap-2 bg-sffl-gold px-4 py-2 font-bold text-sffl-navy">
+                    <TrophyIcon className="h-5 w-5" aria-hidden="true" />
+                    {data.champion.name} are the champions
                   </p>
-                  <h2 className="mt-4 text-4xl font-extrabold uppercase leading-none sm:text-6xl">
-                    The season, <span className="text-sffl-gold">live.</span>
-                  </h2>
-                  <p className="mt-3 text-white/80">The competition never stops. Stay ahead of every match.</p>
-                  {data.champion ? (
-                    <p className="mt-5 inline-flex items-center gap-2 bg-sffl-gold px-4 py-2 font-bold text-sffl-navy">
-                      <TrophyIcon className="h-5 w-5" aria-hidden="true" />
-                      {data.champion.name} are the champions
-                    </p>
-                  ) : (
-                    <ButtonLink shape="square" to="/esports/matches" tone="dark" variant="secondary" icon={ArrowUpRightIcon} iconPosition="right" className="mt-5">
-                      Explore matches
-                    </ButtonLink>
-                  )}
-                </div>
-              </section>
-            </Reveal>
+                ) : (
+                  <ButtonLink shape="square" to="/esports/matches" tone="dark" variant="secondary" icon={ArrowUpRightIcon} iconPosition="right" className="mt-5">
+                    Explore matches
+                  </ButtonLink>
+                )}
+              </div>
+            </section>
 
-            <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StaggerItem>
-                <StatTile label="Clubs competing" value={data.metrics.clubs} note="One league. One champion." icon={ShieldCheckIcon} accent="gold" />
-              </StaggerItem>
-              <StaggerItem>
-                <StatTile label="Registered players" value={data.metrics.players} note="Across all clubs" icon={UserGroupIcon} accent="gold" />
-              </StaggerItem>
-              <StaggerItem>
-                <StatTile
-                  label="Matches played"
-                  value={data.metrics.matches_played}
-                  note={data.metrics.total_matchweeks ? `Matchweek ${data.metrics.last_matchweek} of ${data.metrics.total_matchweeks}` : 'No fixtures yet'}
-                  icon={CalendarDaysIcon}
-                  accent="gold"
-                />
-              </StaggerItem>
-              <StaggerItem>
-                <StatTile label="Goals this season" value={data.metrics.goals} note={`${data.metrics.goals_per_match.toFixed(2)} per match`} icon={ChartBarIcon} accent="gold" />
-              </StaggerItem>
-            </Stagger>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatTile label="Clubs competing" value={data.metrics.clubs} note="One league. One champion." icon={ShieldCheckIcon} accent="gold" />
+              <StatTile label="Registered players" value={data.metrics.players} note="Across all clubs" icon={UserGroupIcon} accent="gold" />
+              <StatTile
+                label="Matches played"
+                value={data.metrics.matches_played}
+                note={data.metrics.total_matchweeks ? `Matchweek ${data.metrics.last_matchweek} of ${data.metrics.total_matchweeks}` : 'No fixtures yet'}
+                icon={CalendarDaysIcon}
+                accent="gold"
+              />
+              <StatTile label="Goals this season" value={data.metrics.goals} note={`${data.metrics.goals_per_match.toFixed(2)} per match`} icon={ChartBarIcon} accent="gold" />
+            </div>
 
-            <Reveal className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-6">
                 <Panel title="Match centre" link={{ to: '/esports/matches', label: 'All matches' }} flush>
                   <div className="px-4 sm:px-5">
@@ -134,26 +124,22 @@ export const ArenaOverview = () => {
                   )}
                 </Panel>
               </div>
-            </Reveal>
+            </div>
 
-            <Reveal>
-              <Panel title="League standings" link={{ to: '/esports/standings', label: 'Full table' }} flush accent="gold">
-                <StandingsTable rows={data.standings} playoffSpots={data.scope.division?.playoff_spots} highlightClubId={clubId} />
-                <p className="px-4 py-3 text-xs text-gray-500 sm:px-5 dark:text-gray-400">
-                  Your club is highlighted
-                  {data.scope.division && data.scope.division.playoff_spots > 0 ? ` · Top ${data.scope.division.playoff_spots} qualify for the playoffs` : ''}
-                </p>
-              </Panel>
-            </Reveal>
+            <Panel title="League standings" link={{ to: '/esports/standings', label: 'Full table' }} flush accent="gold">
+              <StandingsTable rows={data.standings} playoffSpots={data.scope.division?.playoff_spots} highlightClubId={clubId} />
+              <p className="px-4 py-3 text-xs text-gray-500 sm:px-5 dark:text-gray-400">
+                Your club is highlighted
+                {data.scope.division && data.scope.division.playoff_spots > 0 ? ` · Top ${data.scope.division.playoff_spots} qualify for the playoffs` : ''}
+              </p>
+            </Panel>
 
             {data.upcoming.length > 0 && (
-              <Reveal>
-                <Panel title="Next up on the pitch" link={{ to: '/esports/matches', label: 'View schedule' }} flush>
-                  {data.upcoming.slice(0, 3).map((m) => (
-                    <MatchRow key={m.id} match={m} />
-                  ))}
-                </Panel>
-              </Reveal>
+              <Panel title="Next up on the pitch" link={{ to: '/esports/matches', label: 'View schedule' }} flush>
+                {data.upcoming.slice(0, 3).map((m) => (
+                  <MatchRow key={m.id} match={m} />
+                ))}
+              </Panel>
             )}
           </>
         )}

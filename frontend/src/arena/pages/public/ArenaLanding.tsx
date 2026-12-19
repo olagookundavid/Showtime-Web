@@ -12,7 +12,7 @@ import {
   UserPlusIcon,
 } from '@heroicons/react/24/outline';
 import { ButtonLink, buttonClass, type HeroIcon } from '../../../components';
-import { HeroPitchArt, Reveal, Stagger, StaggerItem } from '../../components';
+import { HeroPitchArt } from '../../components';
 
 const HOW_IT_WORKS: { icon: HeroIcon; title: string; body: string }[] = [
   { icon: UserGroupIcon, title: 'Clubs & Squads', body: "Follow a club or sign for one, and watch its squad take shape over the season." },
@@ -52,8 +52,7 @@ const RoleCard = ({ icon: Icon, eyebrow, title, body, cta }: { icon: HeroIcon; e
 /** First impression for anyone new to the E-Sports League: what it is, how it works, and a way in. */
 export const ArenaLanding = () => (
   <div className="space-y-6 md:space-y-10">
-    <Reveal>
-      <section className="relative overflow-hidden bg-sffl-navy text-white sm:min-h-[440px] lg:min-h-[500px]">
+    <section className="relative overflow-hidden bg-sffl-navy text-white sm:min-h-[440px] lg:min-h-[500px]">
         {/* Photo: a capped-height strip above the copy on phones; a full-bleed
             panel behind it from sm: up, faded into navy so the headline stays readable. */}
         <div className="relative h-48 w-full sm:absolute sm:inset-0 sm:h-full">
@@ -92,10 +91,8 @@ export const ArenaLanding = () => (
           </div>
         </div>
       </section>
-    </Reveal>
 
-    <Reveal>
-      <section id="how-it-works" className="scroll-mt-24">
+    <section id="how-it-works" className="scroll-mt-24">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center lg:gap-10">
           <div className="min-w-0">
             <h2 className="flex items-center gap-3 text-2xl font-extrabold uppercase text-sffl-navy dark:text-white">
@@ -124,20 +121,17 @@ export const ArenaLanding = () => (
           </div>
         </div>
       </section>
-    </Reveal>
 
     <section>
       <h2 className="flex items-center gap-3 text-2xl font-extrabold uppercase text-sffl-navy dark:text-white">
         <span className="h-px w-8 shrink-0 bg-sffl-red" aria-hidden="true" />
         How the league works
       </h2>
-      <Stagger className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {HOW_IT_WORKS.map((f, i) => (
-          <StaggerItem key={f.title}>
-            <FeatureCard icon={f.icon} title={f.title} body={f.body} accent={i % 2 === 0 ? 'red' : 'gold'} />
-          </StaggerItem>
+          <FeatureCard key={f.title} icon={f.icon} title={f.title} body={f.body} accent={i % 2 === 0 ? 'red' : 'gold'} />
         ))}
-      </Stagger>
+      </div>
     </section>
 
     <section>
@@ -145,27 +139,25 @@ export const ArenaLanding = () => (
         <span className="h-px w-8 shrink-0 bg-sffl-red" aria-hidden="true" />
         However you want in
       </h2>
-      <Stagger className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {ROLES.map((r) => (
-          <StaggerItem key={r.title}>
-            <RoleCard
-              icon={r.icon}
-              eyebrow={r.eyebrow}
-              title={r.title}
-              body={r.body}
-              cta={
-                <ButtonLink to={r.to} variant="outline" shape="square" size="sm" fullWidth>
-                  {r.ctaLabel}
-                </ButtonLink>
-              }
-            />
-          </StaggerItem>
+          <RoleCard
+            key={r.title}
+            icon={r.icon}
+            eyebrow={r.eyebrow}
+            title={r.title}
+            body={r.body}
+            cta={
+              <ButtonLink to={r.to} variant="outline" shape="square" size="sm" fullWidth>
+                {r.ctaLabel}
+              </ButtonLink>
+            }
+          />
         ))}
-      </Stagger>
+      </div>
     </section>
 
-    <Reveal>
-      <section className="relative overflow-hidden bg-sffl-navy p-6 text-white sm:p-10">
+    <section className="relative overflow-hidden bg-sffl-navy p-6 text-white sm:p-10">
         <HeroPitchArt className="pointer-events-none absolute -right-10 top-0 hidden h-full w-2/3 text-white/10 sm:block" />
         <div aria-hidden="true" className="absolute right-0 top-0 h-40 w-40 -translate-y-1/2 translate-x-1/4 rounded-full bg-sffl-gold/10 blur-2xl" />
         <div className="relative max-w-xl">
@@ -180,7 +172,6 @@ export const ArenaLanding = () => (
             </ButtonLink>
           </div>
         </div>
-      </section>
-    </Reveal>
+    </section>
   </div>
 );
