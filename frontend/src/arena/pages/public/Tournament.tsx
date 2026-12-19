@@ -60,13 +60,22 @@ export const ArenaTournament = () => {
                 {
                   icon: TrophyIcon,
                   label: 'Playoffs',
-                  title: division.playoff_spots === 4 ? 'The final four' : division.playoff_spots === 2 ? 'The final two' : 'League only',
+                  title:
+                    division.playoff_spots === 7
+                      ? 'Bye plus six'
+                      : division.playoff_spots === 4
+                        ? 'The final four'
+                        : division.playoff_spots === 2
+                          ? 'The final two'
+                          : 'League only',
                   text:
-                    division.playoff_spots === 4
-                      ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. The winners meet in the final.'
-                      : division.playoff_spots === 2
-                        ? 'The top two clubs meet in a single final.'
-                        : 'This division is decided by the league table alone.',
+                    division.playoff_spots === 7
+                      ? '1st gets a bye to the semi-finals. 2nd, 3rd and 4th are drawn at random against 5th, 6th and 7th in the quarter-finals, and a random quarter-final winner joins 1st in the semis.'
+                      : division.playoff_spots === 4
+                        ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. The winners meet in the final.'
+                        : division.playoff_spots === 2
+                          ? 'The top two clubs meet in a single final.'
+                          : 'This division is decided by the league table alone.',
                 },
               ].map(({ icon: Icon, label, title, text }) => (
                 <StaggerItem key={label}>
@@ -126,7 +135,7 @@ export const ArenaTournament = () => {
             {division.playoff_spots > 0 && (
               <Reveal>
                 <Panel title="The playoffs" flush accent="gold">
-                  {bracket.data && (bracket.data.semis.length > 0 || bracket.data.final) ? (
+                  {bracket.data && (bracket.data.quarters.length > 0 || bracket.data.semis.length > 0 || bracket.data.final) ? (
                     <>
                       {bracket.data.champion && (
                         <p className="mx-4 mb-3 inline-flex items-center gap-2 bg-sffl-gold px-3 py-2 font-bold text-sffl-navy sm:mx-5">
@@ -136,6 +145,11 @@ export const ArenaTournament = () => {
                         </p>
                       )}
                       <Stagger>
+                        {bracket.data.quarters.map((m) => (
+                          <StaggerItem key={m.id}>
+                            <MatchRow match={m} />
+                          </StaggerItem>
+                        ))}
                         {bracket.data.semis.map((m) => (
                           <StaggerItem key={m.id}>
                             <MatchRow match={m} />

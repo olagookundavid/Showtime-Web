@@ -502,6 +502,7 @@ func (s *Service) PlayerProfile(ctx context.Context, id string) (*PlayerProfile,
 
 type BracketView struct {
 	Scope    *Scope          `json:"scope"`
+	Quarters []domain.Match  `json:"quarters"`
 	Semis    []domain.Match  `json:"semis"`
 	Final    *domain.Match   `json:"final"`
 	Champion *domain.ClubRef `json:"champion"`
@@ -512,9 +513,12 @@ func (s *Service) Bracket(ctx context.Context, divisionID string) (*BracketView,
 	if err != nil {
 		return nil, err
 	}
-	v := &BracketView{Scope: sc, Semis: []domain.Match{}}
+	v := &BracketView{Scope: sc, Quarters: []domain.Match{}, Semis: []domain.Match{}}
 	if sc.Division == nil {
 		return v, nil
+	}
+	if v.Quarters, err = s.store.ListMatches(ctx, store.MatchFilter{DivisionID: sc.Division.ID, Stage: domain.StageQuarter}); err != nil {
+		return nil, s.wrap(err, "matches")
 	}
 	if v.Semis, err = s.store.ListMatches(ctx, store.MatchFilter{DivisionID: sc.Division.ID, Stage: domain.StageSemi}); err != nil {
 		return nil, s.wrap(err, "matches")

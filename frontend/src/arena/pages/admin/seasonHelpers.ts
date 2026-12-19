@@ -48,16 +48,22 @@ export const seasonDates = (s: Pick<ArenaSeason, 'starts_on' | 'ends_on'>): stri
 
 /** One plain sentence on what a division's playoff places mean. */
 export const playoffSummary = (spots: number): string => {
+  if (spots === 7) return 'Top 7 go to the playoffs';
   if (spots === 4) return 'Top 4 go to the playoffs';
   if (spots === 2) return 'Top 2 play a final';
   return 'No playoffs';
 };
 
 /** The playoff rule in words, shown next to the Make playoffs button. */
-export const playoffRule = (spots: number): string =>
-  spots === 4
-    ? 'The top 4 clubs play semi-finals (1st v 4th and 2nd v 3rd) and the winners meet in the final.'
-    : 'The top 2 clubs play each other in a straight final.';
+export const playoffRule = (spots: number): string => {
+  if (spots === 7) {
+    return '1st gets a bye to the semi-finals. 2nd, 3rd and 4th are drawn at random against 5th, 6th and 7th in the quarter-finals, and a random quarter-final winner joins 1st in the semis.';
+  }
+  if (spots === 4) {
+    return 'The top 4 clubs play semi-finals (1st v 4th and 2nd v 3rd) and the winners meet in the final.';
+  }
+  return 'The top 2 clubs play each other in a straight final.';
+};
 
 /** Today in Lagos as yyyy-mm-dd, for date inputs. */
 export const todayInLagos = (): string =>

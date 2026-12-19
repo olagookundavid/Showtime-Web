@@ -15,9 +15,10 @@ const (
 
 // Match stages and statuses.
 const (
-	StageLeague = "league"
-	StageSemi   = "semi"
-	StageFinal  = "final"
+	StageLeague  = "league"
+	StageQuarter = "quarter"
+	StageSemi    = "semi"
+	StageFinal   = "final"
 
 	MatchScheduled = "scheduled"
 	MatchCompleted = "completed"

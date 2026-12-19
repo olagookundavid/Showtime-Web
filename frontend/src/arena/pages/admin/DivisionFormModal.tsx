@@ -96,6 +96,7 @@ export const DivisionFormModal = ({ seasonId, schedule, division, onClose }: Div
             <option value="0">No playoffs</option>
             <option value="2">Top 2 (straight final)</option>
             <option value="4">Top 4 (semi-finals and final)</option>
+            <option value="7">Top 7 (bye, quarter-finals, semis and final)</option>
           </Select>
         </Field>
 

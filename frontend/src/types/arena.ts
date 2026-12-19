@@ -2,7 +2,7 @@
 // /api/v1/arena endpoints return; keep them in step with backend/internal/arena.
 
 export type ArenaSeasonStatus = "setup" | "active" | "playoffs" | "completed";
-export type ArenaMatchStage = "league" | "semi" | "final";
+export type ArenaMatchStage = "league" | "quarter" | "semi" | "final";
 export type ArenaMatchStatus = "scheduled" | "completed" | "forfeit" | "postponed";
 export type ArenaContractStatus =
   | "awaiting_release"
@@ -339,6 +339,7 @@ export interface ArenaPlayerProfile {
 
 export interface ArenaBracketView {
   scope: ArenaScope;
+  quarters: ArenaMatch[];
   semis: ArenaMatch[];
   final: ArenaMatch | null;
   champion: ArenaClubRef | null;

@@ -308,6 +308,117 @@ func TestTournamentLifecycle(t *testing.T) {
 	}
 }
 
+// TestPlayoffBracketSeven walks a 7-club division through the bye-plus-random-draw
+// bracket: a quarter-final round, two semis (one already seated with the bye),
+// and a final, end to end.
+func TestPlayoffBracketSeven(t *testing.T) {
+	curT = t
+	pool := testdb.New(t)
+	ctx := context.Background()
+	mail := &fakeMail{}
+	svc := New(store.New(pool), mail, "https://arena.example")
+	svc.now = func() time.Time { return time.Date(2026, 10, 14, 12, 0, 0, 0, domain.Lagos) }
+
+	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01", StartsOn: "2026-10-12"}))
+	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier Division", PlayoffSpots: 7}))
+
+	names := []string{"A FC", "B FC", "C FC", "D FC", "E FC", "F FC", "G FC"}
+	shorts := []string{"afc", "bfc", "cfc", "dfc", "efc", "ffc", "gfc"}
+	for i, n := range names {
+		must(svc.CreateClub(ctx, ClubInput{Name: n, Short: shorts[i], Color: "#284D40", DivisionID: div.ID}))
+	}
+
+	must(svc.GenerateFixtures(ctx, div.ID, FixtureRequest{FirstDate: "2026-10-12"}))
+	must(svc.SetSeasonStatus(ctx, sea.ID, domain.SeasonActive))
+
+	all := must(svc.Matches(ctx, div.ID, "", ""))
+	for _, mm := range all.Matches {
+		must(svc.RecordResult(ctx, mm.ID, ResultInput{HomeScore: 1, AwayScore: 0}))
+	}
+
+	st := must(svc.Standings(ctx, div.ID))
+	if len(st.Rows) != 7 {
+		t.Fatalf("standings: %d rows", len(st.Rows))
+	}
+	rank := st.Rows
+
+	matches := must(svc.GeneratePlayoffs(ctx, div.ID))
+	if len(matches) != 6 {
+		t.Fatalf("bracket: %d matches", len(matches))
+	}
+
+	br := must(svc.Bracket(ctx, div.ID))
+	if len(br.Quarters) != 3 || len(br.Semis) != 2 || br.Final == nil {
+		t.Fatalf("bracket view: %d quarters, %d semis, final=%v", len(br.Quarters), len(br.Semis), br.Final)
+	}
+
+	// 1st has a bye: it's already seated in one semi, and appears in no quarter-final.
+	byeSemi := -1
+	for i, sm := range br.Semis {
+		if sm.HomeClubID != nil && *sm.HomeClubID == rank[0].Club.ID {
+			byeSemi = i
+		}
+	}
+	if byeSemi == -1 {
+		t.Fatalf("1st should already be seated in a semi: %+v", br.Semis)
+	}
+	otherSemi := br.Semis[1-byeSemi]
+	if otherSemi.HomeClubID != nil || otherSemi.AwayClubID != nil {
+		t.Fatalf("the non-bye semi should start empty: %+v", otherSemi)
+	}
+	for _, q := range br.Quarters {
+		if (q.HomeClubID != nil && *q.HomeClubID == rank[0].Club.ID) || (q.AwayClubID != nil && *q.AwayClubID == rank[0].Club.ID) {
+			t.Fatalf("1st should not appear in a quarter-final: %+v", q)
+		}
+	}
+
+	// 2nd, 3rd and 4th each anchor one quarter-final against one of 5th/6th/7th,
+	// with no repeats either side.
+	anchors := map[string]bool{rank[1].Club.ID: false, rank[2].Club.ID: false, rank[3].Club.ID: false}
+	opponents := map[string]bool{rank[4].Club.ID: false, rank[5].Club.ID: false, rank[6].Club.ID: false}
+	for _, q := range br.Quarters {
+		if q.HomeClubID == nil || q.AwayClubID == nil {
+			t.Fatalf("a quarter-final should start with both clubs known: %+v", q)
+		}
+		seen, ok := anchors[*q.HomeClubID]
+		if !ok || seen {
+			t.Fatalf("quarter-final home should be 2nd, 3rd or 4th, each once: %+v", q)
+		}
+		anchors[*q.HomeClubID] = true
+		seen, ok = opponents[*q.AwayClubID]
+		if !ok || seen {
+			t.Fatalf("quarter-final away should be 5th, 6th or 7th, each once: %+v", q)
+		}
+		opponents[*q.AwayClubID] = true
+	}
+
+	// Play the quarters (home wins) and both semis, then the final.
+	for _, q := range br.Quarters {
+		must(svc.RecordResult(ctx, q.ID, ResultInput{HomeScore: 2, AwayScore: 0}))
+	}
+	br = must(svc.Bracket(ctx, div.ID))
+	for _, sm := range br.Semis {
+		if sm.HomeClubID == nil || sm.AwayClubID == nil {
+			t.Fatalf("both semis should be filled in once the quarters are done: %+v", sm)
+		}
+	}
+	if _, err := svc.RecordResult(ctx, br.Semis[0].ID, ResultInput{HomeScore: 1, AwayScore: 1}); err == nil {
+		t.Fatal("a level knockout needs penalties")
+	}
+	must(svc.RecordResult(ctx, br.Semis[0].ID, ResultInput{HomeScore: 1, AwayScore: 1, PenaltyWinner: "home"}))
+	must(svc.RecordResult(ctx, br.Semis[1].ID, ResultInput{HomeScore: 2, AwayScore: 1}))
+
+	br = must(svc.Bracket(ctx, div.ID))
+	if br.Final.HomeClubID == nil || br.Final.AwayClubID == nil {
+		t.Fatalf("the final should be filled in once the semis are done: %+v", br.Final)
+	}
+	must(svc.RecordResult(ctx, br.Final.ID, ResultInput{HomeScore: 3, AwayScore: 0}))
+	br = must(svc.Bracket(ctx, div.ID))
+	if br.Champion == nil {
+		t.Fatalf("a champion should be decided: %+v", br)
+	}
+}
+
 func TestTransfersAndTeamSheets(t *testing.T) {
 	curT = t
 	pool := testdb.New(t)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"time"
 
 	"showtime-backend/internal/arena/domain"
 	"showtime-backend/internal/arena/store"
@@ -423,7 +424,7 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 		if played < total {
 			return badRequest("%d league match(es) in %s still need a result before the playoffs.", total-played, d.Name)
 		}
-		for _, stage := range []string{domain.StageSemi, domain.StageFinal} {
+		for _, stage := range []string{domain.StageQuarter, domain.StageSemi, domain.StageFinal} {
 			n, _, err := tx.CountMatches(ctx, divisionID, stage)
 			if err != nil {
 				return err
@@ -447,7 +448,7 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 		}
 
 		// Playoffs come on the next game day after the last league match, same
-		// kick-off times; the final is on the game day after the semi-finals.
+		// kick-off times; each knockout round after that is on the next game day.
 		lastWeek, err := tx.ListMatches(ctx, store.MatchFilter{DivisionID: divisionID, Stage: domain.StageLeague, Newest: true, Limit: 1})
 		if err != nil {
 			return err
@@ -456,36 +457,48 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 		if len(lastWeek) == 1 && lastWeek[0].KickoffAt != nil {
 			startAfter = *lastWeek[0].KickoffAt
 		}
-		semiDay := nextMatchDay(startAfter, d.MatchDays)
-		finalDay := semiDay
-		if len(plan) > 1 {
-			finalDay = nextMatchDay(semiDay, d.MatchDays)
-		}
-
 		matchweek := 1
 		if len(lastWeek) == 1 {
 			matchweek = lastWeek[0].Matchweek + 1
 		}
 
-		ids := map[string]string{}
-		for _, b := range plan {
-			day := semiDay
-			mw := matchweek
-			if b.Stage == domain.StageFinal {
-				day = finalDay
-				if len(plan) > 1 {
-					mw = matchweek + 1
+		// Give every round the plan actually uses its own game day and matchweek,
+		// in order (quarters, then semis, then the final).
+		dayByStage := map[string]time.Time{}
+		mwByStage := map[string]int{}
+		day, mw := startAfter, matchweek
+		for _, stage := range []string{domain.StageQuarter, domain.StageSemi, domain.StageFinal} {
+			present := false
+			for _, b := range plan {
+				if b.Stage == stage {
+					present = true
+					break
 				}
 			}
-			slot := 0
-			if b.Key == "semi2" {
-				slot = 1
+			if !present {
+				continue
 			}
-			ko := kickoffOn(day, d.KickoffSlots, slot)
-			nm := store.NewMatch{SeasonID: d.SeasonID, DivisionID: divisionID, Stage: b.Stage, Matchweek: mw, KickoffAt: &ko}
+			day = nextMatchDay(day, d.MatchDays)
+			dayByStage[stage] = day
+			mwByStage[stage] = mw
+			mw++
+		}
+
+		ids := map[string]string{}
+		slotByStage := map[string]int{}
+		for _, b := range plan {
+			ko := kickoffOn(dayByStage[b.Stage], d.KickoffSlots, slotByStage[b.Stage])
+			slotByStage[b.Stage]++
+			nm := store.NewMatch{SeasonID: d.SeasonID, DivisionID: divisionID, Stage: b.Stage, Matchweek: mwByStage[b.Stage], KickoffAt: &ko}
+			// A bye can seat one side of a match (e.g. semi1's home) while the
+			// other still waits for a feeder, so each side is set independently.
 			if b.HomeClubID != "" {
-				h, a := b.HomeClubID, b.AwayClubID
-				nm.HomeClubID, nm.AwayClubID = &h, &a
+				h := b.HomeClubID
+				nm.HomeClubID = &h
+			}
+			if b.AwayClubID != "" {
+				a := b.AwayClubID
+				nm.AwayClubID = &a
 			}
 			id, err := tx.InsertMatch(ctx, nm)
 			if err != nil {
@@ -514,7 +527,7 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 		return nil, s.wrap(err, "Division")
 	}
 	out := []domain.Match{}
-	for _, stage := range []string{domain.StageSemi, domain.StageFinal} {
+	for _, stage := range []string{domain.StageQuarter, domain.StageSemi, domain.StageFinal} {
 		ms, err := s.store.ListMatches(ctx, store.MatchFilter{DivisionID: divisionID, Stage: stage})
 		if err != nil {
 			return nil, s.wrap(err, "matches")

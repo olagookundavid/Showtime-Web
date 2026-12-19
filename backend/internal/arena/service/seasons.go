@@ -277,8 +277,8 @@ func validateDivision(in DivisionInput) (store.DivisionInput, error) {
 	if len(in.Description) > 90 {
 		return store.DivisionInput{}, badRequest("Keep the description under 90 characters.")
 	}
-	if in.PlayoffSpots != 0 && in.PlayoffSpots != 2 && in.PlayoffSpots != 4 {
-		return store.DivisionInput{}, badRequest("Playoff places must be 0, 2 or 4.")
+	if in.PlayoffSpots != 0 && in.PlayoffSpots != 2 && in.PlayoffSpots != 4 && in.PlayoffSpots != 7 {
+		return store.DivisionInput{}, badRequest("Playoff places must be 0, 2, 4 or 7.")
 	}
 	return store.DivisionInput{Name: name, Description: cleanText(in.Description), PlayoffSpots: in.PlayoffSpots}, nil
 }

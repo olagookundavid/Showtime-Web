@@ -81,7 +81,7 @@ export const CONTRACT_STATUS_LABEL: Record<ArenaContractStatus, string> = {
   withdrawn: 'Withdrawn',
 };
 
-export const STAGE_LABEL: Record<string, string> = { league: 'League', semi: 'Semi-final', final: 'Final' };
+export const STAGE_LABEL: Record<string, string> = { league: 'League', quarter: 'Quarter-final', semi: 'Semi-final', final: 'Final' };
 
 /** "Matchweek 12", "Semi-final" or "Final". */
 export const matchRound = (m: Pick<ArenaMatch, 'stage' | 'matchweek'>): string =>
