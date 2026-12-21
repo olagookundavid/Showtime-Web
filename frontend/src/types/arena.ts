@@ -15,14 +15,18 @@ export type ArenaSquadRole = "first_team" | "rotation" | "reserve";
 export type ArenaPlatform = "PS" | "XBOX" | "PC";
 export type ArenaSheetStatus = "draft" | "submitted";
 
-/** When matches are played. A season sets it once and its divisions use it. */
+/** One place in the weekly calendar a match can be played. */
+export interface ArenaMatchSlot {
+  /** 0 = Sunday ... 6 = Saturday, in Lagos time. */
+  day: number;
+  /** Kick-off time, HH:MM in WAT. */
+  time: string;
+}
+
+/** When matches are played. A season sets it once and its divisions use it. Each match gets its own slot, in order, week after week. */
 export interface ArenaSchedule {
-  /** Weekdays matches are played on: 0 = Sunday ... 6 = Saturday, in Lagos time. */
-  match_days: number[];
-  /** Kick-off times (HH:MM, WAT) used in turn on each game day. */
-  kickoff_slots: string[];
-  /** 0 = a whole round (every club plays once) each game day; N = exactly N matches a game day. */
-  matches_per_day: number;
+  /** Any number of slots; the same day and time may be listed twice to play two matches at once. */
+  match_slots: ArenaMatchSlot[];
 }
 
 /** One prize the organiser has set for a season. */

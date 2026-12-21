@@ -20,7 +20,7 @@ func TestResultReports(t *testing.T) {
 	// After week 1 kicks off (Sun 18 Oct 20:00) but before week 2 (25 Oct).
 	svc.now = func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, domain.Lagos) }
 
-	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01", StartsOn: "2026-10-12", EndsOn: "2026-12-31"}))
+	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01", StartsOn: "2026-10-12", EndsOn: "2026-12-31", MatchSlots: []domain.MatchSlot{{Day: 0, Time: "20:00"}}}))
 	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2}))
 
 	mgrA := newUser(t, pool, "mgr-a@example.com")

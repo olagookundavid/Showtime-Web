@@ -101,7 +101,7 @@ export const DivisionFormModal = ({ seasonId, schedule, division, onClose }: Div
         </Field>
 
         <p className="text-sm text-gray-600 dark:text-gray-400 sm:col-span-2">
-          {schedule ? `Matches are played ${describeSchedule(schedule)}.` : 'Match days and kick-off times are set on the season.'} To change them, edit the season.
+          {schedule ? `Schedule: ${describeSchedule(schedule)}.` : 'Kick-off slots are set on the season.'} To change them, edit the season.
         </p>
       </form>
     </Modal>

@@ -170,9 +170,9 @@ export const FixturePreviewModal = ({ division, season, onClose }: FixturePrevie
             }}
           >
             <p className="text-sm text-gray-600 dark:text-gray-400 sm:col-span-2">
-              Fixtures are made for the {division.club_count} clubs in {division.name}. The season's schedule is {describeSchedule(division)}, so the first game day is the first of those days on or after the date you choose.
+              Fixtures are made for the {division.club_count} clubs in {division.name}. The season's schedule is {describeSchedule(division)}. Each match gets the next free slot, starting from the first slot on or after the date you choose.
             </p>
-            <Field label="First date" htmlFor="fixtures-first-date" hint="The first game day is on or after this date.">
+            <Field label="First date" htmlFor="fixtures-first-date" hint="The first match is in the first slot on or after this date.">
               <Input shape="square" id="fixtures-first-date" type="date" value={firstDate} required onChange={(e) => setFirstDate(e.target.value)} />
             </Field>
             <Field

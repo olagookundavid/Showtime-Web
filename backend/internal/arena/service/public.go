@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"time"
 
 	"showtime-backend/internal/arena/domain"
 	"showtime-backend/internal/arena/store"
@@ -52,34 +51,6 @@ func (s *Service) table(ctx context.Context, st *store.Store, divisionID string)
 		return nil, err
 	}
 	return domain.ComputeStandings(refs, ms), nil
-}
-
-// nextMatchDay is the first date after `after` that falls on one of the game
-// days (0 = Sunday), as midnight in Lagos.
-func nextMatchDay(after time.Time, weekdays []int) time.Time {
-	a := after.In(domain.Lagos)
-	day := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, domain.Lagos).AddDate(0, 0, 1)
-	for i := 0; i < 7; i++ {
-		for _, w := range weekdays {
-			if int(day.Weekday()) == w {
-				return day
-			}
-		}
-		day = day.AddDate(0, 0, 1)
-	}
-	return day.AddDate(0, 0, -7) // no game days at all: the next day
-}
-
-// kickoffOn is the day at the i-th slot (wrapping), in Lagos.
-func kickoffOn(day time.Time, slots []string, i int) time.Time {
-	if len(slots) == 0 {
-		return day.Add(20 * time.Hour)
-	}
-	h, m, err := domain.ParseSlot(slots[i%len(slots)])
-	if err != nil {
-		return day.Add(20 * time.Hour)
-	}
-	return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, domain.Lagos)
 }
 
 // Scope is the season and division a public page is showing.

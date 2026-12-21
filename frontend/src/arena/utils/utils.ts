@@ -46,11 +46,25 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 export const joinWords = (items: string[]): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
-/** "Tuesdays, Thursdays and Saturdays at 20:00 and 20:30 WAT, 2 matches a game day". */
-export const describeSchedule = (s: Pick<ArenaSchedule, 'match_days' | 'kickoff_slots' | 'matches_per_day'>): string => {
-  const days = joinWords(s.match_days.map((d) => `${WEEKDAYS[d] ?? 'Sunday'}s`));
-  const base = `${days} at ${joinWords(s.kickoff_slots)} WAT`;
-  return s.matches_per_day > 0 ? `${base}, ${s.matches_per_day} ${s.matches_per_day === 1 ? 'match' : 'matches'} a game day` : base;
+/**
+ * "5 matches a week: Mondays at 23:00 (2 matches); Tuesdays at 23:00 and 23:30; Wednesdays at 23:00 WAT".
+ * The same day and time listed twice reads as "(2 matches)".
+ */
+export const describeSchedule = (s: Pick<ArenaSchedule, 'match_slots'>): string => {
+  const slots = s.match_slots ?? [];
+  if (slots.length === 0) return 'No kick-off slots set';
+  const byDay = new Map<number, Map<string, number>>();
+  for (const { day, time } of [...slots].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))) {
+    const times = byDay.get(day) ?? new Map<string, number>();
+    times.set(time, (times.get(time) ?? 0) + 1);
+    byDay.set(day, times);
+  }
+  const parts = [...byDay.entries()].map(([day, times]) => {
+    const list = [...times.entries()].map(([time, n]) => (n > 1 ? `${time} (${n} matches)` : time));
+    return `${WEEKDAYS[day] ?? 'Sunday'}s at ${joinWords(list)}`;
+  });
+  const count = `${slots.length} ${slots.length === 1 ? 'match' : 'matches'} a week`;
+  return `${count}: ${parts.join('; ')} WAT`;
 };
 
 /** A prize amount with its currency in front: "$1,200". */

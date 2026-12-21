@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, Field, IconButton, Input, Modal } from '../../../components';
+import { Button, Field, IconButton, Input, Modal, Select } from '../../../components';
 import { arenaApi } from '../../../services';
-import type { ArenaSeason } from '../../../types';
+import type { ArenaMatchSlot, ArenaSeason } from '../../../types';
 import { WEEKDAYS, errorMessage } from '../../utils';
 import { dateValue, invalidateArena } from './seasonHelpers';
 
@@ -18,8 +18,21 @@ interface SeasonFormModalProps {
 }
 
 const FORM_ID = 'arena-season-form';
-const MAX_SLOTS = 24;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const DEFAULT_SLOTS: ArenaMatchSlot[] = [
+  { day: 0, time: '20:00' },
+  { day: 0, time: '20:30' },
+];
+
+/** The next row to offer: the same day, half an hour after the last one. */
+const nextSlot = (slots: ArenaMatchSlot[]): ArenaMatchSlot => {
+  const last = slots[slots.length - 1];
+  if (!last || !TIME_PATTERN.test(last.time)) return { day: 0, time: '20:00' };
+  const [h, m] = last.time.split(':').map(Number);
+  const total = h * 60 + m + 30;
+  if (total >= 24 * 60) return { day: last.day, time: last.time };
+  return { day: last.day, time: `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}` };
+};
 
 /** Create a season, or edit one's name and dates. Mount it when needed so it always starts fresh. */
 export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved }: SeasonFormModalProps) => {
@@ -30,25 +43,19 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
   const [nameTouched, setNameTouched] = useState(editing);
   const [startsOn, setStartsOn] = useState(dateValue(season?.starts_on));
   const [endsOn, setEndsOn] = useState(dateValue(season?.ends_on));
-  const [matchDays, setMatchDays] = useState<number[]>(season?.match_days?.length ? season.match_days : [0]);
-  const [slots, setSlots] = useState<string[]>(season?.kickoff_slots?.length ? season.kickoff_slots : ['20:00', '20:30']);
-  const [perDay, setPerDay] = useState(season?.matches_per_day ? String(season.matches_per_day) : '');
+  const [slots, setSlots] = useState<ArenaMatchSlot[]>(season?.match_slots?.length ? season.match_slots : DEFAULT_SLOTS);
   const [submitted, setSubmitted] = useState(false);
 
-  const perDayValue = perDay.trim() === '' ? 0 : Number(perDay);
   const numberValue = Number(number);
   const errors = {
     number: !editing && (!Number.isInteger(numberValue) || numberValue < 1 || numberValue > 999) ? 'Use a whole number from 1 to 999.' : '',
     name: name.trim().length < 2 || name.trim().length > 60 ? 'Give the season a name of 2 to 60 characters.' : '',
     dates: startsOn && endsOn && endsOn < startsOn ? "The season can't end before it starts." : '',
-    days: matchDays.length === 0 ? 'Pick at least one match day.' : '',
-    slots: slots.length === 0 || slots.some((t) => !TIME_PATTERN.test(t)) ? 'Add at least one kick-off time, and fill in every box.' : '',
-    perDay: !Number.isInteger(perDayValue) || perDayValue < 0 || perDayValue > 99 ? 'Use a whole number from 1 to 99, or leave it empty.' : '',
+    slots: slots.length === 0 || slots.some((sl) => !TIME_PATTERN.test(sl.time)) ? 'Add at least one kick-off slot, and fill in every time.' : '',
   };
-  const hasErrors = Boolean(errors.number || errors.name || errors.dates || errors.days || errors.slots || errors.perDay);
+  const hasErrors = Boolean(errors.number || errors.name || errors.dates || errors.slots);
 
-  const toggleDay = (day: number) => setMatchDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)));
-  const setSlot = (index: number, value: string) => setSlots((prev) => prev.map((t, i) => (i === index ? value : t)));
+  const setSlot = (index: number, patch: Partial<ArenaMatchSlot>) => setSlots((prev) => prev.map((sl, i) => (i === index ? { ...sl, ...patch } : sl)));
 
   const save = useMutation({
     mutationFn: () => {
@@ -57,9 +64,7 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
         name: name.trim(),
         starts_on: startsOn,
         ends_on: endsOn,
-        match_days: matchDays,
-        kickoff_slots: slots,
-        matches_per_day: perDayValue,
+        match_slots: slots,
       };
       return season ? arenaApi.updateSeason(season.id, body) : arenaApi.createSeason(body);
     },
@@ -146,52 +151,47 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
         <div className="border-t border-gray-200 pt-4 dark:border-white/10 sm:col-span-2">
           <h3 className="text-sm font-extrabold text-sffl-navy dark:text-white">Match schedule</h3>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            When matches are played. Every division in this season uses it, and fixtures are spread over these days and times.
+            Add a slot for every match you play in a week: a day and a kick-off time. Matches take the slots in order, one each, and the week repeats until every
+            fixture has a time. Every division in this season uses it.
           </p>
         </div>
 
         <div className="sm:col-span-2">
-          <Field label="Match days" hint="Tap every day of the week matches are played. Pick as many as you like." error={submitted ? errors.days : undefined}>
-            <div role="group" aria-label="Match days" className="flex flex-wrap gap-2">
-              {WEEKDAYS.map((w, i) => (
-                <Button
-                  key={w}
-                  shape="square"
-                  size="sm"
-                  variant={matchDays.includes(i) ? 'navy' : 'outline'}
-                  aria-pressed={matchDays.includes(i)}
-                  aria-label={w}
-                  className="min-h-11 min-w-14"
-                  onClick={() => toggleDay(i)}
-                >
-                  {w.slice(0, 3)}
-                </Button>
-              ))}
-            </div>
-          </Field>
-        </div>
-
-        <div className="sm:col-span-2">
           <Field
-            label="Kick-off times"
-            hint="In West Africa Time (WAT). Matches on a game day are spread over these times, one after the other."
+            label={`Kick-off slots (${slots.length} ${slots.length === 1 ? 'match' : 'matches'} a week)`}
+            hint="Times are in West Africa Time (WAT). Add as many as you like. Add the same day and time twice to play two matches at once."
             error={submitted ? errors.slots : undefined}
           >
             <ul className="flex flex-col gap-2">
               {slots.map((slot, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <Input shape="square"
+                <li key={i} className="flex flex-wrap items-center gap-2">
+                  <Select
+                    shape="square"
+                    aria-label={`Slot ${i + 1} day`}
+                    value={slot.day}
+                    className="w-40 max-w-full"
+                    onChange={(e) => setSlot(i, { day: Number(e.target.value) })}
+                  >
+                    {WEEKDAYS.map((w, d) => (
+                      <option key={w} value={d}>
+                        {w}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    shape="square"
                     type="time"
-                    aria-label={`Kick-off time ${i + 1}`}
-                    value={slot}
-                    invalid={submitted && !TIME_PATTERN.test(slot)}
-                    className="w-full max-w-48"
-                    onChange={(e) => setSlot(i, e.target.value)}
+                    aria-label={`Slot ${i + 1} kick-off time`}
+                    value={slot.time}
+                    invalid={submitted && !TIME_PATTERN.test(slot.time)}
+                    className="w-40 max-w-full"
+                    onChange={(e) => setSlot(i, { time: e.target.value })}
                   />
-                  <IconButton shape="square"
+                  <IconButton
+                    shape="square"
                     icon={TrashIcon}
                     variant="danger"
-                    label={`Remove kick-off time ${i + 1}`}
+                    label={`Remove slot ${i + 1}`}
                     disabled={slots.length <= 1}
                     onClick={() => setSlots((prev) => prev.filter((_, j) => j !== i))}
                   />
@@ -199,38 +199,10 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
               ))}
             </ul>
           </Field>
-          <Button shape="square"
-            variant="outline"
-            size="sm"
-            icon={PlusIcon}
-            className="mt-2"
-            disabled={slots.length >= MAX_SLOTS}
-            onClick={() => setSlots((prev) => [...prev, '21:00'])}
-          >
-            Add a kick-off time
+          <Button shape="square" variant="outline" size="sm" icon={PlusIcon} className="mt-2" onClick={() => setSlots((prev) => [...prev, nextSlot(prev)])}>
+            Add a kick-off slot
           </Button>
         </div>
-
-        <Field
-          label="Matches per game day"
-          htmlFor="season-per-day"
-          hint="Optional. Leave empty to play one full round each game day, so every club plays once. Or set how many matches the division plays on each game day."
-          error={submitted ? errors.perDay : undefined}
-          className="sm:col-span-2"
-        >
-          <Input shape="square"
-            id="season-per-day"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={99}
-            value={perDay}
-            placeholder="A full round"
-            invalid={submitted && Boolean(errors.perDay)}
-            className="max-w-48"
-            onChange={(e) => setPerDay(e.target.value)}
-          />
-        </Field>
       </form>
     </Modal>
   );

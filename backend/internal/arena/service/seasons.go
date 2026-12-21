@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"time"
 
@@ -17,68 +16,36 @@ type SeasonInput struct {
 	Name     string `json:"name"`
 	StartsOn string `json:"starts_on"`
 	EndsOn   string `json:"ends_on"`
-	// The schedule. Left out, a new season plays Sundays at 20:00 and 20:30, a
-	// whole round each game day, and an edited season keeps what it had.
-	MatchDays     []int    `json:"match_days"`
-	KickoffSlots  []string `json:"kickoff_slots"`
-	MatchesPerDay *int     `json:"matches_per_day"`
+	// The weekly calendar: any number of kick-off slots, each a weekday and a
+	// time. Left out, a new season plays Sundays at 20:00 and 20:30 and an edited
+	// season keeps what it had.
+	MatchSlots []domain.MatchSlot `json:"match_slots"`
 }
 
-const (
-	maxKickoffSlots = 24
-	maxMatchesDay   = 100
-)
+// maxMatchSlots is only a guard against a runaway request, not a rule: nobody
+// plans a week with this many.
+const maxMatchSlots = 500
 
-// validateSchedule cleans the match days, kick-off times and matches per day,
-// falling back to current (or the defaults) for anything left out.
-func validateSchedule(in SeasonInput, current store.SeasonSchedule) (store.SeasonSchedule, error) {
-	out := current
-	if len(out.MatchDays) == 0 {
-		out.MatchDays = []int{0}
-	}
-	if len(out.KickoffSlots) == 0 {
-		out.KickoffSlots = []string{"20:00", "20:30"}
-	}
-	if len(in.MatchDays) > 0 {
-		seen := map[int]bool{}
-		days := []int{}
-		for _, d := range in.MatchDays {
-			if d < 0 || d > 6 {
-				return out, badRequest("Match days must be from Sunday to Saturday.")
-			}
-			if !seen[d] {
-				seen[d] = true
-				days = append(days, d)
-			}
+// validateSchedule checks the match slots and puts them in week order, falling
+// back to current (or the default) when none were sent.
+func validateSchedule(in SeasonInput, current []domain.MatchSlot) ([]domain.MatchSlot, error) {
+	if in.MatchSlots == nil {
+		if len(current) == 0 {
+			return []domain.MatchSlot{{Day: 0, Time: "20:00"}, {Day: 0, Time: "20:30"}}, nil
 		}
-		sort.Ints(days)
-		out.MatchDays = days
+		return current, nil
 	}
-	if len(in.KickoffSlots) > 0 {
-		if len(in.KickoffSlots) > maxKickoffSlots {
-			return out, badRequest("Add up to %d kick-off times.", maxKickoffSlots)
-		}
-		seen := map[string]bool{}
-		slots := make([]string, 0, len(in.KickoffSlots))
-		for _, sl := range in.KickoffSlots {
-			sl = strings.TrimSpace(sl)
-			if _, _, err := domain.ParseSlot(sl); err != nil {
-				return out, badRequest("%s", err.Error())
-			}
-			if !seen[sl] {
-				seen[sl] = true
-				slots = append(slots, sl)
-			}
-		}
-		out.KickoffSlots = slots
+	if len(in.MatchSlots) > maxMatchSlots {
+		return nil, badRequest("That is too many kick-off slots in one week.")
 	}
-	if in.MatchesPerDay != nil {
-		if *in.MatchesPerDay < 0 || *in.MatchesPerDay > maxMatchesDay {
-			return out, badRequest("Matches per game day must be between 0 and %d.", maxMatchesDay)
-		}
-		out.MatchesPerDay = *in.MatchesPerDay
+	slots := make([]domain.MatchSlot, len(in.MatchSlots))
+	for i, sl := range in.MatchSlots {
+		slots[i] = domain.MatchSlot{Day: sl.Day, Time: strings.TrimSpace(sl.Time)}
 	}
-	return out, nil
+	if err := domain.CheckSlots(slots); err != nil {
+		return nil, badRequest("%s", err.Error())
+	}
+	return domain.SortSlots(slots), nil
 }
 
 func validateSeason(in SeasonInput) (name string, starts, ends *string, err error) {
@@ -132,7 +99,7 @@ func (s *Service) CreateSeason(ctx context.Context, in SeasonInput) (*domain.Sea
 	if err != nil {
 		return nil, err
 	}
-	sched, err := validateSchedule(in, store.SeasonSchedule{})
+	sched, err := validateSchedule(in, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +120,7 @@ func (s *Service) UpdateSeason(ctx context.Context, id string, in SeasonInput) (
 	if err != nil {
 		return nil, s.wrap(err, "Season")
 	}
-	sched, err := validateSchedule(in, store.SeasonSchedule{MatchDays: current.MatchDays, KickoffSlots: current.KickoffSlots, MatchesPerDay: current.MatchesPerDay})
+	sched, err := validateSchedule(in, current.MatchSlots)
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +416,7 @@ func (s *Service) planFixtures(ctx context.Context, tx *store.Store, divisionID 
 		ids = append(ids, r.ID)
 	}
 	fx, gerr := domain.GenerateFixtures(domain.FixtureInput{
-		ClubIDs: ids, FirstDate: first, MatchDays: d.MatchDays, Slots: d.KickoffSlots, MatchesPerDay: d.MatchesPerDay, Legs: legs,
+		ClubIDs: ids, FirstDate: first, Slots: d.MatchSlots, Legs: legs,
 	})
 	if gerr != nil {
 		return nil, nil, nil, badRequest("%s", gerr.Error())
