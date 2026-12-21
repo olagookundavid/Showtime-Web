@@ -447,8 +447,8 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 			return badRequest("%s", err.Error())
 		}
 
-		// Playoffs come on the next game day after the last league match, same
-		// kick-off times; each knockout round after that is on the next game day.
+		// Playoffs follow the last league match, one round after another, each
+		// dealt into the season's kick-off slots in turn.
 		lastWeek, err := tx.ListMatches(ctx, store.MatchFilter{DivisionID: divisionID, Stage: domain.StageLeague, Newest: true, Limit: 1})
 		if err != nil {
 			return err
@@ -462,32 +462,38 @@ func (s *Service) GeneratePlayoffs(ctx context.Context, divisionID string) ([]do
 			matchweek = lastWeek[0].Matchweek + 1
 		}
 
-		// Give every round the plan actually uses its own game day and matchweek,
-		// in order (quarters, then semis, then the final).
-		dayByStage := map[string]time.Time{}
+		// Give every round the plan actually uses its own matchweek and kick-offs,
+		// in order (quarters, then semis, then the final). A round starts on the
+		// day after the one before it ended.
+		kickoffsByStage := map[string][]time.Time{}
 		mwByStage := map[string]int{}
-		day, mw := startAfter, matchweek
+		after, mw := startAfter, matchweek
 		for _, stage := range []string{domain.StageQuarter, domain.StageSemi, domain.StageFinal} {
-			present := false
+			count := 0
 			for _, b := range plan {
 				if b.Stage == stage {
-					present = true
-					break
+					count++
 				}
 			}
-			if !present {
+			if count == 0 {
 				continue
 			}
-			day = nextMatchDay(day, d.MatchDays)
-			dayByStage[stage] = day
+			from := after.In(domain.Lagos)
+			from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, domain.Lagos).AddDate(0, 0, 1)
+			times, err := domain.DealKickoffs(d.MatchSlots, from, count)
+			if err != nil {
+				return badRequest("%s", err.Error())
+			}
+			kickoffsByStage[stage] = times
 			mwByStage[stage] = mw
+			after = times[len(times)-1]
 			mw++
 		}
 
 		ids := map[string]string{}
 		slotByStage := map[string]int{}
 		for _, b := range plan {
-			ko := kickoffOn(dayByStage[b.Stage], d.KickoffSlots, slotByStage[b.Stage])
+			ko := kickoffsByStage[b.Stage][slotByStage[b.Stage]]
 			slotByStage[b.Stage]++
 			nm := store.NewMatch{SeasonID: d.SeasonID, DivisionID: divisionID, Stage: b.Stage, Matchweek: mwByStage[b.Stage], KickoffAt: &ko}
 			// A bye can seat one side of a match (e.g. semi1's home) while the

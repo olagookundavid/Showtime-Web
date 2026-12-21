@@ -77,13 +77,10 @@ type Season struct {
 	StartsOn *string `json:"starts_on"`
 	EndsOn   *string `json:"ends_on"`
 	Status   string  `json:"status"`
-	// The schedule every division of the season plays to: the weekdays that are
-	// game days (0 = Sunday ... 6 = Saturday, Lagos time), the kick-off times used
-	// in turn on each of them, and how many matches are played per game day (0 =
-	// a whole round, so every club plays once).
-	MatchDays     []int    `json:"match_days"`
-	KickoffSlots  []string `json:"kickoff_slots"`
-	MatchesPerDay int      `json:"matches_per_day"`
+	// MatchSlots is the weekly calendar every division of the season plays to:
+	// any number of slots, each a weekday and a kick-off time (Lagos time). Each
+	// match is given its own slot in turn.
+	MatchSlots []MatchSlot `json:"match_slots"`
 	// PrizeCurrency is the symbol shown before every prize amount, e.g. "$".
 	PrizeCurrency string     `json:"prize_currency"`
 	Prizes        []Prize    `json:"prizes"`
@@ -109,12 +106,10 @@ type Division struct {
 	Description  string `json:"description"`
 	SortOrder    int    `json:"sort_order"`
 	PlayoffSpots int    `json:"playoff_spots"`
-	// The next three are the season's schedule, copied here for convenience.
-	MatchDays     []int    `json:"match_days"`
-	KickoffSlots  []string `json:"kickoff_slots"`
-	MatchesPerDay int      `json:"matches_per_day"`
-	ClubIDs       []string `json:"club_ids"`
-	ClubCount     int      `json:"club_count"`
+	// MatchSlots is the season's weekly calendar, copied here for convenience.
+	MatchSlots []MatchSlot `json:"match_slots"`
+	ClubIDs    []string    `json:"club_ids"`
+	ClubCount  int         `json:"club_count"`
 	// Locked is true once any of the division's matches has a result, which is
 	// when clubs stop being movable.
 	Locked bool `json:"locked"`

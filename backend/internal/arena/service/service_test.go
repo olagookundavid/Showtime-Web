@@ -770,28 +770,30 @@ func TestSeasonScheduleAndPrizes(t *testing.T) {
 	svc := New(store.New(pool), &fakeMail{}, "https://arena.example")
 	svc.now = func() time.Time { return time.Date(2026, 10, 12, 9, 0, 0, 0, domain.Lagos) } // a Monday
 
-	// A season with no schedule gets Sundays at 20:00 and 20:30, a round per day.
+	// A season with no schedule gets Sundays at 20:00 and 20:30.
 	plain := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Plain"}))
-	if len(plain.MatchDays) != 1 || plain.MatchDays[0] != 0 || len(plain.KickoffSlots) != 2 || plain.MatchesPerDay != 0 || plain.PrizeCurrency != "$" || plain.Prizes == nil || len(plain.Prizes) != 0 {
+	if fmt.Sprint(plain.MatchSlots) != "[{0 20:00} {0 20:30}]" || plain.PrizeCurrency != "$" || plain.Prizes == nil || len(plain.Prizes) != 0 {
 		t.Fatalf("defaults: %+v", plain)
 	}
 	for name, in := range map[string]SeasonInput{
-		"bad weekday":      {Number: 2, Name: "Bad", MatchDays: []int{7}},
-		"bad time":         {Number: 2, Name: "Bad", KickoffSlots: []string{"8pm"}},
-		"negative per day": {Number: 2, Name: "Bad", MatchesPerDay: intp(-1)},
+		"bad weekday": {Number: 2, Name: "Bad", MatchSlots: []domain.MatchSlot{{Day: 7, Time: "20:00"}}},
+		"bad time":    {Number: 2, Name: "Bad", MatchSlots: []domain.MatchSlot{{Day: 1, Time: "8pm"}}},
+		"no slots":    {Number: 2, Name: "Bad", MatchSlots: []domain.MatchSlot{}},
 	} {
 		if _, err := svc.CreateSeason(ctx, in); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
 
-	// Three game days a week, two matches each, any number of times.
-	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 3, Name: "Busy", MatchDays: []int{6, 2, 4, 2}, KickoffSlots: []string{"18:00", "19:00", "20:00"}, MatchesPerDay: intp(2)}))
-	if fmt.Sprint(sea.MatchDays) != "[2 4 6]" || sea.MatchesPerDay != 2 || len(sea.KickoffSlots) != 3 {
-		t.Fatalf("schedule: %+v", sea)
+	// As many slots as the organiser likes, in any order, even the same time twice.
+	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 3, Name: "Busy", MatchSlots: []domain.MatchSlot{
+		{Day: 6, Time: "18:00"}, {Day: 2, Time: "19:00"}, {Day: 4, Time: "20:00"}, {Day: 2, Time: "19:00"},
+	}}))
+	if fmt.Sprint(sea.MatchSlots) != "[{2 19:00} {2 19:00} {4 20:00} {6 18:00}]" {
+		t.Fatalf("schedule: %+v", sea.MatchSlots)
 	}
 	div := must(svc.CreateDivision(ctx, sea.ID, DivisionInput{Name: "Premier", PlayoffSpots: 2}))
-	if fmt.Sprint(div.MatchDays) != "[2 4 6]" || div.MatchesPerDay != 2 || len(div.KickoffSlots) != 3 {
+	if fmt.Sprint(div.MatchSlots) != fmt.Sprint(sea.MatchSlots) {
 		t.Fatalf("a division follows its season: %+v", div)
 	}
 	for i, n := range []string{"Alpha FC", "Bravo FC", "Cobra FC", "Delta FC"} {
@@ -801,25 +803,25 @@ func TestSeasonScheduleAndPrizes(t *testing.T) {
 	if len(plan.Fixtures) != 12 {
 		t.Fatalf("%d fixtures, want 12", len(plan.Fixtures))
 	}
-	days := map[string]int{}
+	// 12 matches at 4 a week: Tue 13 (two at 19:00), Thu 15, Sat 17, then the same for two more weeks.
+	var got12 []string
 	for _, f := range plan.Fixtures {
-		k := f.KickoffAt.In(domain.Lagos)
-		days[k.Format("2006-01-02")]++
-		if w := k.Weekday(); w != time.Tuesday && w != time.Thursday && w != time.Saturday {
-			t.Errorf("a match on %v", w)
-		}
+		got12 = append(got12, f.KickoffAt.In(domain.Lagos).Format("Mon 2 15:04"))
 	}
-	if len(days) != 6 {
-		t.Errorf("%d game days, want 6: %v", len(days), days)
+	if g := fmt.Sprint(got12[:5]); g != "[Tue 13 19:00 Tue 13 19:00 Thu 15 20:00 Sat 17 18:00 Tue 20 19:00]" {
+		t.Errorf("first kick-offs: %s", g)
+	}
+	if last := got12[len(got12)-1]; last != "Sat 31 18:00" {
+		t.Errorf("last kick-off %q, want Sat 31 18:00", last)
 	}
 
 	// Editing the season changes the schedule; leaving it out keeps it.
 	up := must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Busy 2"}))
-	if up.Name != "Busy 2" || fmt.Sprint(up.MatchDays) != "[2 4 6]" || up.MatchesPerDay != 2 {
+	if up.Name != "Busy 2" || len(up.MatchSlots) != 4 {
 		t.Fatalf("an edit without a schedule keeps it: %+v", up)
 	}
-	up = must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Busy 2", MatchDays: []int{1}, MatchesPerDay: intp(0)}))
-	if fmt.Sprint(up.MatchDays) != "[1]" || up.MatchesPerDay != 0 {
+	up = must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Busy 2", MatchSlots: []domain.MatchSlot{{Day: 1, Time: "21:00"}}}))
+	if fmt.Sprint(up.MatchSlots) != "[{1 21:00}]" {
 		t.Fatalf("changed schedule: %+v", up)
 	}
 

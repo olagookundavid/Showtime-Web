@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 
 	"showtime-backend/internal/arena/domain"
 
@@ -9,12 +10,17 @@ import (
 )
 
 const seasonCols = `s.id, s.number, s.name, to_char(s.starts_on, 'YYYY-MM-DD'), to_char(s.ends_on, 'YYYY-MM-DD'),
-	s.status, s.match_days::int[], s.kickoff_slots, s.matches_per_day, s.prize_currency, s.created_at, s.updated_at`
+	s.status, s.match_slots, s.prize_currency, s.created_at, s.updated_at`
 
 func scanSeason(row pgx.Row) (*domain.Season, error) {
 	var s domain.Season
-	if err := row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &s.MatchDays, &s.KickoffSlots, &s.MatchesPerDay, &s.PrizeCurrency, &s.CreatedAt, &s.UpdatedAt); err != nil {
+	var slots []byte
+	var err error
+	if err = row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &slots, &s.PrizeCurrency, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, notFound(err)
+	}
+	if s.MatchSlots, err = decodeSlots(slots); err != nil {
+		return nil, err
 	}
 	s.Prizes = []domain.Prize{}
 	return &s, nil
@@ -30,7 +36,11 @@ func (s *Store) ListSeasons(ctx context.Context) ([]domain.Season, error) {
 	out := []domain.Season{}
 	for rows.Next() {
 		var x domain.Season
-		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &x.MatchDays, &x.KickoffSlots, &x.MatchesPerDay, &x.PrizeCurrency, &x.CreatedAt, &x.UpdatedAt); err != nil {
+		var slots []byte
+		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &slots, &x.PrizeCurrency, &x.CreatedAt, &x.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if x.MatchSlots, err = decodeSlots(slots); err != nil {
 			return nil, err
 		}
 		x.Prizes = []domain.Prize{}
@@ -54,25 +64,46 @@ func (s *Store) CurrentSeason(ctx context.Context) (*domain.Season, error) {
 		ORDER BY (s.status IN ('active', 'playoffs')) DESC, s.number DESC LIMIT 1`))
 }
 
-// SeasonSchedule is when a season's games are played.
-type SeasonSchedule struct {
-	MatchDays     []int
-	KickoffSlots  []string
-	MatchesPerDay int
+// decodeSlots reads a season's match_slots column.
+func decodeSlots(raw []byte) ([]domain.MatchSlot, error) {
+	out := []domain.MatchSlot{}
+	if len(raw) == 0 {
+		return out, nil
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-func (s *Store) CreateSeason(ctx context.Context, number int, name string, startsOn, endsOn *string, sc SeasonSchedule) (*domain.Season, error) {
+func encodeSlots(slots []domain.MatchSlot) (string, error) {
+	if slots == nil {
+		slots = []domain.MatchSlot{}
+	}
+	b, err := json.Marshal(slots)
+	return string(b), err
+}
+
+func (s *Store) CreateSeason(ctx context.Context, number int, name string, startsOn, endsOn *string, slots []domain.MatchSlot) (*domain.Season, error) {
+	js, err := encodeSlots(slots)
+	if err != nil {
+		return nil, err
+	}
 	return scanSeason(s.db.QueryRow(ctx, `
-		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on, match_days, kickoff_slots, matches_per_day)
-		VALUES ($1, $2, $3::date, $4::date, $5::smallint[], $6, $7)
-		RETURNING `+seasonCols, number, name, startsOn, endsOn, sc.MatchDays, sc.KickoffSlots, sc.MatchesPerDay))
+		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on, match_slots)
+		VALUES ($1, $2, $3::date, $4::date, $5::jsonb)
+		RETURNING `+seasonCols, number, name, startsOn, endsOn, js))
 }
 
-func (s *Store) UpdateSeason(ctx context.Context, id, name string, startsOn, endsOn *string, sc SeasonSchedule) (*domain.Season, error) {
+func (s *Store) UpdateSeason(ctx context.Context, id, name string, startsOn, endsOn *string, slots []domain.MatchSlot) (*domain.Season, error) {
+	js, err := encodeSlots(slots)
+	if err != nil {
+		return nil, err
+	}
 	return scanSeason(s.db.QueryRow(ctx, `
 		UPDATE arena_seasons s SET name = $2, starts_on = $3::date, ends_on = $4::date,
-			match_days = $5::smallint[], kickoff_slots = $6, matches_per_day = $7, updated_at = NOW()
-		WHERE s.id = $1 RETURNING `+seasonCols, id, name, startsOn, endsOn, sc.MatchDays, sc.KickoffSlots, sc.MatchesPerDay))
+			match_slots = $5::jsonb, updated_at = NOW()
+		WHERE s.id = $1 RETURNING `+seasonCols, id, name, startsOn, endsOn, js))
 }
 
 func (s *Store) SetSeasonStatus(ctx context.Context, id, status string) error {
@@ -135,16 +166,19 @@ func (s *Store) ReplacePrizes(ctx context.Context, seasonID, currency string, pr
 // ---- divisions -------------------------------------------------------------
 
 const divisionCols = `d.id, d.season_id, d.name, d.description, d.sort_order, d.playoff_spots,
-	(SELECT se.match_days::int[] FROM arena_seasons se WHERE se.id = d.season_id),
-	(SELECT se.kickoff_slots FROM arena_seasons se WHERE se.id = d.season_id),
-	(SELECT se.matches_per_day FROM arena_seasons se WHERE se.id = d.season_id),
+	(SELECT se.match_slots FROM arena_seasons se WHERE se.id = d.season_id),
 	COALESCE((SELECT array_agg(dc.club_id::text ORDER BY dc.club_id) FROM arena_division_clubs dc WHERE dc.division_id = d.id), '{}'),
 	EXISTS (SELECT 1 FROM arena_matches m WHERE m.division_id = d.id AND m.status IN ('completed', 'forfeit'))`
 
 func scanDivision(row pgx.Row) (*domain.Division, error) {
 	var d domain.Division
-	if err := row.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.MatchDays, &d.KickoffSlots, &d.MatchesPerDay, &d.ClubIDs, &d.Locked); err != nil {
+	var slots []byte
+	if err := row.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &slots, &d.ClubIDs, &d.Locked); err != nil {
 		return nil, notFound(err)
+	}
+	var err error
+	if d.MatchSlots, err = decodeSlots(slots); err != nil {
+		return nil, err
 	}
 	d.ClubCount = len(d.ClubIDs)
 	return &d, nil
@@ -159,7 +193,12 @@ func (s *Store) ListDivisions(ctx context.Context, seasonID string) ([]domain.Di
 	out := []domain.Division{}
 	for rows.Next() {
 		var d domain.Division
-		if err := rows.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &d.MatchDays, &d.KickoffSlots, &d.MatchesPerDay, &d.ClubIDs, &d.Locked); err != nil {
+		var slots []byte
+		if err := rows.Scan(&d.ID, &d.SeasonID, &d.Name, &d.Description, &d.SortOrder, &d.PlayoffSpots, &slots, &d.ClubIDs, &d.Locked); err != nil {
+			return nil, err
+		}
+		var err error
+		if d.MatchSlots, err = decodeSlots(slots); err != nil {
 			return nil, err
 		}
 		d.ClubCount = len(d.ClubIDs)

@@ -18,8 +18,7 @@ func input(n, legs int) FixtureInput {
 	return FixtureInput{
 		ClubIDs:   ids(n),
 		FirstDate: time.Date(2026, 10, 12, 9, 0, 0, 0, Lagos), // a Monday
-		MatchDays: []int{0},
-		Slots:     []string{"20:00", "20:30"},
+		Slots:     []MatchSlot{{0, "20:00"}, {0, "20:30"}},
 		Legs:      legs,
 	}
 }
@@ -132,15 +131,13 @@ func TestGenerateFixturesDatesAndSlots(t *testing.T) {
 
 func TestGenerateFixturesErrors(t *testing.T) {
 	cases := map[string]func(*FixtureInput){
-		"one club":         func(i *FixtureInput) { i.ClubIDs = []string{"a"} },
-		"duplicate":        func(i *FixtureInput) { i.ClubIDs = []string{"a", "a"} },
-		"bad legs":         func(i *FixtureInput) { i.Legs = 3 },
-		"bad day":          func(i *FixtureInput) { i.MatchDays = []int{7} },
-		"no days":          func(i *FixtureInput) { i.MatchDays = nil },
-		"negative per day": func(i *FixtureInput) { i.MatchesPerDay = -1 },
-		"no slots":         func(i *FixtureInput) { i.Slots = nil },
-		"bad slot":         func(i *FixtureInput) { i.Slots = []string{"8pm"} },
-		"bad minutes":      func(i *FixtureInput) { i.Slots = []string{"20:75"} },
+		"one club":    func(i *FixtureInput) { i.ClubIDs = []string{"a"} },
+		"duplicate":   func(i *FixtureInput) { i.ClubIDs = []string{"a", "a"} },
+		"bad legs":    func(i *FixtureInput) { i.Legs = 3 },
+		"bad day":     func(i *FixtureInput) { i.Slots = []MatchSlot{{7, "20:00"}} },
+		"no slots":    func(i *FixtureInput) { i.Slots = nil },
+		"bad slot":    func(i *FixtureInput) { i.Slots = []MatchSlot{{0, "8pm"}} },
+		"bad minutes": func(i *FixtureInput) { i.Slots = []MatchSlot{{0, "20:75"}} },
 	}
 	for name, mutate := range cases {
 		in := input(4, 2)
@@ -151,70 +148,83 @@ func TestGenerateFixturesErrors(t *testing.T) {
 	}
 }
 
-// Several game days a week and a set number of matches per game day.
-func TestGenerateFixturesManyDaysAndMatchesPerDay(t *testing.T) {
-	in := input(4, 2)             // 12 matches over 6 rounds of 2
-	in.MatchDays = []int{2, 4, 6} // Tue, Thu, Sat
-	in.MatchesPerDay = 2
+// Every match gets its own slot, whatever the weekly calendar looks like: three
+// slots on three days, a day with many kick-offs, or the same time listed twice.
+func TestGenerateFixturesDealsOneMatchPerSlot(t *testing.T) {
+	in := input(6, 1) // 15 matches
+	in.Slots = []MatchSlot{{4, "21:00"}, {2, "19:00"}, {2, "19:30"}, {2, "20:00"}, {2, "20:00"}}
 	fx, err := GenerateFixtures(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(fx) != 12 {
-		t.Fatalf("%d fixtures, want 12", len(fx))
+	if len(fx) != 15 {
+		t.Fatalf("%d fixtures, want 15", len(fx))
 	}
-	perDay := map[string]int{}
-	for _, f := range fx {
-		k := f.KickoffAt.In(Lagos)
-		perDay[k.Format("2006-01-02")]++
-		if k.Weekday() != time.Tuesday && k.Weekday() != time.Thursday && k.Weekday() != time.Saturday {
-			t.Errorf("match on %v, not a game day", k.Weekday())
+	// Week order is Tue 19:00, 19:30, 20:00, 20:00, then Thu 21:00; then next week.
+	want := []string{"Tue 13 19:00", "Tue 13 19:30", "Tue 13 20:00", "Tue 13 20:00", "Thu 15 21:00", "Tue 20 19:00"}
+	for i, w := range want {
+		if got := fx[i].KickoffAt.In(Lagos).Format("Mon 2 15:04"); got != w {
+			t.Errorf("match %d at %q, want %q", i, got, w)
 		}
 	}
-	if len(perDay) != 6 {
-		t.Errorf("%d game days, want 6: %v", len(perDay), perDay)
-	}
-	for d, n := range perDay {
-		if n != 2 {
-			t.Errorf("%s has %d matches, want 2", d, n)
-		}
-	}
-	// 6 game days over Tue, Thu, Sat from Mon 12 Oct: 13, 15, 17, 20, 22, 24 Oct.
-	if got := fx[0].KickoffAt.In(Lagos); got.Day() != 13 {
-		t.Errorf("first game day %v, want Tue 13 Oct", got)
-	}
-	if got := fx[len(fx)-1].KickoffAt.In(Lagos); got.Day() != 24 {
-		t.Errorf("last game day %v, want Sat 24 Oct", got)
-	}
-
-	// Any number of matches per day, even more than a round holds.
-	in.MatchesPerDay = 5
-	fx, err = GenerateFixtures(in)
-	if err != nil || len(fx) != 12 {
-		t.Fatalf("5 per day: %v, %d fixtures", err, len(fx))
-	}
-	days := map[string]bool{}
+	// Nothing repeats a (day, time) except where the organiser listed it twice.
+	perSlot := map[string]int{}
 	for _, f := range fx {
-		days[f.KickoffAt.In(Lagos).Format("2006-01-02")] = true
+		perSlot[f.KickoffAt.Format(time.RFC3339)]++
 	}
-	if len(days) != 3 { // 5 + 5 + 2
-		t.Errorf("%d game days, want 3", len(days))
+	for k, c := range perSlot {
+		if c > 2 || (c == 2 && k[11:16] != "20:00") {
+			t.Errorf("%d matches at %s", c, k)
+		}
 	}
 }
 
-// A whole round per game day, on two weekdays a week.
-func TestGenerateFixturesWholeRoundPerGameDay(t *testing.T) {
-	in := input(4, 1) // 3 rounds
-	in.MatchDays = []int{1, 4}
+// As many slots as you like in one week: a long list never reuses a time within
+// the week, and more matches than the list holds roll into the next week.
+func TestGenerateFixturesAnyNumberOfSlots(t *testing.T) {
+	in := input(10, 2) // 90 matches
+	var slots []MatchSlot
+	for d := 0; d < 7; d++ {
+		for _, tm := range []string{"17:00", "18:00", "19:00", "20:00", "21:00"} {
+			slots = append(slots, MatchSlot{d, tm})
+		}
+	}
+	in.Slots = slots // 35 a week
 	fx, err := GenerateFixtures(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Mon 12, Thu 15, Mon 19.
-	want := map[int]int{1: 12, 2: 15, 3: 19}
+	if len(fx) != 90 {
+		t.Fatalf("%d fixtures, want 90", len(fx))
+	}
+	seen := map[string]bool{}
 	for _, f := range fx {
-		if f.KickoffAt.In(Lagos).Day() != want[f.Matchweek] {
-			t.Errorf("matchweek %d on day %d, want %d", f.Matchweek, f.KickoffAt.In(Lagos).Day(), want[f.Matchweek])
+		k := f.KickoffAt.Format(time.RFC3339)
+		if seen[k] {
+			t.Fatalf("two matches at %s", k)
 		}
+		seen[k] = true
+	}
+	last := fx[len(fx)-1].KickoffAt.In(Lagos)
+	if first := fx[0].KickoffAt.In(Lagos); last.Sub(first) < 14*24*time.Hour || last.Sub(first) > 21*24*time.Hour {
+		t.Errorf("90 matches at 35 a week should span 3 weeks, got %v to %v", first, last)
+	}
+}
+
+func TestDealKickoffsStartsOnTheFirstSlotOnOrAfter(t *testing.T) {
+	slots := []MatchSlot{{1, "22:00"}, {3, "09:30"}}
+	// Tue 13 Oct: the next slot is Wed 14 09:30, then Mon 19 22:00.
+	got, err := DealKickoffs(slots, time.Date(2026, 10, 13, 23, 0, 0, 0, Lagos), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Wed 14 09:30", "Mon 19 22:00", "Wed 21 09:30"}
+	for i, w := range want {
+		if g := got[i].In(Lagos).Format("Mon 2 15:04"); g != w {
+			t.Errorf("slot %d: %q, want %q", i, g, w)
+		}
+	}
+	if _, err := DealKickoffs(nil, time.Now(), 1); err == nil {
+		t.Error("no slots should be an error")
 	}
 }
