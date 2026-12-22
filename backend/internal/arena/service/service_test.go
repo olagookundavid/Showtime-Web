@@ -89,7 +89,7 @@ func TestTournamentLifecycle(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 	mail := &fakeMail{}
-	svc := New(store.New(pool), mail, "https://arena.example")
+	svc := New(store.New(pool), mail, "https://site.example")
 	// Pin "now" so kick-off locks and contract dates are deterministic.
 	svc.now = func() time.Time { return time.Date(2026, 10, 14, 12, 0, 0, 0, domain.Lagos) }
 
@@ -327,7 +327,7 @@ func TestPlayoffBracketSeven(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 	mail := &fakeMail{}
-	svc := New(store.New(pool), mail, "https://arena.example")
+	svc := New(store.New(pool), mail, "https://site.example")
 	svc.now = func() time.Time { return time.Date(2026, 10, 14, 12, 0, 0, 0, domain.Lagos) }
 
 	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01", StartsOn: "2026-10-12"}))
@@ -435,7 +435,7 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 	mail := &fakeMail{}
-	svc := New(store.New(pool), mail, "https://arena.example")
+	svc := New(store.New(pool), mail, "https://site.example")
 	now := time.Date(2026, 10, 14, 12, 0, 0, 0, domain.Lagos)
 	svc.now = func() time.Time { return now }
 
@@ -778,7 +778,7 @@ func TestSeasonScheduleAndPrizes(t *testing.T) {
 	curT = t
 	pool := testdb.New(t)
 	ctx := context.Background()
-	svc := New(store.New(pool), &fakeMail{}, "https://arena.example")
+	svc := New(store.New(pool), &fakeMail{}, "https://site.example")
 	svc.now = func() time.Time { return time.Date(2026, 10, 12, 9, 0, 0, 0, domain.Lagos) } // a Monday
 
 	// A season with no schedule gets Sundays at 20:00 and 20:30.

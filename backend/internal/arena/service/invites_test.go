@@ -27,8 +27,7 @@ func TestInvites(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 	mail := &fakeMail{}
-	svc := New(store.New(pool), mail, "https://arena.example")
-	svc.SetSiteURL("https://site.example/")
+	svc := New(store.New(pool), mail, "https://site.example")
 
 	staff := newUser(t, pool, "staff@example.com")
 	existing := newUser(t, pool, "Existing.Boss@example.com")
@@ -96,6 +95,11 @@ func TestInvites(t *testing.T) {
 	c = must(svc.SetClubManager(ctx, club.ID, Invitee{Email: "replaced@example.com"}, staff))
 	if c.PendingInvite.Email != "replaced@example.com" {
 		t.Fatalf("a new invite replaces the old: %+v", c.PendingInvite)
+	}
+
+	// Every Arena email links to the Showtime site's /esports pages.
+	if body := mail.lastBody("Existing.Boss@example.com"); !strings.Contains(body, `href="https://site.example/esports/manage"`) {
+		t.Fatalf("the manager email should open /esports/manage on the site: %s", body)
 	}
 
 	// ---- the invite is applied only once the email is verified ------------

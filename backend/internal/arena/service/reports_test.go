@@ -16,7 +16,7 @@ func TestResultReports(t *testing.T) {
 	curT = t
 	pool := testdb.New(t)
 	ctx := context.Background()
-	svc := New(store.New(pool), &fakeMail{}, "https://arena.example")
+	svc := New(store.New(pool), &fakeMail{}, "https://site.example")
 	// After week 1 kicks off (Sun 18 Oct 20:00) but before week 2 (25 Oct).
 	svc.now = func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, domain.Lagos) }
 
