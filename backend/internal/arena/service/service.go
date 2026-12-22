@@ -50,21 +50,18 @@ type Mailer interface {
 type Service struct {
 	store *store.Store
 	mail  Mailer
-	// frontendURL is the Arena site's address, used in email links.
-	frontendURL string
-	// siteURL is the Showtime site's address, where accounts are created. Invite
-	// emails link to its sign-up page.
+	// siteURL is the Showtime site's address. Arena lives under its /esports
+	// pages, and accounts are created on its sign-up page, so every email link
+	// is built from it.
 	siteURL string
 	now     func() time.Time
 }
 
 // New builds the service. mail may be nil, in which case no emails are sent.
-func New(st *store.Store, mail Mailer, frontendURL string) *Service {
-	return &Service{store: st, mail: mail, frontendURL: strings.TrimRight(frontendURL, "/"), now: time.Now}
+// siteURL is the Showtime site's address; without it emails carry no button.
+func New(st *store.Store, mail Mailer, siteURL string) *Service {
+	return &Service{store: st, mail: mail, siteURL: strings.TrimRight(siteURL, "/"), now: time.Now}
 }
-
-// SetSiteURL sets the Showtime site's address, used for the sign-up link in invite emails.
-func (s *Service) SetSiteURL(u string) { s.siteURL = strings.TrimRight(u, "/") }
 
 // today is the current calendar date in Lagos.
 func (s *Service) today() time.Time {
@@ -163,18 +160,9 @@ func validCrestURL(u string) bool {
 
 // ---- email -----------------------------------------------------------------
 
-// send emails someone without ever failing the request that triggered it. The
-// button, when there is one, opens linkPath on the Arena site.
-func (s *Service) send(to, subject, heading, body, linkPath, linkLabel string) {
-	href := ""
-	if s.frontendURL != "" && linkPath != "" {
-		href = s.frontendURL + linkPath
-	}
-	s.sendHref(to, subject, heading, body, href, linkLabel)
-}
-
-// sendSite is send with the button opening a page on the Showtime site, where
-// Arena now lives under /esports.
+// sendSite emails someone without ever failing the request that triggered it.
+// The button, when there is one, opens path on the Showtime site, where Arena
+// lives under /esports.
 func (s *Service) sendSite(to, subject, heading, body, path, linkLabel string) {
 	href := ""
 	if s.siteURL != "" && path != "" {

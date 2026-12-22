@@ -141,9 +141,9 @@ func (s *Service) offerEmails(ctx context.Context, tx *store.Store, club *domain
 		}
 		to := from.ManagerEmail
 		return func() {
-			s.send(to, club.Name+" wants to sign "+player.Gamertag, "Release request",
+			s.sendSite(to, club.Name+" wants to sign "+player.Gamertag, "Release request",
 				fmt.Sprintf("%s has offered %s a contract. As %s's manager, you need to approve or decline the release first.", esc(club.Name), esc(player.Gamertag), esc(from.Name)),
-				"/manage/transfers", "Review the request")
+				"/esports/manage/transfers", "Review the request")
 		}
 	}
 	if player.UserID == nil {
@@ -154,9 +154,9 @@ func (s *Service) offerEmails(ctx context.Context, tx *store.Store, club *domain
 		return nil
 	}
 	return func() {
-		s.send(u.Email, club.Name+" sent you a contract offer", "You have a contract offer",
+		s.sendSite(u.Email, club.Name+" sent you a contract offer", "You have a contract offer",
 			fmt.Sprintf("%s would like you to join them. Read the terms, then sign or decline.", esc(club.Name)),
-			"/me/contracts", "View the offer")
+			"/esports/me/contracts", "View the offer")
 	}
 }
 
@@ -473,7 +473,7 @@ func (s *Service) playerEmail(ctx context.Context, tx *store.Store, playerID, su
 	if err != nil {
 		return nil
 	}
-	return func() { s.send(u.Email, subject, heading, body, "/me/contracts", "View the offer") }
+	return func() { s.sendSite(u.Email, subject, heading, body, "/esports/me/contracts", "View the offer") }
 }
 
 // managerEmailByClub prepares an email to a club's manager, if it has one.
@@ -483,7 +483,7 @@ func (s *Service) managerEmailByClub(ctx context.Context, tx *store.Store, clubI
 		return nil
 	}
 	to := c.ManagerEmail
-	return func() { s.send(to, subject, heading, body, "/manage/transfers", "Open transfers") }
+	return func() { s.sendSite(to, subject, heading, body, "/esports/manage/transfers", "Open transfers") }
 }
 
 // ---- reading contracts -------------------------------------------------------
