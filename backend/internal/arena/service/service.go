@@ -52,13 +52,19 @@ type Service struct {
 	mail  Mailer
 	// frontendURL is the Arena site's address, used in email links.
 	frontendURL string
-	now         func() time.Time
+	// siteURL is the Showtime site's address, where accounts are created. Invite
+	// emails link to its sign-up page.
+	siteURL string
+	now     func() time.Time
 }
 
 // New builds the service. mail may be nil, in which case no emails are sent.
 func New(st *store.Store, mail Mailer, frontendURL string) *Service {
 	return &Service{store: st, mail: mail, frontendURL: strings.TrimRight(frontendURL, "/"), now: time.Now}
 }
+
+// SetSiteURL sets the Showtime site's address, used for the sign-up link in invite emails.
+func (s *Service) SetSiteURL(u string) { s.siteURL = strings.TrimRight(u, "/") }
 
 // today is the current calendar date in Lagos.
 func (s *Service) today() time.Time {
@@ -157,15 +163,35 @@ func validCrestURL(u string) bool {
 
 // ---- email -----------------------------------------------------------------
 
-// send emails someone without ever failing the request that triggered it.
+// send emails someone without ever failing the request that triggered it. The
+// button, when there is one, opens linkPath on the Arena site.
 func (s *Service) send(to, subject, heading, body, linkPath, linkLabel string) {
+	href := ""
+	if s.frontendURL != "" && linkPath != "" {
+		href = s.frontendURL + linkPath
+	}
+	s.sendHref(to, subject, heading, body, href, linkLabel)
+}
+
+// sendSite is send with the button opening a page on the Showtime site, where
+// Arena now lives under /esports.
+func (s *Service) sendSite(to, subject, heading, body, path, linkLabel string) {
+	href := ""
+	if s.siteURL != "" && path != "" {
+		href = s.siteURL + path
+	}
+	s.sendHref(to, subject, heading, body, href, linkLabel)
+}
+
+// sendHref sends the Arena email layout with a button to href ("" for none).
+func (s *Service) sendHref(to, subject, heading, body, href, linkLabel string) {
 	if s.mail == nil || to == "" {
 		return
 	}
 	link := ""
-	if s.frontendURL != "" && linkPath != "" {
-		link = fmt.Sprintf(`<p style="margin:24px 0"><a href="%s%s" style="background:#111923;color:#d3f36a;padding:12px 20px;text-decoration:none;font-weight:600">%s</a></p>`,
-			html.EscapeString(s.frontendURL), html.EscapeString(linkPath), html.EscapeString(linkLabel))
+	if href != "" {
+		link = fmt.Sprintf(`<p style="margin:24px 0"><a href="%s" style="background:#111923;color:#d3f36a;padding:12px 20px;text-decoration:none;font-weight:600">%s</a></p>`,
+			html.EscapeString(href), html.EscapeString(linkLabel))
 	}
 	page := fmt.Sprintf(`<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#172126">
 <h2 style="margin:0 0 12px">%s</h2><p style="line-height:1.5">%s</p>%s

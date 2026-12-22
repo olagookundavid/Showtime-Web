@@ -18,14 +18,25 @@ import (
 )
 
 type fakeMail struct {
-	mu   sync.Mutex
-	sent []string
+	mu     sync.Mutex
+	sent   []string
+	bodies map[string]string // recipient -> last body
+}
+
+func (f *fakeMail) lastBody(to string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.bodies[to]
 }
 
 func (f *fakeMail) SendEmail(to, subject, body string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, to+"|"+subject)
+	if f.bodies == nil {
+		f.bodies = map[string]string{}
+	}
+	f.bodies[to] = body
 	return nil
 }
 
@@ -111,10 +122,10 @@ func TestTournamentLifecycle(t *testing.T) {
 	if _, err := svc.CreateClub(ctx, ClubInput{Name: "Bad", Short: "TOOLONG"}); err == nil {
 		t.Fatal("bad abbreviation should fail")
 	}
-	if _, err := svc.CreateClub(ctx, ClubInput{Name: "Ghost FC", Short: "GH", ManagerEmail: "nobody@example.com"}); err == nil {
-		t.Fatal("manager with no account should fail")
+	if _, err := svc.CreateClub(ctx, ClubInput{Name: "Ghost FC", Short: "GH", ManagerEmail: "not an email"}); err == nil {
+		t.Fatal("a manager that isn't an email should fail")
 	} else {
-		status(t, err, http.StatusBadRequest, "unknown manager")
+		status(t, err, http.StatusBadRequest, "bad manager email")
 	}
 	if _, err := svc.CreateClub(ctx, ClubInput{Name: "Copycat", Short: "CC", ManagerEmail: "manager0@example.com"}); err == nil {
 		t.Fatal("a person can't manage two clubs")
@@ -528,7 +539,7 @@ func TestTransfersAndTeamSheets(t *testing.T) {
 		t.Fatalf("registered player offer: %+v", k3)
 	}
 	starUser := newUser(t, pool, "star@example.com")
-	must(svc.LinkPlayerUser(ctx, star.ID, "star@example.com"))
+	must(svc.LinkPlayerUser(ctx, star.ID, Invitee{Email: "star@example.com"}, ""))
 	if _, err := svc.SignContract(ctx, starUser, k3.ID, SignInput{Signature: star.Gamertag, Consent: true}); err == nil {
 		t.Fatal("the player can't sign before their club releases them")
 	}
@@ -731,16 +742,16 @@ func TestAdminRegistrationRules(t *testing.T) {
 
 	// Manager and account linking.
 	newUser(t, pool, "boss@example.com")
-	c := must(svc.SetClubManager(ctx, a.ID, "boss@example.com"))
+	c := must(svc.SetClubManager(ctx, a.ID, Invitee{Email: "boss@example.com"}, ""))
 	if c.ManagerEmail != "boss@example.com" {
 		t.Fatalf("manager: %+v", c)
 	}
-	c = must(svc.SetClubManager(ctx, a.ID, ""))
+	c = must(svc.SetClubManager(ctx, a.ID, Invitee{}, ""))
 	if c.ManagerUserID != nil {
 		t.Fatal("an empty email removes the manager")
 	}
-	if _, err := svc.LinkPlayerUser(ctx, p.ID, "ghost@example.com"); err == nil {
-		t.Fatal("linking to an unknown account should fail")
+	if _, err := svc.LinkPlayerUser(ctx, p.ID, Invitee{UserID: "00000000-0000-0000-0000-000000000000"}, ""); err == nil {
+		t.Fatal("linking to an account that doesn't exist should fail")
 	}
 
 	// Season rules.

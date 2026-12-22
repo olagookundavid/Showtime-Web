@@ -1,4 +1,4 @@
-import type { ArenaContractStatus, ArenaMatch, ArenaSchedule, ArenaSquadRole } from '../../types';
+import type { ArenaAccountChoice, ArenaContractStatus, ArenaInvitee, ArenaMatch, ArenaSchedule, ArenaSquadRole } from '../../types';
 
 /** Every time in Arena is shown in West Africa Time, wherever the visitor is. */
 const TZ = 'Africa/Lagos';
@@ -125,3 +125,14 @@ export const ordinal = (n: number): string => {
 
 /** A report's score as "2 - 1", home first. */
 export const reportScore = (r: { home_score: number; away_score: number }): string => `${r.home_score} - ${r.away_score}`;
+
+/** What an invited person becomes, in the words of the invite messages. */
+export const INVITE_ROLE = { manager: 'the manager', player: 'the player' } as const;
+
+/** What staff are told right after an invite email goes out. */
+export const inviteSentMessage = (email: string, kind: keyof typeof INVITE_ROLE): string =>
+  `No Showtime account uses ${email}, so we emailed them a link to sign up. They become ${INVITE_ROLE[kind]} once they sign up with that email and verify it.`;
+
+/** What to send to the server for a choice in the account picker. */
+export const inviteeOf = (choice: ArenaAccountChoice | null): ArenaInvitee =>
+  !choice ? {} : 'account' in choice ? { user_id: choice.account.id } : { email: choice.email };

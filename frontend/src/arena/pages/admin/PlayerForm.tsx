@@ -4,8 +4,9 @@ import toast from 'react-hot-toast';
 import { Button, ConfirmDialog, ConfirmSummary, Field, ImageUploadField, Input, Modal, Select } from '../../../components';
 import { LinkIcon } from '@heroicons/react/24/outline';
 import { arenaApi } from '../../../services';
-import type { ArenaPlatform, ArenaPlayer, ArenaPlayerInput, ArenaSquadRole } from '../../../types';
-import { PLATFORMS, POSITIONS, SQUAD_ROLES, errorMessage } from '../../utils';
+import type { ArenaAccountChoice, ArenaPlatform, ArenaPlayer, ArenaPlayerInput, ArenaSquadRole } from '../../../types';
+import { AccountPicker, InviteConfirmDialog, PendingInviteNote } from '../../components';
+import { PLATFORMS, POSITIONS, SQUAD_ROLES, errorMessage, inviteSentMessage, inviteeOf } from '../../utils';
 import { emptyPlayerDetails, playerDetailsErrors, shirtError, shirtValue, useClubOptions, type PlayerDetailsState } from './PlayerFormHelpers';
 
 interface ShirtAndRoleProps {
@@ -111,7 +112,8 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
 
   const [details, setDetails] = useState(() => emptyPlayerDetails(player));
   const [photo, setPhoto] = useState(player?.avatar_url ?? '');
-  const [email, setEmail] = useState('');
+  const [account, setAccount] = useState<ArenaAccountChoice | null>(null);
+  const [confirmingInvite, setConfirmingInvite] = useState(false);
   const [clubId, setClubId] = useState('');
   const [shirt, setShirt] = useState('');
   const [role, setRole] = useState<ArenaSquadRole>('first_team');
@@ -124,18 +126,32 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
       setSaved(true);
       qc.invalidateQueries({ queryKey: ['arena'] });
       toast.success(editing ? `${result.gamertag} updated.` : `${result.gamertag} added.`);
+      if (result.pending_invite) toast(inviteSentMessage(result.pending_invite.email, 'player'), { duration: 10000 });
       onClose();
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => {
+      setConfirmingInvite(false);
+      toast.error(errorMessage(err));
+    },
   });
 
   const sError = clubId ? shirtError(shirt) : '';
   const invalid = Object.values(playerDetailsErrors(details)).some(Boolean) || !!sError;
 
+  const inviting = !editing && account && 'email' in account ? account.email : '';
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     if (invalid) return;
+    if (inviting) {
+      setConfirmingInvite(true);
+      return;
+    }
+    send();
+  };
+
+  const send = () => {
     const body: ArenaPlayerInput = {
       gamertag: details.gamertag.trim(),
       ea_id: details.eaId.trim(),
@@ -145,7 +161,10 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
       avatar_url: photo,
     };
     if (!editing) {
-      if (email.trim()) body.user_email = email.trim();
+      if (account) {
+        if ('account' in account) body.user_id = account.account.id;
+        else body.user_email = account.email;
+      }
       if (clubId) {
         body.club_id = clubId;
         body.squad_role = role;
@@ -157,6 +176,7 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
   };
 
   return (
+    <>
     <Modal shape="square"
       open
       onClose={mutation.isPending ? undefined : onClose}
@@ -181,8 +201,8 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
 
         {!editing && (
           <>
-            <Field label="Account email (optional)" htmlFor="player-email" hint="Links this player to their Arena login so they can sign contracts. They must already have an account.">
-              <Input shape="square" id="player-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" placeholder="player@example.com" />
+            <Field label="Showtime account (optional)" htmlFor="player-account" hint="Links this player to the person's Showtime login so they can sign contracts. Search by name or email, or type an email to invite someone without an account.">
+              <AccountPicker id="player-account" kind="player" value={account} onChange={setAccount} />
             </Field>
             <Field label="Club (optional)" htmlFor="player-club" hint="Leave empty to add them as a free agent.">
               <Select shape="square" id="player-club" value={clubId} onChange={(e) => setClubId(e.target.value)}>
@@ -199,6 +219,15 @@ export const PlayerFormModal = ({ player, onClose }: PlayerFormModalProps) => {
         )}
       </form>
     </Modal>
+    <InviteConfirmDialog
+      open={confirmingInvite}
+      pending={mutation.isPending}
+      email={inviting}
+      rows={[['Player', details.gamertag.trim()], ['Role', 'Account owner']]}
+      onConfirm={send}
+      onCancel={() => setConfirmingInvite(false)}
+    />
+    </>
   );
 };
 
@@ -264,18 +293,21 @@ export const PlayerRegisterModal = ({ player, onClose }: { player: ArenaPlayer; 
   );
 };
 
-/** Connect a player to an Arena account by email. Asks for confirmation before linking. Mount only while open. */
+/** Connect a player to a Showtime account, or invite an email with no account. Asks for confirmation first. Mount only while open. */
 export const PlayerLinkModal = ({ player, onClose }: { player: ArenaPlayer; onClose: () => void }) => {
   const qc = useQueryClient();
-  const [email, setEmail] = useState('');
+  const [choice, setChoice] = useState<ArenaAccountChoice | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const inviting = choice && 'email' in choice ? choice.email : '';
+  const accountName = choice && 'account' in choice ? choice.account.name || choice.account.email : '';
 
   const mutation = useMutation({
-    mutationFn: () => arenaApi.linkPlayer(player.id, email.trim()),
+    mutationFn: () => arenaApi.linkPlayer(player.id, inviteeOf(choice)),
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['arena'] });
-      toast.success(`${result.gamertag} is now linked to ${email.trim()}.`);
+      if (result.pending_invite) toast(inviteSentMessage(result.pending_invite.email, 'player'), { duration: 10000 });
+      else toast.success(`${result.gamertag} is now linked to ${accountName}.`);
       onClose();
     },
     onError: (err) => {
@@ -287,7 +319,7 @@ export const PlayerLinkModal = ({ player, onClose }: { player: ArenaPlayer; onCl
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!email.trim()) return;
+    if (!choice) return;
     setConfirming(true);
   };
 
@@ -305,34 +337,46 @@ export const PlayerLinkModal = ({ player, onClose }: { player: ArenaPlayer; onCl
               Cancel
             </Button>
             <Button shape="square" type="submit" form="arena-link-form" icon={LinkIcon}>
-              Link account
+              {inviting ? 'Send invite' : 'Link account'}
             </Button>
           </>
         }
       >
-        <form id="arena-link-form" onSubmit={submit} noValidate>
+        <form id="arena-link-form" onSubmit={submit} noValidate className="space-y-3">
           <Field
-            label="Account email"
-            htmlFor="link-email"
-            hint="They must already have signed up to Arena with this email."
-            error={submitted && !email.trim() ? 'Enter the account email.' : ''}
+            label="Showtime account"
+            htmlFor="link-account"
+            hint="Search by name or email. For someone without a Showtime account, type their email to invite them."
+            error={submitted && !choice ? 'Choose an account.' : ''}
           >
-            <Input shape="square" id="link-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" invalid={submitted && !email.trim()} placeholder="player@example.com" />
+            <AccountPicker id="link-account" kind="player" value={choice} onChange={setChoice} invalid={submitted && !choice} />
           </Field>
+          {player.pending_invite && <PendingInviteNote invite={player.pending_invite} kind="player" />}
         </form>
       </Modal>
-      <ConfirmDialog
-        open={confirming}
-        title="Link this player to the account?"
-        description="Make sure the email belongs to this player. Whoever owns it will control the player's contracts."
-        confirmLabel="Link account"
-        tone="warning"
-        icon={LinkIcon}
-        pending={mutation.isPending}
-        body={<ConfirmSummary rows={[['Player', player.gamertag], ['Account email', email.trim()]]} />}
-        onConfirm={() => mutation.mutate()}
-        onCancel={() => setConfirming(false)}
-      />
+      {inviting ? (
+        <InviteConfirmDialog
+          open={confirming}
+          pending={mutation.isPending}
+          email={inviting}
+          rows={[['Player', player.gamertag], ['Role', 'Account owner']]}
+          onConfirm={() => mutation.mutate()}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        <ConfirmDialog
+          open={confirming}
+          title="Link this player to the account?"
+          description="Make sure this account belongs to this player. Whoever owns it will control the player's contracts."
+          confirmLabel="Link account"
+          tone="warning"
+          icon={LinkIcon}
+          pending={mutation.isPending}
+          body={<ConfirmSummary rows={[['Player', player.gamertag], ['Account', accountName]]} />}
+          onConfirm={() => mutation.mutate()}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
     </>
   );
 };

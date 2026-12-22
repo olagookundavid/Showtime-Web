@@ -23,6 +23,8 @@ type Me struct {
 }
 
 func (s *Service) Me(ctx context.Context, userID string) (*Me, error) {
+	// Anyone invited by email who has since signed up becomes what they were invited to be.
+	s.ClaimInvites(ctx, userID)
 	me := &Me{}
 	var err error
 	if me.Player, err = s.MyPlayer(ctx, userID); err != nil {

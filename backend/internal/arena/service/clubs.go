@@ -12,13 +12,18 @@ import (
 // ---- clubs -----------------------------------------------------------------
 
 type ClubInput struct {
-	Name         string `json:"name"`
-	Short        string `json:"short"`
-	Color        string `json:"color"`
-	CrestURL     string `json:"crest_url"`
-	FoundedYear  *int   `json:"founded_year"`
-	DivisionID   string `json:"division_id"`   // create only: join this division
-	ManagerEmail string `json:"manager_email"` // create only
+	Name        string `json:"name"`
+	Short       string `json:"short"`
+	Color       string `json:"color"`
+	CrestURL    string `json:"crest_url"`
+	FoundedYear *int   `json:"founded_year"`
+	DivisionID  string `json:"division_id"` // create only: join this division
+	// Create only: the manager, as an account found by search or just an email.
+	// An email with no account is invited to sign up.
+	ManagerUserID string `json:"manager_user_id"`
+	ManagerEmail  string `json:"manager_email"`
+	// InvitedBy is the staff member making the request; set by the handler.
+	InvitedBy string `json:"-"`
 }
 
 func validateClub(in ClubInput) (store.ClubInput, error) {
@@ -86,13 +91,14 @@ func (s *Service) CreateClub(ctx context.Context, in ClubInput) (*domain.Club, e
 		return nil, err
 	}
 	var id string
+	var notify func()
 	err = s.store.InTx(ctx, func(tx *store.Store) error {
 		id, err = tx.CreateClub(ctx, v, slugify(v.Name))
 		if err != nil {
 			return err
 		}
-		if in.ManagerEmail != "" {
-			if err := s.assignManager(ctx, tx, id, in.ManagerEmail); err != nil {
+		if who := (Invitee{UserID: in.ManagerUserID, Email: in.ManagerEmail}); !who.none() {
+			if notify, err = s.chooseManager(ctx, tx, id, who, in.InvitedBy); err != nil {
 				return err
 			}
 		}
@@ -115,7 +121,10 @@ func (s *Service) CreateClub(ctx context.Context, in ClubInput) (*domain.Club, e
 	if err != nil {
 		return nil, s.wrap(err, "Club")
 	}
-	return s.GetClub(ctx, id)
+	if notify != nil {
+		notify()
+	}
+	return s.AdminClub(ctx, id)
 }
 
 func (s *Service) UpdateClub(ctx context.Context, id string, in ClubInput) (*domain.Club, error) {
@@ -164,31 +173,25 @@ func (s *Service) DeleteClub(ctx context.Context, id string) error {
 	}), "Club")
 }
 
-// assignManager links a club to the account with this email; "" clears it.
-func (s *Service) assignManager(ctx context.Context, tx *store.Store, clubID, email string) error {
-	email = strings.TrimSpace(email)
-	if email == "" {
-		return tx.SetClubManager(ctx, clubID, nil)
-	}
-	u, err := tx.FindUserByEmail(ctx, email)
-	if err != nil {
-		return badRequest("No account uses %s. Ask them to sign up first.", email)
-	}
-	return tx.SetClubManager(ctx, clubID, &u.ID)
-}
-
-// SetClubManager gives a club a manager by email, or removes it with "".
-func (s *Service) SetClubManager(ctx context.Context, clubID, email string) (*domain.Club, error) {
+// SetClubManager gives a club a manager, or removes the manager when nobody is
+// chosen. A chosen email with no account is invited to sign up instead.
+func (s *Service) SetClubManager(ctx context.Context, clubID string, who Invitee, invitedBy string) (*domain.Club, error) {
+	var notify func()
 	err := s.store.InTx(ctx, func(tx *store.Store) error {
 		if _, err := tx.GetClub(ctx, clubID, nil); err != nil {
 			return err
 		}
-		return s.assignManager(ctx, tx, clubID, email)
+		var err error
+		notify, err = s.chooseManager(ctx, tx, clubID, who, invitedBy)
+		return err
 	})
 	if err != nil {
 		return nil, s.wrap(err, "Club")
 	}
-	return s.GetClub(ctx, clubID)
+	if notify != nil {
+		notify()
+	}
+	return s.AdminClub(ctx, clubID)
 }
 
 // ---- players ---------------------------------------------------------------
@@ -199,11 +202,15 @@ type PlayerInput struct {
 	Platform        string `json:"platform"`
 	PrimaryPosition string `json:"primary_position"`
 	AvatarURL       string `json:"avatar_url"`
-	// The next fields are for admins creating a player.
+	// The next fields are for admins creating a player. The account is one found
+	// by search or just an email; an email with no account is invited to sign up.
+	UserID    string `json:"user_id"`
 	UserEmail string `json:"user_email"`
 	ClubID    string `json:"club_id"`
 	Shirt     int    `json:"shirt_number"`
 	SquadRole string `json:"squad_role"`
+	// InvitedBy is the staff member making the request; set by the handler.
+	InvitedBy string `json:"-"`
 }
 
 func validatePlayer(in PlayerInput) (store.PlayerInput, error) {
@@ -253,17 +260,16 @@ func (s *Service) CreatePlayer(ctx context.Context, in PlayerInput) (*domain.Pla
 		return nil, err
 	}
 	var id string
+	var notify func()
 	err = s.store.InTx(ctx, func(tx *store.Store) error {
-		if in.UserEmail != "" {
-			u, err := tx.FindUserByEmail(ctx, in.UserEmail)
-			if err != nil {
-				return badRequest("No account uses %s.", in.UserEmail)
-			}
-			v.UserID = &u.ID
-		}
 		id, err = tx.CreatePlayer(ctx, v)
 		if err != nil {
 			return err
+		}
+		if who := (Invitee{UserID: in.UserID, Email: in.UserEmail}); !who.none() {
+			if notify, err = s.choosePlayerAccount(ctx, tx, id, who, in.InvitedBy); err != nil {
+				return err
+			}
 		}
 		if in.ClubID != "" {
 			return s.registerPlayer(ctx, tx, id, in.ClubID, in.Shirt, in.SquadRole, nil)
@@ -273,7 +279,10 @@ func (s *Service) CreatePlayer(ctx context.Context, in PlayerInput) (*domain.Pla
 	if err != nil {
 		return nil, s.wrap(err, "Player")
 	}
-	return s.GetPlayer(ctx, id)
+	if notify != nil {
+		notify()
+	}
+	return s.AdminPlayer(ctx, id)
 }
 
 func (s *Service) UpdatePlayer(ctx context.Context, id string, in PlayerInput) (*domain.Player, error) {
@@ -287,21 +296,22 @@ func (s *Service) UpdatePlayer(ctx context.Context, id string, in PlayerInput) (
 	return s.GetPlayer(ctx, id)
 }
 
-// LinkPlayerUser connects a player to an account by email; "" disconnects.
-func (s *Service) LinkPlayerUser(ctx context.Context, id, email string) (*domain.Player, error) {
-	email = strings.TrimSpace(email)
-	var userID *string
-	if email != "" {
-		u, err := s.store.FindUserByEmail(ctx, email)
-		if err != nil {
-			return nil, badRequest("No account uses %s.", email)
-		}
-		userID = &u.ID
-	}
-	if err := s.store.SetPlayerUser(ctx, id, userID); err != nil {
+// LinkPlayerUser connects a player to an account, or disconnects them when
+// nobody is chosen. A chosen email with no account is invited to sign up instead.
+func (s *Service) LinkPlayerUser(ctx context.Context, id string, who Invitee, invitedBy string) (*domain.Player, error) {
+	var notify func()
+	err := s.store.InTx(ctx, func(tx *store.Store) error {
+		var err error
+		notify, err = s.choosePlayerAccount(ctx, tx, id, who, invitedBy)
+		return err
+	})
+	if err != nil {
 		return nil, s.wrap(err, "Player")
 	}
-	return s.GetPlayer(ctx, id)
+	if notify != nil {
+		notify()
+	}
+	return s.AdminPlayer(ctx, id)
 }
 
 func (s *Service) DeletePlayer(ctx context.Context, id string) error {

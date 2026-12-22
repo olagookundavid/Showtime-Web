@@ -10,6 +10,7 @@ import (
 
 // ManagerClub is the club the signed-in user manages in the current season.
 func (s *Service) ManagerClub(ctx context.Context, userID string) (*domain.Club, error) {
+	s.ClaimInvites(ctx, userID)
 	club, _, err := s.managedClub(ctx, s.store, userID)
 	return club, err
 }

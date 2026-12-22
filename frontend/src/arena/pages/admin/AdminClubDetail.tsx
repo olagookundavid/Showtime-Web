@@ -11,72 +11,92 @@ import {
   DashboardPageHeader,
   DataTable,
   Field,
-  Input,
   Modal,
   RowActions,
   Spinner,
   type Column,
 } from '../../../components';
 import { arenaApi } from '../../../services';
-import type { ArenaClub, ArenaPlayer } from '../../../types';
-import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
-import { PLATFORMS, errorMessage, squadRoleLabel } from '../../utils';
+import type { ArenaAccountChoice, ArenaClub, ArenaPlayer } from '../../../types';
+import { AccountPicker, Crest, EmptyState, InviteConfirmDialog, Panel, PendingInviteNote, StatusBadge } from '../../components';
+import { PLATFORMS, errorMessage, inviteSentMessage, inviteeOf, squadRoleLabel } from '../../utils';
 import { ClubAddPlayerModal } from './ClubAddPlayer';
 import { ClubFormModal } from './ClubForm';
 
 const NO_PLAYERS: ArenaPlayer[] = [];
 
-/** Give a club a manager by email, or replace the current one. Mount only while open. */
+/** Give a club a manager: search a Showtime account, or invite an email with no account. Mount only while open. */
 const ManagerModal = ({ club, onClose }: { club: ArenaClub; onClose: () => void }) => {
   const qc = useQueryClient();
-  const [email, setEmail] = useState('');
+  const [choice, setChoice] = useState<ArenaAccountChoice | null>(null);
+  const [confirmingInvite, setConfirmingInvite] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const inviting = choice && 'email' in choice ? choice.email : '';
 
   const mutation = useMutation({
-    mutationFn: () => arenaApi.setClubManager(club.id, email.trim()),
+    mutationFn: () => arenaApi.setClubManager(club.id, inviteeOf(choice)),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ['arena'] });
-      toast.success(`${c.manager_name || c.manager_email || email.trim()} now manages ${c.name}.`);
+      if (c.pending_invite) toast(inviteSentMessage(c.pending_invite.email, 'manager'), { duration: 10000 });
+      else toast.success(`${c.manager_name || c.manager_email} now manages ${c.name}.`);
       onClose();
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => {
+      setConfirmingInvite(false);
+      toast.error(errorMessage(err));
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (email.trim()) mutation.mutate();
+    if (!choice) return;
+    if (inviting) setConfirmingInvite(true);
+    else mutation.mutate();
   };
 
   return (
-    <Modal shape="square"
-      open
-      onClose={mutation.isPending ? undefined : onClose}
-      title={club.manager_user_id ? 'Change manager' : 'Assign a manager'}
-      subtitle={club.manager_user_id ? 'The new manager takes over. The current one loses access to this club.' : 'The manager picks the team sheet and makes offers to players.'}
-      maxWidth="md"
-      footer={
-        <>
-          <Button shape="square" variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-            Cancel
-          </Button>
-          <Button shape="square" type="submit" form="arena-manager-form" loading={mutation.isPending}>
-            {club.manager_user_id ? 'Change manager' : 'Assign manager'}
-          </Button>
-        </>
-      }
-    >
-      <form id="arena-manager-form" onSubmit={submit} noValidate>
-        <Field
-          label="Manager's email"
-          htmlFor="manager-email"
-          hint="They must already have an Arena account. Ask them to sign up first if they don't."
-          error={submitted && !email.trim() ? 'Enter the manager’s email.' : ''}
-        >
-          <Input shape="square" id="manager-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" invalid={submitted && !email.trim()} placeholder="manager@example.com" />
-        </Field>
-      </form>
-    </Modal>
+    <>
+      <Modal shape="square"
+        open
+        onClose={mutation.isPending ? undefined : onClose}
+        title={club.manager_user_id ? 'Change manager' : 'Assign a manager'}
+        subtitle={club.manager_user_id ? 'The new manager takes over. The current one loses access to this club.' : 'The manager picks the team sheet and makes offers to players.'}
+        maxWidth="md"
+        footer={
+          <>
+            <Button shape="square" variant="secondary" onClick={onClose} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+            <Button shape="square" type="submit" form="arena-manager-form" loading={mutation.isPending}>
+              {inviting ? 'Send invite' : club.manager_user_id ? 'Change manager' : 'Assign manager'}
+            </Button>
+          </>
+        }
+      >
+        <form id="arena-manager-form" onSubmit={submit} noValidate className="space-y-3">
+          <Field
+            label="Manager"
+            htmlFor="manager-search"
+            hint="Search for a Showtime account by name or email. For someone without one, type their email to invite them."
+            error={submitted && !choice ? 'Choose a manager.' : ''}
+          >
+            <AccountPicker id="manager-search" kind="manager" value={choice} onChange={setChoice} invalid={submitted && !choice} />
+          </Field>
+          {inviting && club.manager_user_id && (
+            <p className="text-sm text-gray-600 dark:text-gray-400">{club.manager_name || club.manager_email} stays the manager until the invited person signs up.</p>
+          )}
+        </form>
+      </Modal>
+      <InviteConfirmDialog
+        open={confirmingInvite}
+        pending={mutation.isPending}
+        email={inviting}
+        rows={[['Club', club.name], ['Role', 'Manager']]}
+        onConfirm={() => mutation.mutate()}
+        onCancel={() => setConfirmingInvite(false)}
+      />
+    </>
   );
 };
 
@@ -101,7 +121,7 @@ export const ArenaAdminClubDetail = () => {
   const squad = squadQuery.data ?? NO_PLAYERS;
 
   const removeManager = useMutation({
-    mutationFn: () => arenaApi.setClubManager(id, ''),
+    mutationFn: () => arenaApi.setClubManager(id, {}),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['arena'] });
       toast.success('Manager removed.');
@@ -235,6 +255,7 @@ export const ArenaAdminClubDetail = () => {
                 {club.manager_name && club.manager_email && <p className="truncate text-sm text-gray-600 dark:text-gray-400">{club.manager_email}</p>}
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Picks the team sheet for each match and makes contract offers.</p>
+              {club.pending_invite && <PendingInviteNote invite={club.pending_invite} kind="manager" />}
               <div className="flex flex-wrap gap-2">
                 <Button shape="square" variant="secondary" icon={UserPlusIcon} onClick={() => setManagerModal(true)}>
                   Change manager
@@ -245,12 +266,15 @@ export const ArenaAdminClubDetail = () => {
               </div>
             </div>
           ) : (
-            <EmptyState
-              icon={UserPlusIcon}
-              title="No manager yet"
-              description="Without a manager, nobody can pick this club's team or make offers. Give it one using the email of their Arena account."
-              action={<Button shape="square" icon={UserPlusIcon} onClick={() => setManagerModal(true)}>Assign a manager</Button>}
-            />
+            <div className="space-y-3">
+              {club.pending_invite && <PendingInviteNote invite={club.pending_invite} kind="manager" />}
+              <EmptyState
+                icon={UserPlusIcon}
+                title={club.pending_invite ? 'Waiting for the manager to sign up' : 'No manager yet'}
+                description="Without a manager, nobody can pick this club's team or make offers. Search for their Showtime account, or invite them by email."
+                action={<Button shape="square" icon={UserPlusIcon} onClick={() => setManagerModal(true)}>{club.pending_invite ? 'Invite someone else' : 'Assign a manager'}</Button>}
+              />
+            </div>
           )}
         </Panel>
       </div>

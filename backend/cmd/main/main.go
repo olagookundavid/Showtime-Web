@@ -177,7 +177,7 @@ func main() {
 		BroadcastHub:          broadcastHub,
 		// Clubs Arena shares this server and database. ARENA_FRONTEND_URL is the
 		// Arena site's address, used for links in its emails.
-		Arena: arena.New(pool, email.NewResendService(), arena.Config{FrontendURL: os.Getenv("ARENA_FRONTEND_URL")}),
+		Arena: arena.New(pool, email.NewResendService(), arena.Config{FrontendURL: os.Getenv("ARENA_FRONTEND_URL"), SiteURL: os.Getenv("FRONTEND_URL")}),
 	}
 	// Scheduled jobs share a cancellable context so shutdown can abort any
 	// in-flight job before the DB pool is closed (see server.shutdown).

@@ -123,6 +123,8 @@ export interface ArenaClub {
   manager_user_id: string | null;
   manager_name?: string;
   manager_email?: string;
+  /** Staff only: the manager was emailed a sign-up link and is not set up yet. */
+  pending_invite?: ArenaInvite | null;
   status: "active" | "archived";
   division_id?: string | null;
   division_name?: string;
@@ -131,9 +133,37 @@ export interface ArenaClub {
   created_at: string;
 }
 
+/** Someone staff chose who has no Showtime account yet, so was emailed a sign-up link. */
+export interface ArenaInvite {
+  email: string;
+  created_at: string;
+}
+
+/** A Showtime account, as shown when staff choose a manager or a player's account. */
+export interface ArenaAccount {
+  id: string;
+  name: string;
+  email: string;
+  /** The club this account already manages, or "". */
+  manages_club: string;
+  /** The gamertag of the player already linked to this account, or "". */
+  player: string;
+}
+
+/** Who staff chose: an account found by search, or just an email (invited if it has no account). Neither means nobody. */
+export interface ArenaInvitee {
+  user_id?: string;
+  email?: string;
+}
+
+/** The choice made in the account picker: a found account, or an email to invite. */
+export type ArenaAccountChoice = { account: ArenaAccount } | { email: string };
+
 export interface ArenaPlayer {
   id: string;
   user_id: string | null;
+  /** Staff only: the person was emailed a sign-up link and is not linked yet. */
+  pending_invite?: ArenaInvite | null;
   gamertag: string;
   ea_id: string;
   platform: ArenaPlatform;
@@ -526,6 +556,7 @@ export interface ArenaClubInput {
   crest_url: string;
   founded_year: number | null;
   division_id?: string;
+  manager_user_id?: string;
   manager_email?: string;
 }
 
@@ -535,6 +566,7 @@ export interface ArenaPlayerInput {
   platform: ArenaPlatform;
   primary_position: string;
   avatar_url?: string;
+  user_id?: string;
   user_email?: string;
   club_id?: string;
   shirt_number?: number;

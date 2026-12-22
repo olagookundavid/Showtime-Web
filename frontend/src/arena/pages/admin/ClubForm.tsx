@@ -3,9 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Button, Field, ImageUploadField, Input, Modal, Select } from '../../../components';
 import { arenaApi } from '../../../services';
-import type { ArenaClub, ArenaClubInput } from '../../../types';
+import type { ArenaAccountChoice, ArenaClub, ArenaClubInput } from '../../../types';
+import { AccountPicker, InviteConfirmDialog } from '../../components';
 import { useArenaScope } from '../../scope';
-import { errorMessage } from '../../utils';
+import { errorMessage, inviteSentMessage } from '../../utils';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const DEFAULT_COLOR = '#4e7050';
@@ -32,7 +33,8 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
   const [crest, setCrest] = useState(club?.crest_url ?? '');
   const [founded, setFounded] = useState(club?.founded_year ? String(club.founded_year) : '');
   const [divisionId, setDivisionId] = useState('');
-  const [managerEmail, setManagerEmail] = useState('');
+  const [manager, setManager] = useState<ArenaAccountChoice | null>(null);
+  const [confirmingInvite, setConfirmingInvite] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -42,9 +44,13 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
       setSaved(true);
       qc.invalidateQueries({ queryKey: ['arena'] });
       toast.success(editing ? `${result.name} updated.` : `${result.name} registered.`);
+      if (result.pending_invite) toast(inviteSentMessage(result.pending_invite.email, 'manager'), { duration: 10000 });
       onClose();
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => {
+      setConfirmingInvite(false);
+      toast.error(errorMessage(err));
+    },
   });
 
   const trimmedName = name.trim();
@@ -56,10 +62,20 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
   };
   const invalid = Object.values(errors).some(Boolean);
 
+  const inviting = !editing && manager && 'email' in manager ? manager.email : '';
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     if (invalid) return;
+    if (inviting) {
+      setConfirmingInvite(true);
+      return;
+    }
+    send();
+  };
+
+  const send = () => {
     const body: ArenaClubInput = {
       name: trimmedName,
       short,
@@ -69,7 +85,10 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
     };
     if (!editing) {
       if (divisionId) body.division_id = divisionId;
-      if (managerEmail.trim()) body.manager_email = managerEmail.trim();
+      if (manager) {
+        if ('account' in manager) body.manager_user_id = manager.account.id;
+        else body.manager_email = manager.email;
+      }
     }
     mutation.mutate(body);
   };
@@ -77,6 +96,7 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
   const show = (key: keyof typeof errors) => (submitted ? errors[key] : '');
 
   return (
+    <>
     <Modal shape="square"
       open
       onClose={mutation.isPending ? undefined : onClose}
@@ -165,12 +185,21 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
                 ))}
               </Select>
             </Field>
-            <Field label="Manager's email (optional)" htmlFor="club-manager" hint="The manager picks the team and makes offers. They must already have an Arena account.">
-              <Input shape="square" id="club-manager" type="email" value={managerEmail} onChange={(e) => setManagerEmail(e.target.value)} autoComplete="off" placeholder="manager@example.com" />
+            <Field label="Manager (optional)" htmlFor="club-manager" hint="The manager picks the team and makes offers. Search for a Showtime account, or type an email to invite someone new.">
+              <AccountPicker id="club-manager" kind="manager" value={manager} onChange={setManager} />
             </Field>
           </>
         )}
       </form>
     </Modal>
+    <InviteConfirmDialog
+      open={confirmingInvite}
+      pending={mutation.isPending}
+      email={inviting}
+      rows={[['Club', trimmedName], ['Role', 'Manager']]}
+      onConfirm={send}
+      onCancel={() => setConfirmingInvite(false)}
+    />
+    </>
   );
 };
