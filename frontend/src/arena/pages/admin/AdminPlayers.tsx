@@ -53,7 +53,7 @@ export const ArenaAdminPlayers = () => {
   const run = useMutation({
     mutationFn: async ({ kind, player }: PendingAction): Promise<void> => {
       if (kind === 'release') await arenaApi.releasePlayer(player.id);
-      else if (kind === 'unlink') await arenaApi.linkPlayer(player.id, '');
+      else if (kind === 'unlink') await arenaApi.linkPlayer(player.id, {});
       else await arenaApi.deletePlayer(player.id);
     },
     onSuccess: (_r, { kind, player }) => {
@@ -104,7 +104,17 @@ export const ArenaAdminPlayers = () => {
         header: 'Account',
         sortValue: (p) => (p.user_id ? 1 : 0),
         sortable: true,
-        cell: (p) => <StatusBadge tone={p.user_id ? 'success' : 'neutral'}>{p.user_id ? 'Linked' : 'Not linked'}</StatusBadge>,
+        cell: (p) =>
+          p.user_id ? (
+            <StatusBadge tone="success">Linked</StatusBadge>
+          ) : p.pending_invite ? (
+            <span className="block max-w-56">
+              <StatusBadge tone="pending">Invited</StatusBadge>
+              <span className="mt-1 block truncate text-xs text-gray-500 dark:text-gray-400">{p.pending_invite.email}</span>
+            </span>
+          ) : (
+            <StatusBadge tone="neutral">Not linked</StatusBadge>
+          ),
       },
       {
         header: 'Actions',

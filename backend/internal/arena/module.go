@@ -19,6 +19,9 @@ type Config struct {
 	// FrontendURL is the Arena site's address, used for links in emails. When it
 	// is empty emails are sent without a button.
 	FrontendURL string
+	// SiteURL is the Showtime site's address. Invite emails send people without
+	// an account to its sign-up page.
+	SiteURL string
 }
 
 // Module is Arena, ready to mount on the API.
@@ -29,6 +32,7 @@ type Module struct {
 // New builds the module. mail may be nil to send no email.
 func New(pool *pgxpool.Pool, mail service.Mailer, cfg Config) *Module {
 	svc := service.New(store.New(pool), mail, cfg.FrontendURL)
+	svc.SetSiteURL(cfg.SiteURL)
 	return &Module{handler: transport.New(svc)}
 }
 

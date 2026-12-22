@@ -99,6 +99,11 @@ export const ArenaAdminClubs = () => {
               <span className="block truncate font-semibold">{c.manager_name || c.manager_email}</span>
               {c.manager_name && c.manager_email && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{c.manager_email}</span>}
             </span>
+          ) : c.pending_invite ? (
+            <span className="block max-w-56">
+              <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{c.pending_invite.email}</span>
+              <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">Invited, waiting to sign up</span>
+            </span>
           ) : (
             <span className="text-gray-500 dark:text-gray-400">No manager</span>
           ),

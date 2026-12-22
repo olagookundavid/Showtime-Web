@@ -178,7 +178,7 @@ func (h *Handler) AdminReschedule(c *gin.Context) {
 // ---- clubs and players (arena_clubs) --------------------------------------------
 
 func (h *Handler) AdminClubs(c *gin.Context) {
-	out, err := h.svc.ListClubs(c.Request.Context(), service.ClubFilter{
+	out, err := h.svc.AdminClubs(c.Request.Context(), service.ClubFilter{
 		DivisionID:      c.Query("division_id"),
 		Query:           c.Query("q"),
 		IncludeArchived: c.Query("archived") == "true",
@@ -188,7 +188,7 @@ func (h *Handler) AdminClubs(c *gin.Context) {
 }
 
 func (h *Handler) AdminClub(c *gin.Context) {
-	v, err := h.svc.GetClub(c.Request.Context(), c.Param("id"))
+	v, err := h.svc.AdminClub(c.Request.Context(), c.Param("id"))
 	reply(c, v, err)
 }
 
@@ -197,6 +197,7 @@ func (h *Handler) AdminCreateClub(c *gin.Context) {
 	if !bind(c, &in) {
 		return
 	}
+	in.InvitedBy, _ = userID(c)
 	v, err := h.svc.CreateClub(c.Request.Context(), in)
 	replyCreated(c, v, err)
 }
@@ -225,19 +226,27 @@ func (h *Handler) AdminDeleteClub(c *gin.Context) {
 	done(c, h.svc.DeleteClub(c.Request.Context(), c.Param("id")))
 }
 
+// AdminClubManager names a club's manager: an account found by search (user_id)
+// or an email, which is invited to sign up if it has no account. Sending neither
+// removes the manager.
 func (h *Handler) AdminClubManager(c *gin.Context) {
-	var in struct {
-		Email string `json:"email"`
-	}
+	var in service.Invitee
 	if !bind(c, &in) {
 		return
 	}
-	v, err := h.svc.SetClubManager(c.Request.Context(), c.Param("id"), in.Email)
+	uid, _ := userID(c)
+	v, err := h.svc.SetClubManager(c.Request.Context(), c.Param("id"), in, uid)
 	reply(c, v, err)
 }
 
+// AdminAccounts searches Showtime accounts by name or email.
+func (h *Handler) AdminAccounts(c *gin.Context) {
+	out, err := h.svc.SearchAccounts(c.Request.Context(), c.Query("q"))
+	reply(c, out, err)
+}
+
 func (h *Handler) AdminPlayers(c *gin.Context) {
-	out, err := h.svc.ListPlayers(c.Request.Context(), store.PlayerFilter{
+	out, err := h.svc.AdminPlayers(c.Request.Context(), store.PlayerFilter{
 		ClubID:     c.Query("club_id"),
 		Query:      c.Query("q"),
 		FreeAgents: c.Query("free") == "true",
@@ -248,7 +257,7 @@ func (h *Handler) AdminPlayers(c *gin.Context) {
 }
 
 func (h *Handler) AdminPlayer(c *gin.Context) {
-	v, err := h.svc.GetPlayer(c.Request.Context(), c.Param("id"))
+	v, err := h.svc.AdminPlayer(c.Request.Context(), c.Param("id"))
 	reply(c, v, err)
 }
 
@@ -257,6 +266,7 @@ func (h *Handler) AdminCreatePlayer(c *gin.Context) {
 	if !bind(c, &in) {
 		return
 	}
+	in.InvitedBy, _ = userID(c)
 	v, err := h.svc.CreatePlayer(c.Request.Context(), in)
 	replyCreated(c, v, err)
 }
@@ -274,14 +284,16 @@ func (h *Handler) AdminDeletePlayer(c *gin.Context) {
 	done(c, h.svc.DeletePlayer(c.Request.Context(), c.Param("id")))
 }
 
+// AdminLinkPlayer connects a player to an account found by search (user_id) or an
+// email, which is invited to sign up if it has no account. Sending neither
+// disconnects the player.
 func (h *Handler) AdminLinkPlayer(c *gin.Context) {
-	var in struct {
-		Email string `json:"email"`
-	}
+	var in service.Invitee
 	if !bind(c, &in) {
 		return
 	}
-	v, err := h.svc.LinkPlayerUser(c.Request.Context(), c.Param("id"), in.Email)
+	uid, _ := userID(c)
+	v, err := h.svc.LinkPlayerUser(c.Request.Context(), c.Param("id"), in, uid)
 	reply(c, v, err)
 }
 

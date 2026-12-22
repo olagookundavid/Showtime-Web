@@ -1,5 +1,6 @@
 import api from './client';
 import type {
+  ArenaAccount,
   ArenaBracketView,
   ArenaClub,
   ArenaClubInput,
@@ -11,6 +12,7 @@ import type {
   ArenaFixturePlan,
   ArenaFixtureRequest,
   ArenaFormation,
+  ArenaInvitee,
   ArenaMatch,
   ArenaMatchDetail,
   ArenaMatchesView,
@@ -140,13 +142,14 @@ export const arenaApi = {
   updateClub: (id: string, body: ArenaClubInput) => put<ArenaClub>(`/arena/admin/clubs/${id}`, body),
   archiveClub: (id: string, archived: boolean) => post<ArenaClub>(`/arena/admin/clubs/${id}/archive`, { archived }),
   deleteClub: (id: string) => del(`/arena/admin/clubs/${id}`),
-  setClubManager: (id: string, email: string) => put<ArenaClub>(`/arena/admin/clubs/${id}/manager`, { email }),
+  setClubManager: (id: string, who: ArenaInvitee) => put<ArenaClub>(`/arena/admin/clubs/${id}/manager`, who),
+  searchAccounts: (q: string) => get<ArenaAccount[]>('/arena/admin/accounts', { q }),
   adminPlayers: (q?: { club_id?: string; q?: string; free?: boolean; limit?: number; offset?: number }) => get<ArenaPlayer[]>('/arena/admin/players', q),
   adminPlayer: (id: string) => get<ArenaPlayer>(`/arena/admin/players/${id}`),
   createPlayer: (body: ArenaPlayerInput) => post<ArenaPlayer>('/arena/admin/players', body),
   updatePlayer: (id: string, body: ArenaPlayerInput) => put<ArenaPlayer>(`/arena/admin/players/${id}`, body),
   deletePlayer: (id: string) => del(`/arena/admin/players/${id}`),
-  linkPlayer: (id: string, email: string) => put<ArenaPlayer>(`/arena/admin/players/${id}/user`, { email }),
+  linkPlayer: (id: string, who: ArenaInvitee) => put<ArenaPlayer>(`/arena/admin/players/${id}/user`, who),
   registerPlayer: (id: string, body: { club_id: string; shirt_number?: number; squad_role?: string }) =>
     post<ArenaPlayer>(`/arena/admin/players/${id}/register`, body),
   releasePlayer: (id: string) => post<ArenaPlayer>(`/arena/admin/players/${id}/release`),

@@ -15,6 +15,7 @@ func publicClub(c domain.Club) domain.Club {
 	c.ManagerUserID = nil
 	c.ManagerName = ""
 	c.ManagerEmail = ""
+	c.PendingInvite = nil
 	return c
 }
 
@@ -23,6 +24,7 @@ func publicClub(c domain.Club) domain.Club {
 func publicPlayer(p domain.Player) domain.Player {
 	p.UserID = nil
 	p.EAID = ""
+	p.PendingInvite = nil
 	return p
 }
 

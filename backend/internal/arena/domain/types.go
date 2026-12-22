@@ -141,16 +141,18 @@ type RuleItem struct {
 }
 
 type Club struct {
-	ID            string    `json:"id"`
-	Slug          string    `json:"slug"`
-	Name          string    `json:"name"`
-	Short         string    `json:"short"`
-	Color         string    `json:"color"`
-	CrestURL      string    `json:"crest_url"`
-	FoundedYear   *int      `json:"founded_year"`
-	ManagerUserID *string   `json:"manager_user_id"`
-	ManagerName   string    `json:"manager_name,omitempty"`
-	ManagerEmail  string    `json:"manager_email,omitempty"`
+	ID            string  `json:"id"`
+	Slug          string  `json:"slug"`
+	Name          string  `json:"name"`
+	Short         string  `json:"short"`
+	Color         string  `json:"color"`
+	CrestURL      string  `json:"crest_url"`
+	FoundedYear   *int    `json:"founded_year"`
+	ManagerUserID *string `json:"manager_user_id"`
+	ManagerName   string  `json:"manager_name,omitempty"`
+	ManagerEmail  string  `json:"manager_email,omitempty"`
+	// PendingInvite is set for staff only: the manager has been emailed a sign-up link.
+	PendingInvite *Invite   `json:"pending_invite,omitempty"`
 	Status        string    `json:"status"`
 	DivisionID    *string   `json:"division_id,omitempty"`
 	DivisionName  string    `json:"division_name,omitempty"`
@@ -160,8 +162,10 @@ type Club struct {
 }
 
 type Player struct {
-	ID              string    `json:"id"`
-	UserID          *string   `json:"user_id"`
+	ID     string  `json:"id"`
+	UserID *string `json:"user_id"`
+	// PendingInvite is set for staff only: the person has been emailed a sign-up link.
+	PendingInvite   *Invite   `json:"pending_invite,omitempty"`
 	Gamertag        string    `json:"gamertag"`
 	EAID            string    `json:"ea_id"`
 	Platform        string    `json:"platform"`
@@ -350,4 +354,11 @@ func (r ResultReport) SameScore(o ResultReport) bool {
 		return false
 	}
 	return *r.PenaltyWinner == *o.PenaltyWinner
+}
+
+// Invite is a pending invitation: staff chose someone with no Showtime account
+// yet, so they were emailed a sign-up link. It is applied once they register.
+type Invite struct {
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
 }

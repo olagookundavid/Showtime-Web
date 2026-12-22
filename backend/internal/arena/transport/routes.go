@@ -100,6 +100,7 @@ func (h *Handler) Register(v1 *gin.RouterGroup, auth gin.HandlerFunc, roles serv
 		clubs.POST("/clubs/:id/archive", h.AdminArchiveClub)
 		clubs.DELETE("/clubs/:id", h.AdminDeleteClub)
 		clubs.PUT("/clubs/:id/manager", h.AdminClubManager)
+		clubs.GET("/accounts", h.AdminAccounts)
 		clubs.GET("/players", h.AdminPlayers)
 		clubs.POST("/players", h.AdminCreatePlayer)
 		clubs.GET("/players/:id", h.AdminPlayer)
