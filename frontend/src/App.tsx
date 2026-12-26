@@ -434,7 +434,7 @@ const ArenaManageLayout = arenaPage(() => import("./arena/layout/ArenaManageLayo
 const EsportsAdminLayout = arenaPage(() => import("./arena/layout/EsportsAdminLayout"), "EsportsAdminLayout");
 
 const ArenaLanding = arenaPage(() => import("./arena/pages/public/ArenaLanding"), "ArenaLanding");
-const ArenaOverview = arenaPage(() => import("./arena/pages/public/Overview"), "ArenaOverview");
+const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
 const ArenaMatches = arenaPage(() => import("./arena/pages/public/Matches"), "ArenaMatches");
 const ArenaMatchDetail = arenaPage(() => import("./arena/pages/public/MatchDetail"), "ArenaMatchDetail");
 const ArenaStandings = arenaPage(() => import("./arena/pages/public/Standings"), "ArenaStandings");
@@ -442,7 +442,6 @@ const ArenaPlayers = arenaPage(() => import("./arena/pages/public/Players"), "Ar
 const ArenaPlayerProfile = arenaPage(() => import("./arena/pages/public/PlayerProfile"), "ArenaPlayerProfile");
 const ArenaClubs = arenaPage(() => import("./arena/pages/public/Clubs"), "ArenaClubs");
 const ArenaClubProfile = arenaPage(() => import("./arena/pages/public/ClubProfile"), "ArenaClubProfile");
-const ArenaTournament = arenaPage(() => import("./arena/pages/public/Tournament"), "ArenaTournament");
 const ArenaRules = arenaPage(() => import("./arena/pages/public/Rules"), "ArenaRules");
 
 const ArenaMyProfile = arenaPage(() => import("./arena/pages/me/MyProfile"), "ArenaMyProfile");
@@ -800,7 +799,7 @@ function App() {
                       <Route element={<ArenaRouteScope />}>
                         <Route element={<ArenaPublicLayout />}>
                           <Route path="/esports" element={<ArenaLanding />} />
-                          <Route path="/esports/overview" element={<ArenaOverview />} />
+                          <Route path="/esports/tournament" element={<ArenaTournament />} />
                           <Route path="/esports/matches" element={<ArenaMatches />} />
                           <Route path="/esports/matches/:id" element={<ArenaMatchDetail />} />
                           <Route path="/esports/standings" element={<ArenaStandings />} />
@@ -808,7 +807,6 @@ function App() {
                           <Route path="/esports/players/:id" element={<ArenaPlayerProfile />} />
                           <Route path="/esports/clubs" element={<ArenaClubs />} />
                           <Route path="/esports/clubs/:slug" element={<ArenaClubProfile />} />
-                          <Route path="/esports/tournament" element={<ArenaTournament />} />
                           <Route path="/esports/rules" element={<ArenaRules />} />
                         </Route>
 

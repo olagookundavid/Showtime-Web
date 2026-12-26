@@ -91,7 +91,7 @@ export const ArenaLanding = () => (
             Showtime's competitive EA FC Pro Clubs league. Real clubs, real managers, a full season of fixtures, and one name on the trophy at the end of it.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink to="/esports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
+            <ButtonLink to="/esports/tournament" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
               Enter the league
             </ButtonLink>
             <a href="#how-it-works" className={buttonClass('outline', 'lg', false, '', 'dark', 'square')}>
@@ -171,7 +171,7 @@ export const ArenaLanding = () => (
           <h2 className="text-3xl font-extrabold uppercase leading-none sm:text-4xl">Ready to kick off?</h2>
           <p className="mt-3 text-white/80">Jump into the live season — standings, fixtures and every club, right now.</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink to="/esports/overview" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
+            <ButtonLink to="/esports/tournament" variant="gold" shape="square" tone="dark" size="lg" icon={ArrowRightIcon} iconPosition="right">
               Enter the league
             </ButtonLink>
             <ButtonLink to="/esports/rules" variant="outline" shape="square" tone="dark" size="lg">

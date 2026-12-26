@@ -6,7 +6,7 @@ import { arenaPublicNavFor } from './esportsNav';
 export const ArenaPublicLayout = () => {
   return (
     <div className="space-y-4 md:space-y-8">
-      <ArenaSectionHero navItems={arenaPublicNavFor()} variant="marketing" showDivisionPicker />
+      <ArenaSectionHero navItems={arenaPublicNavFor()} variant="marketing" />
       <Outlet />
     </div>
   );

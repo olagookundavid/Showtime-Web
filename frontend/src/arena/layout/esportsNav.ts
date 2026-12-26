@@ -40,12 +40,11 @@ const ORGANISER_EYEBROW = 'League Admin';
 /** The competition: what any visitor sees, signed in or not. */
 const ARENA_PUBLIC_NAV: ArenaNavItem[] = [
   { to: '/esports', end: true, eyebrow: COMPETITION_EYEBROW, title: 'Home', subtitle: 'The competitive EA FC Pro Clubs league.', icon: HomeIcon },
-  { to: '/esports/overview', eyebrow: COMPETITION_EYEBROW, title: 'Overview', subtitle: 'The season at a glance.', icon: Squares2X2Icon },
+  { to: '/esports/tournament', eyebrow: COMPETITION_EYEBROW, title: 'Tournament', subtitle: 'Format, divisions and the playoffs.', icon: TrophyIcon },
   { to: '/esports/matches', eyebrow: COMPETITION_EYEBROW, title: 'Matches', subtitle: 'Every fixture and result.', icon: CalendarDaysIcon, matchPaths: ['/esports/matches/:id'] },
   { to: '/esports/standings', eyebrow: COMPETITION_EYEBROW, title: 'Standings', subtitle: 'The league table.', icon: TableCellsIcon },
   { to: '/esports/players', eyebrow: COMPETITION_EYEBROW, title: 'Player Stats', subtitle: 'Goals, assists and ratings.', icon: ChartBarIcon, matchPaths: ['/esports/players/:id'] },
   { to: '/esports/clubs', eyebrow: COMPETITION_EYEBROW, title: 'Clubs', subtitle: 'Every club and its squad.', icon: ShieldCheckIcon, matchPaths: ['/esports/clubs/:slug'] },
-  { to: '/esports/tournament', eyebrow: COMPETITION_EYEBROW, title: 'Tournament', subtitle: 'Format, divisions and the playoffs.', icon: TrophyIcon },
   { to: '/esports/rules', eyebrow: COMPETITION_EYEBROW, title: 'Rules', subtitle: 'Eligibility, gameplay, restarts and disputes.', icon: ScaleIcon },
 ];
 

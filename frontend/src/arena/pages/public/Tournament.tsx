@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDaysIcon, FlagIcon, GiftIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { FlagIcon, GiftIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { DataTable, type Column } from '../../../components';
 import { arenaApi } from '../../../services';
 import type { ArenaSeason } from '../../../types';
 import { Crest, DivisionGate, EmptyState, MatchRow, Panel, StatusBadge } from '../../components';
 import { useArenaScope } from '../../scope';
 import { useBracket, useOverview } from '../../hooks';
-import { describeSchedule, formatDateOnly, formatPrize } from '../../utils';
+import { formatDateOnly, formatPrize } from '../../utils';
 
 const NO_SEASONS: ArenaSeason[] = [];
 const STATUS_LABEL = { setup: 'Being set up', active: 'In progress', playoffs: 'Playoffs', completed: 'Completed' } as const;
@@ -45,35 +45,35 @@ export const ArenaTournament = () => {
               {[
                 {
                   icon: UserGroupIcon,
-                  label: 'Format',
-                  title: `${metrics?.clubs ?? division.club_count} clubs. ${metrics?.total_matchweeks ? `${metrics.total_matchweeks} matchweeks.` : 'Fixtures to come.'}`,
-                  text: 'Each club plays every other club home and away. A win earns 3 points and a draw 1, ranked by goal difference, then goals scored.',
+                  label: 'The field',
+                  title: `${metrics?.clubs ?? division.club_count} clubs. One trophy.`,
+                  text: 'Every club plays every other, home and away, fighting for the points that decide who even gets a shot at the playoffs.',
                 },
                 {
-                  icon: CalendarDaysIcon,
-                  label: 'Match days',
-                  title: describeSchedule(division),
-                  text: 'All times are West Africa Time (WAT). Fixtures and confirmed scores live in the match centre.',
+                  icon: FlagIcon,
+                  label: 'The cut',
+                  title:
+                    division.playoff_spots === 7
+                      ? 'Only 7 make the playoffs.'
+                      : division.playoff_spots === 4
+                        ? 'Only the top 4 make it.'
+                        : division.playoff_spots === 2
+                          ? 'Only the top 2 go through.'
+                          : 'No cut. The table decides it.',
+                  text:
+                    division.playoff_spots === 7
+                      ? '1st gets a bye straight to the semis. Everyone else fights for the six spots left in the quarter-finals.'
+                      : division.playoff_spots === 4
+                        ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. One bad week and the season is over.'
+                        : division.playoff_spots === 2
+                          ? 'Top two, one final, winner takes all.'
+                          : 'Every match counts all the way to the last matchweek — there is no second chance.',
                 },
                 {
                   icon: TrophyIcon,
-                  label: 'Playoffs',
-                  title:
-                    division.playoff_spots === 7
-                      ? 'Bye plus six'
-                      : division.playoff_spots === 4
-                        ? 'The final four'
-                        : division.playoff_spots === 2
-                          ? 'The final two'
-                          : 'League only',
-                  text:
-                    division.playoff_spots === 7
-                      ? '1st gets a bye to the semi-finals. 2nd faces 5th, 3rd faces 6th and 4th faces 7th in the quarter-finals, and a random quarter-final winner joins 1st in the semis.'
-                      : division.playoff_spots === 4
-                        ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. The winners meet in the final.'
-                        : division.playoff_spots === 2
-                          ? 'The top two clubs meet in a single final.'
-                          : 'This division is decided by the league table alone.',
+                  label: 'The prize',
+                  title: 'One club goes home champion.',
+                  text: 'Everyone else goes home empty-handed. The trophy, the bragging rights and the headline prize all come down to the final whistle.',
                 },
               ].map(({ icon: Icon, label, title, text }) => (
                 <div key={label} className="border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
