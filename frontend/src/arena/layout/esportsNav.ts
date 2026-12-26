@@ -33,7 +33,7 @@ export interface ArenaNavItem {
   matchPaths?: string[];
 }
 
-const COMPETITION_EYEBROW = 'E-Sports League';
+const COMPETITION_EYEBROW = 'e-League';
 const MY_ARENA_EYEBROW = 'My Arena';
 const ORGANISER_EYEBROW = 'League Admin';
 

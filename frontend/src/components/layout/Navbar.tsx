@@ -302,12 +302,14 @@ export const Navbar = ({ onMoreClick }: NavbarProps) => {
               Store
             </Link>
 
+            {/* e-LEAGUE: normal-case overrides the nav's inherited uppercase so the
+                "e" stays lowercase while LEAGUE still reads in caps like its siblings. */}
             <Link
               to="/esports"
               aria-current={esportsActive ? "page" : undefined}
-              className={navItem(esportsActive)}
+              className={`${navItem(esportsActive)} normal-case`}
             >
-              E-Sports League
+              e-LEAGUE
             </Link>
           </div>
 

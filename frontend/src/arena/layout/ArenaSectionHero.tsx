@@ -46,7 +46,15 @@ export const ArenaSectionHero = ({ navItems, variant, showDivisionPicker = false
     // (navbar / scores strip).
     <div className="relative -mt-3 w-[var(--viewport-w)] ml-[calc(50%_-_var(--viewport-w)/2)] md:-mt-8">
       <PageHeader
-        eyebrow={active.eyebrow}
+        eyebrow={
+          active.eyebrow === 'e-League' ? (
+            <span>
+              <span className="normal-case">e</span>-League
+            </span>
+          ) : (
+            active.eyebrow
+          )
+        }
         title={active.title}
         subtitle={active.subtitle}
         size={variant === 'operator' ? 'compact' : 'default'}

@@ -245,7 +245,13 @@ export const Layout = () => {
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-6 bg-sffl-red rounded-full" />
                   <h2 className="text-xl font-black italic text-sffl-navy dark:text-white uppercase tracking-tighter">
-                    {isEsportsPage ? "Esports League" : "Explore Showtime"}
+                    {isEsportsPage ? (
+                      <>
+                        <span className="normal-case">e</span>-League
+                      </>
+                    ) : (
+                      "Explore Showtime"
+                    )}
                   </h2>
                 </div>
                 <IconButton
@@ -628,7 +634,7 @@ export const Layout = () => {
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-[11px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                    E-Sports League
+                    <span className="normal-case">e</span>-League
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -642,7 +648,7 @@ export const Layout = () => {
                     </div>
                     <div className="min-w-0">
                       <span className="font-black text-xs text-sffl-navy dark:text-white uppercase tracking-tight truncate block">
-                        E-Sports League
+                        <span className="normal-case">e</span>-League
                       </span>
                       <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
                         Matches, Standings & Clubs
@@ -768,7 +774,13 @@ export const Layout = () => {
               )}
 
               <p className="text-center text-[10px] text-gray-400 font-medium uppercase tracking-widest pt-2">
-                {isEsportsPage ? "Esports League • Season 2026" : "Showtime Flag Football League • Season 2026"}
+                {isEsportsPage ? (
+                  <>
+                    <span className="normal-case">e</span>-League • Season 2026
+                  </>
+                ) : (
+                  "Showtime Flag Football League • Season 2026"
+                )}
               </p>
             </div>
 

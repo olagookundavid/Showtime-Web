@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 
 interface PageHeaderProps {
     /** Small uppercase label above the headline, e.g. "Help Center". */
-    eyebrow?: string;
+    eyebrow?: ReactNode;
     /** Headline. Pass a <span className="block text-sffl-red"> child for a highlighted line. */
     title: ReactNode;
     subtitle?: ReactNode;
