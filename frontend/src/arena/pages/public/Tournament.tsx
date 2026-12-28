@@ -73,7 +73,7 @@ export const ArenaTournament = () => {
                   icon: TrophyIcon,
                   label: 'The prize',
                   title: 'One club goes home champion.',
-                  text: 'Everyone else goes home empty-handed. The trophy, the bragging rights and the headline prize all come down to the final whistle.',
+                  text: 'The trophy, the bragging rights and the headline prize all come down to the final whistle.',
                 },
               ].map(({ icon: Icon, label, title, text }) => (
                 <div key={label} className="border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
