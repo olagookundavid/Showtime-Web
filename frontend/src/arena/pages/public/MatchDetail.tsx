@@ -1,25 +1,19 @@
-import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
-import {
-  DataTable,
-  Spinner,
-  type Column,
-} from "../../../components";
+import { Spinner } from "../../../components";
 import { arenaApi } from "../../../services";
 import type {
   ArenaClubRef,
   ArenaMatch,
-  ArenaPlayerStat,
   ArenaSheetView,
 } from "../../../types";
 import {
   ArenaPageIntro,
   Crest,
   EmptyState,
+  MatchPlayerStatsPanel,
   Panel,
-  StatusBadge,
 } from "../../components";
 import { formatKickoffTime, formatLongDate, matchRound } from "../../utils";
 
@@ -92,48 +86,6 @@ const LineupList = ({
   </div>
 );
 
-const statColumns = (
-  clubs: Record<string, string>,
-): Column<ArenaPlayerStat>[] => [
-  {
-    header: "Player",
-    cell: (s) => (
-      <Link
-        to={`/esports/players/${s.player_id}`}
-        className="inline-flex min-h-11 items-center font-bold text-sffl-navy hover:underline dark:text-white"
-      >
-        {s.gamertag}
-      </Link>
-    ),
-  },
-  { header: "Club", cell: (s) => clubs[s.club_id] ?? "" },
-  {
-    header: "Goals",
-    align: "right",
-    className: "tabular",
-    cell: (s) => s.goals,
-  },
-  {
-    header: "Assists",
-    align: "right",
-    className: "tabular",
-    cell: (s) => s.assists,
-  },
-  {
-    header: "Rating",
-    align: "right",
-    className: "tabular",
-    cell: (s) => (s.rating === null ? "" : s.rating.toFixed(1)),
-  },
-  {
-    header: "Award",
-    cell: (s) =>
-      s.motm ? <StatusBadge tone="success">Man of the match</StatusBadge> : "",
-  },
-];
-
-const NO_STATS: ArenaPlayerStat[] = [];
-
 export const ArenaMatchDetail = () => {
   const { id = "" } = useParams();
   const query = useQuery({
@@ -142,13 +94,6 @@ export const ArenaMatchDetail = () => {
     enabled: Boolean(id),
   });
   const match: ArenaMatch | undefined = query.data?.match;
-  const clubNames = useMemo(() => {
-    const m: Record<string, string> = {};
-    if (match?.home) m[match.home.id] = match.home.name;
-    if (match?.away) m[match.away.id] = match.away.name;
-    return m;
-  }, [match]);
-  const columns = useMemo(() => statColumns(clubNames), [clubNames]);
 
   if (query.isLoading)
     return <Spinner label="Loading match" className="py-16" />;
@@ -263,16 +208,9 @@ export const ArenaMatchDetail = () => {
         </Panel>
       )}
 
-      {played && (query.data?.stats.length ?? 0) > 0 && (
-        <Panel title="Player stats" flush>
-          <DataTable
-            data={query.data?.stats ?? NO_STATS}
-            columns={columns}
-            searchable={false}
-            paginated={false}
-            getRowId={(s) => `${s.player_id}`}
-            compact
-          />
+      {played && match.home && match.away && (query.data?.stats.length ?? 0) > 0 && (
+        <Panel title="Player stats">
+          <MatchPlayerStatsPanel stats={query.data?.stats ?? []} home={match.home} away={match.away} />
         </Panel>
       )}
     </div>

@@ -2,13 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DataTable, Field, Input, Select, Textarea, type Column } from '../../components';
+import { CheckCircleIcon, ChartBarIcon, ExclamationTriangleIcon, InformationCircleIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { Button, Checkbox, ConfirmDialog, ConfirmSummary, DataTable, Field, IconButton, Input, Select, Textarea, type Column } from '../../components';
 import { arenaApi } from '../../services';
-import type { ArenaClubRef, ArenaResultForm, ArenaResultInput, ArenaResultReport, ArenaStatLine } from '../../types';
+import type { ArenaClubRef, ArenaPlayerStatDetail, ArenaResultForm, ArenaResultInput, ArenaResultReport, ArenaStatLine } from '../../types';
 import { ArenaPageIntro } from './ArenaPageIntro';
 import { Crest } from './Crest';
 import { Panel } from './Panel';
+import { PlayerStatDetailModal } from './PlayerStatDetailModal';
 import { errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../utils';
 import { ReportsPanel } from './ReportsPanel';
 
@@ -26,7 +27,11 @@ interface EntryRow {
   assists: string;
   rating: string;
   motm: boolean;
+  detail?: ArenaPlayerStatDetail;
 }
+
+/** Whether any of a player's full stat fields have been filled in. */
+const hasDetail = (d: ArenaPlayerStatDetail | undefined): boolean => !!d && Object.values(d).some((v) => v !== undefined && v !== null);
 
 interface SideRows {
   home: EntryRow[];
@@ -45,6 +50,7 @@ const toEntryRows = (players: ArenaResultForm['home']['players']): EntryRow[] =>
     assists: String(p.assists),
     rating: p.rating === null ? '' : String(p.rating),
     motm: p.motm,
+    detail: p.detail ?? undefined,
   }));
 
 /** A whole number from 0 to 99, or null when the text isn't one. */
@@ -77,15 +83,19 @@ const rowsFromReport = (players: ArenaResultForm['home']['players'], report: Are
   const lines = new Map(report.stats.map((x) => [x.player_id, x]));
   return toEntryRows(players).map((r) => {
     const x = lines.get(r.player_id);
-    if (!x) return { ...r, included: false, started: false, goals: '0', assists: '0', rating: '', motm: false };
-    return { ...r, included: true, started: x.started, goals: String(x.goals), assists: String(x.assists), rating: x.rating === null ? '' : String(x.rating), motm: x.motm };
+    if (!x) return { ...r, included: false, started: false, goals: '0', assists: '0', rating: '', motm: false, detail: undefined };
+    return { ...r, included: true, started: x.started, goals: String(x.goals), assists: String(x.assists), rating: x.rating === null ? '' : String(x.rating), motm: x.motm, detail: x.detail ?? undefined };
   });
 };
 
 const cellInput = 'w-20';
 
 /** The editable grid columns for one side. They only read the row they're given, so they stay stable. */
-const buildColumns = (update: (id: string, patch: Partial<EntryRow>) => void, setMotm: (id: string, on: boolean) => void): Column<EntryRow>[] => [
+const buildColumns = (
+  update: (id: string, patch: Partial<EntryRow>) => void,
+  setMotm: (id: string, on: boolean) => void,
+  onEditDetail?: (id: string) => void,
+): Column<EntryRow>[] => [
   {
     header: 'Player',
     accessor: 'gamertag',
@@ -181,6 +191,25 @@ const buildColumns = (update: (id: string, patch: Partial<EntryRow>) => void, se
       </label>
     ),
   },
+  ...(onEditDetail
+    ? [
+        {
+          header: 'Full stats',
+          align: 'center' as const,
+          cell: (r: EntryRow) => (
+            <div className="flex min-h-11 items-center justify-center">
+              <IconButton
+                icon={ChartBarIcon}
+                label={`Full stats for ${r.gamertag}`}
+                variant={hasDetail(r.detail) ? 'secondary' : 'ghost'}
+                disabled={!r.included}
+                onClick={() => onEditDetail(r.player_id)}
+              />
+            </div>
+          ),
+        },
+      ]
+    : []),
 ];
 
 const Total = ({ label, value, of, ok }: { label: string; value: number; of: number; ok: boolean }) => (
@@ -273,6 +302,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
   const [withStats, setWithStats] = useState(hadStats);
   const [rows, setRows] = useState<SideRows>(() => ({ home: toEntryRows(form.home.players), away: toEntryRows(form.away.players) }));
   const [clearing, setClearing] = useState(false);
+  const [detailEditor, setDetailEditor] = useState<{ side: Side; playerId: string } | null>(null);
 
   // An organiser can start from what a club reported, then check it before saving.
   const fillFromReport = useCallback(
@@ -298,8 +328,13 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
       })),
     [],
   );
-  const homeColumns = useMemo(() => buildColumns(updateRow('home'), setMotm('home')), [updateRow, setMotm]);
-  const awayColumns = useMemo(() => buildColumns(updateRow('away'), setMotm('away')), [updateRow, setMotm]);
+  const editDetail = useMemo(
+    () => (reporting ? undefined : (side: Side) => (id: string) => setDetailEditor({ side, playerId: id })),
+    [reporting],
+  );
+  const homeColumns = useMemo(() => buildColumns(updateRow('home'), setMotm('home'), editDetail?.('home')), [updateRow, setMotm, editDetail]);
+  const awayColumns = useMemo(() => buildColumns(updateRow('away'), setMotm('away'), editDetail?.('away')), [updateRow, setMotm, editDetail]);
+  const editingRow = detailEditor ? rows[detailEditor.side].find((r) => r.player_id === detailEditor.playerId) : undefined;
 
   const home = parseCount(homeScore);
   const away = parseCount(awayScore);
@@ -350,6 +385,7 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
                   assists: countOrZero(r.assists),
                   rating: ratingOf(r.rating) ?? null,
                   motm: r.motm,
+                  detail: r.detail,
                 }),
               );
           });
@@ -552,6 +588,17 @@ export const ResultEntryForm = ({ form, mode = 'admin', report = null, lockReaso
         onConfirm={() => clear.mutate()}
         onCancel={() => setClearing(false)}
       />
+
+      {detailEditor && editingRow && (
+        <PlayerStatDetailModal
+          key={editingRow.player_id}
+          open
+          onClose={() => setDetailEditor(null)}
+          gamertag={editingRow.gamertag}
+          detail={editingRow.detail}
+          onSave={(detail) => updateRow(detailEditor.side)(detailEditor.playerId, { detail })}
+        />
+      )}
     </div>
   );
 };

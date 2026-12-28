@@ -364,7 +364,7 @@ func (s *Service) AcceptReport(ctx context.Context, reviewerID, reportID string)
 			in.PenaltyWinner = *r.PenaltyWinner
 		}
 		for _, x := range r.Stats {
-			in.Stats = append(in.Stats, StatLine{PlayerID: x.PlayerID, ClubID: x.ClubID, Started: x.Started, Goals: x.Goals, Assists: x.Assists, Rating: x.Rating, MOTM: x.MOTM})
+			in.Stats = append(in.Stats, StatLine{PlayerID: x.PlayerID, ClubID: x.ClubID, Started: x.Started, Goals: x.Goals, Assists: x.Assists, Rating: x.Rating, MOTM: x.MOTM, Detail: x.Detail})
 		}
 		applied, err := s.applyResult(ctx, tx, matchID, in)
 		if err != nil {

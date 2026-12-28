@@ -1,97 +1,115 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline';
-import { Field, Input, Select } from '../../../components';
-import { DivisionGate, EmptyState, PlayerFace } from '../../components';
+import { UserGroupIcon } from '@heroicons/react/24/outline';
+import { DataTable, Field, Select, type Column } from '../../../components';
+import { Crest, DivisionGate, EmptyState, PlayerStatDetailTabs, ratingTone } from '../../components';
 import { useDivisionClubs, usePlayerStats } from '../../hooks';
-import type { ArenaPlayerSeasonStats } from '../../../types';
+import type { ArenaClub, ArenaPlayerSeasonStats } from '../../../types';
 
-type Sort = 'goals' | 'assists' | 'rating' | 'apps';
+const byGoals = (a: ArenaPlayerSeasonStats, b: ArenaPlayerSeasonStats) => b.goals - a.goals || b.assists - a.assists;
 
-const sorters: Record<Sort, (a: ArenaPlayerSeasonStats, b: ArenaPlayerSeasonStats) => number> = {
-  goals: (a, b) => b.goals - a.goals || b.assists - a.assists,
-  assists: (a, b) => b.assists - a.assists || b.goals - a.goals,
-  rating: (a, b) => (b.avg_rating ?? -1) - (a.avg_rating ?? -1),
-  apps: (a, b) => b.apps - a.apps,
+const squadColumns = (selectedId: string): Column<ArenaPlayerSeasonStats>[] => [
+  { header: 'Pos', align: 'center', sortable: true, sortValue: (p) => p.position, cell: (p) => p.position },
+  {
+    header: 'Player',
+    sortable: true,
+    sortValue: (p) => p.gamertag.toLowerCase(),
+    cell: (p) => (
+      <span className={`block min-h-11 max-w-36 truncate py-2 font-bold sm:max-w-none ${p.player_id === selectedId ? 'text-sffl-red' : 'text-sffl-navy dark:text-white'}`}>{p.gamertag}</span>
+    ),
+  },
+  { header: 'RR', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.avg_rating, cell: (p) => (p.avg_rating === null ? '—' : p.avg_rating.toFixed(1)) },
+  { header: 'G', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.goals, cell: (p) => p.goals },
+  { header: 'A', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.assists, cell: (p) => p.assists },
+];
+
+/** One club's squad for the season: a roster list on the left, and on the
+ * right the selected player's season breakdown against the club's season
+ * totals, across the same tabs EA FC shows in-game. */
+const SquadStats = ({ squad, club }: { squad: ArenaPlayerSeasonStats[]; club: Pick<ArenaClub, 'name' | 'short' | 'color' | 'crest_url'> }) => {
+  const [playerId, setPlayerId] = useState(squad[0]?.player_id ?? '');
+  const player = squad.find((p) => p.player_id === playerId) ?? squad[0];
+  const columns = useMemo(() => squadColumns(player?.player_id ?? ''), [player?.player_id]);
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-3">
+        <div className="flex items-center gap-2 px-1">
+          <Crest club={club} size="sm" />
+          <span className="truncate font-extrabold text-sffl-navy dark:text-white">{club.name}</span>
+        </div>
+        <DataTable
+          data={squad}
+          columns={columns}
+          getRowId={(p) => p.player_id}
+          searchable={false}
+          paginated={false}
+          compact
+          stickyHeader
+          maxHeight="max-h-[50rem]"
+          onRowClick={(p) => setPlayerId(p.player_id)}
+          rowClassName={(p) => (p.player_id === player?.player_id ? 'bg-sffl-red/5 dark:bg-sffl-red/10' : 'bg-white dark:bg-gray-800')}
+        />
+      </div>
+
+      <div className="min-w-0 space-y-4">
+        {player ? (
+          <>
+            <div className="flex items-center gap-4 border-b border-gray-100 pb-4 dark:border-white/10">
+              <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-black ${ratingTone(player.avg_rating)}`} aria-hidden="true">
+                {player.avg_rating === null ? '—' : player.avg_rating.toFixed(1)}
+              </span>
+              <div className="min-w-0">
+                <Link to={`/esports/players/${player.player_id}`} className="block truncate text-lg font-extrabold text-sffl-navy hover:underline dark:text-white">
+                  {player.gamertag}
+                </Link>
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {player.shirt_number ? `#${player.shirt_number} · ` : ''}
+                  {player.position} · {player.apps} apps{player.motms > 0 ? ` · ${player.motms} MOTM` : ''}
+                </p>
+              </div>
+            </div>
+
+            <PlayerStatDetailTabs key={player.player_id} playerRows={[player]} teamRows={squad} showGoalkeeping={player.position === 'GK'} />
+          </>
+        ) : (
+          <p className="p-4 text-sm text-gray-600 dark:text-gray-400">Pick a player on the left to see their stats.</p>
+        )}
+      </div>
+    </div>
+  );
 };
 
-/** Every player in the division with their numbers, as cards to browse. */
+/** Every club's squad for the season: pick a club, see its roster on the
+ * left and a selected player's full season breakdown on the right. */
 export const ArenaPlayers = () => {
-  const [search, setSearch] = useState('');
   const [clubId, setClubId] = useState('');
-  const [sort, setSort] = useState<Sort>('goals');
-  // The server filters by club and name; sorting is instant in the browser.
-  const query = usePlayerStats(clubId || undefined, search.trim() || undefined);
   const clubs = useDivisionClubs();
-  const players = useMemo(() => [...(query.data?.players ?? [])].sort(sorters[sort]), [query.data, sort]);
+  // Default to the first club once the list loads, without picking one yet.
+  const activeClubId = clubId || clubs.data?.[0]?.id || '';
+  const query = usePlayerStats(activeClubId || undefined);
+  const players = useMemo(() => [...(query.data?.players ?? [])].sort(byGoals), [query.data]);
+  const club = clubs.data?.find((c) => c.id === activeClubId);
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_12rem]">
-        <Field label="Search players" htmlFor="player-search">
-          <Input shape="square" id="player-search" icon={MagnifyingGlassIcon} placeholder="Gamertag or club" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </Field>
+      <div className="max-w-xs">
         <Field label="Club" htmlFor="player-club">
-          <Select shape="square" id="player-club" value={clubId} onChange={(e) => setClubId(e.target.value)}>
-            <option value="">All clubs</option>
+          <Select shape="square" id="player-club" value={activeClubId} onChange={(e) => setClubId(e.target.value)}>
             {(clubs.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Sort by" htmlFor="player-sort">
-          <Select shape="square" id="player-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="goals">Most goals</option>
-            <option value="assists">Most assists</option>
-            <option value="rating">Highest rating</option>
-            <option value="apps">Most appearances</option>
-          </Select>
-        </Field>
       </div>
       <DivisionGate query={query}>
-        {players.length === 0 ? (
-          <EmptyState
-            icon={UserGroupIcon}
-            title="No players found"
-            description={search || clubId ? 'Try another name or club.' : 'Players appear here once clubs have registered their squads.'}
-          />
+        {clubs.data?.length === 0 ? (
+          <EmptyState icon={UserGroupIcon} title="No clubs yet" description="Players appear here once clubs have registered their squads." />
+        ) : club && (players.length === 0 ? (
+          <EmptyState icon={UserGroupIcon} title="No players found" description={`${club.name} hasn't registered any players yet.`} />
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {players.map((p) => (
-              <Link
-                key={`${p.player_id}-${p.club_id}`}
-                to={`/esports/players/${p.player_id}`}
-                className="relative block h-full overflow-hidden border border-gray-200 bg-white pl-4 py-4 pr-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sffl-red dark:border-white/10 dark:bg-white/5 sm:pl-5"
-              >
-                <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sffl-red" />
-                <div className="flex items-center gap-3">
-                  <PlayerFace name={p.gamertag} src={p.avatar_url} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-extrabold text-sffl-navy dark:text-white">{p.gamertag}</p>
-                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                      {p.shirt_number ? `#${p.shirt_number} · ` : ''}
-                      {p.club_name}
-                    </p>
-                  </div>
-                  <span className="rounded bg-sffl-navy px-2 py-1 text-xs font-black text-sffl-red">{p.position}</span>
-                </div>
-                <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
-                  {[
-                    ['Apps', p.apps],
-                    ['Goals', p.goals],
-                    ['Assists', p.assists],
-                    ['Rating', p.avg_rating === null ? '-' : p.avg_rating.toFixed(1)],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dd className="tabular text-lg font-black text-sffl-navy dark:text-white">{value}</dd>
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{label}</dt>
-                    </div>
-                  ))}
-                </dl>
-              </Link>
-            ))}
-          </div>
-        )}
+          <SquadStats key={activeClubId} squad={players} club={club} />
+        ))}
       </DivisionGate>
     </div>
   );

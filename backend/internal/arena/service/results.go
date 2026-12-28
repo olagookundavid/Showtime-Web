@@ -12,13 +12,14 @@ import (
 
 // StatLine is one player's numbers in a match, as an admin enters them.
 type StatLine struct {
-	PlayerID string   `json:"player_id"`
-	ClubID   string   `json:"club_id"`
-	Started  bool     `json:"started"`
-	Goals    int      `json:"goals"`
-	Assists  int      `json:"assists"`
-	Rating   *float64 `json:"rating"`
-	MOTM     bool     `json:"motm"`
+	PlayerID string                   `json:"player_id"`
+	ClubID   string                   `json:"club_id"`
+	Started  bool                     `json:"started"`
+	Goals    int                      `json:"goals"`
+	Assists  int                      `json:"assists"`
+	Rating   *float64                 `json:"rating"`
+	MOTM     bool                     `json:"motm"`
+	Detail   *domain.PlayerStatDetail `json:"detail"`
 }
 
 // ResultInput is a match result. For a forfeit, ForfeitWinner is "home" or "away",
@@ -191,10 +192,14 @@ func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Mat
 		if l.MOTM {
 			motms++
 		}
+		detail, err := validateDetail(l.Detail)
+		if err != nil {
+			return nil, err
+		}
 		goals[l.ClubID] += l.Goals
 		assists[l.ClubID] += l.Assists
 		rows[l.ClubID]++
-		out = append(out, domain.PlayerStat{PlayerID: l.PlayerID, ClubID: l.ClubID, Started: l.Started, Goals: l.Goals, Assists: l.Assists, Rating: rating, MOTM: l.MOTM})
+		out = append(out, domain.PlayerStat{PlayerID: l.PlayerID, ClubID: l.ClubID, Started: l.Started, Goals: l.Goals, Assists: l.Assists, Rating: rating, MOTM: l.MOTM, Detail: detail})
 	}
 	if motms > 1 {
 		return nil, badRequest("Only one player can be man of the match.")
@@ -215,6 +220,44 @@ func (s *Service) checkStats(ctx context.Context, tx *store.Store, m *domain.Mat
 		}
 	}
 	return out, nil
+}
+
+// validateDetail checks a player's optional full stat breakdown: counts can't
+// be negative, and percentages run from 0 to 100. nil (nothing entered) is fine.
+func validateDetail(d *domain.PlayerStatDetail) (*domain.PlayerStatDetail, error) {
+	if d == nil {
+		return nil, nil
+	}
+	counts := []*int{
+		d.Shots, d.Passes, d.Dribbles, d.Tackles, d.Offsides, d.FoulsCommitted,
+		d.PossessionWon, d.PossessionLost, d.MinutesPlayed,
+		d.GKShotsAgainst, d.GKShotsOnTarget, d.GKSaves, d.GKGoalsConceded,
+		d.GKPunchSaves, d.GKRushSaves, d.GKPenaltySaves, d.GKPenaltyGoalsConceded,
+		d.GKShootoutSaves, d.GKShootoutGoalsConceded, d.GKPunchClearance, d.GKCrossClaims,
+	}
+	for _, c := range counts {
+		if c != nil && *c < 0 {
+			return nil, badRequest("Stat counts can't be negative.")
+		}
+	}
+	for _, n := range d.GKShotTypesSaved {
+		if n < 0 {
+			return nil, badRequest("Stat counts can't be negative.")
+		}
+	}
+	percents := []*float64{d.ShotAccuracy, d.PassAccuracy, d.DribbleSuccessRate, d.TackleSuccessRate, d.GKSaveSuccessRate}
+	for _, p := range percents {
+		if p != nil && (*p < 0 || *p > 100) {
+			return nil, badRequest("Percentages must be between 0 and 100.")
+		}
+	}
+	distances := []*float64{d.DistanceCoveredKm, d.DistanceSprintedKm}
+	for _, dist := range distances {
+		if dist != nil && *dist < 0 {
+			return nil, badRequest("Distance can't be negative.")
+		}
+	}
+	return d, nil
 }
 
 // advanceWinner puts a decided knockout match's winner into the match it feeds.
@@ -279,16 +322,17 @@ type ResultFormSide struct {
 // ResultFormRow is a squad member with the numbers already entered for them (or a
 // starting guess from the team sheet).
 type ResultFormRow struct {
-	PlayerID    string   `json:"player_id"`
-	Gamertag    string   `json:"gamertag"`
-	Position    string   `json:"position"`
-	ShirtNumber *int     `json:"shirt_number"`
-	Included    bool     `json:"included"`
-	Started     bool     `json:"started"`
-	Goals       int      `json:"goals"`
-	Assists     int      `json:"assists"`
-	Rating      *float64 `json:"rating"`
-	MOTM        bool     `json:"motm"`
+	PlayerID    string                   `json:"player_id"`
+	Gamertag    string                   `json:"gamertag"`
+	Position    string                   `json:"position"`
+	ShirtNumber *int                     `json:"shirt_number"`
+	Included    bool                     `json:"included"`
+	Started     bool                     `json:"started"`
+	Goals       int                      `json:"goals"`
+	Assists     int                      `json:"assists"`
+	Rating      *float64                 `json:"rating"`
+	MOTM        bool                     `json:"motm"`
+	Detail      *domain.PlayerStatDetail `json:"detail"`
 }
 
 // ResultForm is everything the result screen needs.
@@ -358,7 +402,7 @@ func (s *Service) resultForm(ctx context.Context, matchID string) (*ResultForm, 
 		add := func(id, tag, pos string, shirt *int) {
 			row := ResultFormRow{PlayerID: id, Gamertag: tag, Position: pos, ShirtNumber: shirt}
 			if x, ok := byPlayer[id]; ok && x.ClubID == club.ID {
-				row.Included, row.Started, row.Goals, row.Assists, row.Rating, row.MOTM = true, x.Started, x.Goals, x.Assists, x.Rating, x.MOTM
+				row.Included, row.Started, row.Goals, row.Assists, row.Rating, row.MOTM, row.Detail = true, x.Started, x.Goals, x.Assists, x.Rating, x.MOTM, x.Detail
 			} else if len(stats) == 0 && (starters[id] || bench[id]) {
 				row.Included, row.Started = true, starters[id]
 			}

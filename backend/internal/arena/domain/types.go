@@ -231,15 +231,53 @@ func (m *Match) Played() bool {
 }
 
 type PlayerStat struct {
-	MatchID  string   `json:"match_id"`
-	PlayerID string   `json:"player_id"`
-	ClubID   string   `json:"club_id"`
-	Gamertag string   `json:"gamertag,omitempty"`
-	Started  bool     `json:"started"`
-	Goals    int      `json:"goals"`
-	Assists  int      `json:"assists"`
-	Rating   *float64 `json:"rating"`
-	MOTM     bool     `json:"motm"`
+	MatchID  string            `json:"match_id"`
+	PlayerID string            `json:"player_id"`
+	ClubID   string            `json:"club_id"`
+	Gamertag string            `json:"gamertag,omitempty"`
+	Started  bool              `json:"started"`
+	Goals    int               `json:"goals"`
+	Assists  int               `json:"assists"`
+	Rating   *float64          `json:"rating"`
+	MOTM     bool              `json:"motm"`
+	Detail   *PlayerStatDetail `json:"detail,omitempty"`
+}
+
+// PlayerStatDetail is the full EA FC-style breakdown for one player in one
+// match, beyond goals/assists/rating. Every field is optional: an admin fills
+// in only what they have. The goalkeeping fields only mean something for
+// whoever played in goal that match.
+type PlayerStatDetail struct {
+	Shots              *int     `json:"shots,omitempty"`
+	ShotAccuracy       *float64 `json:"shot_accuracy,omitempty"`
+	Passes             *int     `json:"passes,omitempty"`
+	PassAccuracy       *float64 `json:"pass_accuracy,omitempty"`
+	Dribbles           *int     `json:"dribbles,omitempty"`
+	DribbleSuccessRate *float64 `json:"dribble_success_rate,omitempty"`
+	Tackles            *int     `json:"tackles,omitempty"`
+	TackleSuccessRate  *float64 `json:"tackle_success_rate,omitempty"`
+	Offsides           *int     `json:"offsides,omitempty"`
+	FoulsCommitted     *int     `json:"fouls_committed,omitempty"`
+	PossessionWon      *int     `json:"possession_won,omitempty"`
+	PossessionLost     *int     `json:"possession_lost,omitempty"`
+	MinutesPlayed      *int     `json:"minutes_played,omitempty"`
+	DistanceCoveredKm  *float64 `json:"distance_covered_km,omitempty"`
+	DistanceSprintedKm *float64 `json:"distance_sprinted_km,omitempty"`
+
+	GKShotsAgainst          *int           `json:"gk_shots_against,omitempty"`
+	GKShotsOnTarget         *int           `json:"gk_shots_on_target,omitempty"`
+	GKSaves                 *int           `json:"gk_saves,omitempty"`
+	GKGoalsConceded         *int           `json:"gk_goals_conceded,omitempty"`
+	GKSaveSuccessRate       *float64       `json:"gk_save_success_rate,omitempty"`
+	GKPunchSaves            *int           `json:"gk_punch_saves,omitempty"`
+	GKRushSaves             *int           `json:"gk_rush_saves,omitempty"`
+	GKPenaltySaves          *int           `json:"gk_penalty_saves,omitempty"`
+	GKPenaltyGoalsConceded  *int           `json:"gk_penalty_goals_conceded,omitempty"`
+	GKShootoutSaves         *int           `json:"gk_shootout_saves,omitempty"`
+	GKShootoutGoalsConceded *int           `json:"gk_shootout_goals_conceded,omitempty"`
+	GKPunchClearance        *int           `json:"gk_punch_clearance,omitempty"`
+	GKCrossClaims           *int           `json:"gk_cross_claims,omitempty"`
+	GKShotTypesSaved        map[string]int `json:"gk_shot_types_saved,omitempty"`
 }
 
 // PlayerSeasonStats is one player's totals, grouped by the club they played for.
@@ -258,6 +296,9 @@ type PlayerSeasonStats struct {
 	Assists     int      `json:"assists"`
 	AvgRating   *float64 `json:"avg_rating"`
 	MOTMs       int      `json:"motms"`
+	// Detail is the season's full stat breakdown: counts summed and
+	// percentages/distances/minutes averaged across every match counted above.
+	Detail *PlayerStatDetail `json:"detail,omitempty"`
 }
 
 type Contract struct {

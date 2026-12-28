@@ -229,6 +229,9 @@ export interface ArenaPlayerSeasonStats {
   assists: number;
   avg_rating: number | null;
   motms: number;
+  /** Season totals/averages across every match counted above, in the same
+   * shape as a single match's detail. */
+  detail?: ArenaPlayerStatDetail | null;
 }
 
 export interface ArenaPlayerStat {
@@ -241,6 +244,44 @@ export interface ArenaPlayerStat {
   assists: number;
   rating: number | null;
   motm: boolean;
+  detail?: ArenaPlayerStatDetail | null;
+}
+
+/** The full EA FC-style breakdown for one player in one match, beyond goals,
+ * assists and rating. Every field is optional: an admin fills in only what
+ * they have. The goalkeeping fields only mean something for whoever played
+ * in goal that match. */
+export interface ArenaPlayerStatDetail {
+  shots?: number | null;
+  shot_accuracy?: number | null;
+  passes?: number | null;
+  pass_accuracy?: number | null;
+  dribbles?: number | null;
+  dribble_success_rate?: number | null;
+  tackles?: number | null;
+  tackle_success_rate?: number | null;
+  offsides?: number | null;
+  fouls_committed?: number | null;
+  possession_won?: number | null;
+  possession_lost?: number | null;
+  minutes_played?: number | null;
+  distance_covered_km?: number | null;
+  distance_sprinted_km?: number | null;
+
+  gk_shots_against?: number | null;
+  gk_shots_on_target?: number | null;
+  gk_saves?: number | null;
+  gk_goals_conceded?: number | null;
+  gk_save_success_rate?: number | null;
+  gk_punch_saves?: number | null;
+  gk_rush_saves?: number | null;
+  gk_penalty_saves?: number | null;
+  gk_penalty_goals_conceded?: number | null;
+  gk_shootout_saves?: number | null;
+  gk_shootout_goals_conceded?: number | null;
+  gk_punch_clearance?: number | null;
+  gk_cross_claims?: number | null;
+  gk_shot_types_saved?: Record<string, number> | null;
 }
 
 export interface ArenaContractEvent {
@@ -449,6 +490,7 @@ export interface ArenaResultFormRow {
   assists: number;
   rating: number | null;
   motm: boolean;
+  detail?: ArenaPlayerStatDetail | null;
 }
 
 export interface ArenaResultFormSide {
@@ -588,6 +630,7 @@ export interface ArenaStatLine {
   assists: number;
   rating: number | null;
   motm: boolean;
+  detail?: ArenaPlayerStatDetail | null;
 }
 
 export interface ArenaResultInput {
