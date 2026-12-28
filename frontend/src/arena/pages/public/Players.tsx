@@ -9,7 +9,6 @@ import type { ArenaPlayerSeasonStats } from '../../../types';
 const byGoals = (a: ArenaPlayerSeasonStats, b: ArenaPlayerSeasonStats) => b.goals - a.goals || b.assists - a.assists;
 
 const squadColumns = (selectedId: string): Column<ArenaPlayerSeasonStats>[] => [
-  { header: 'Pos', align: 'center', sortable: true, sortValue: (p) => p.position, cell: (p) => p.position },
   {
     header: 'Player',
     sortable: true,
@@ -18,6 +17,7 @@ const squadColumns = (selectedId: string): Column<ArenaPlayerSeasonStats>[] => [
       <span className={`block min-h-11 max-w-36 truncate py-2 font-bold sm:max-w-none ${p.player_id === selectedId ? 'text-sffl-red' : 'text-sffl-navy dark:text-white'}`}>{p.gamertag}</span>
     ),
   },
+  { header: 'Pos', align: 'center', sortable: true, sortValue: (p) => p.position, cell: (p) => p.position },
   { header: 'RR', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.avg_rating, cell: (p) => (p.avg_rating === null ? '—' : p.avg_rating.toFixed(1)) },
   { header: 'G', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.goals, cell: (p) => p.goals },
   { header: 'A', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.assists, cell: (p) => p.assists },
@@ -44,6 +44,7 @@ const SquadStats = ({ squad }: { squad: ArenaPlayerSeasonStats[] }) => {
           searchable={false}
           paginated={false}
           compact
+          shape="square"
           stickyHeader
           maxHeight="max-h-[50rem]"
           onRowClick={(p) => setPlayerId(p.player_id)}
