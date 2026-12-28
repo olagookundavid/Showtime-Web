@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { DataTable, Field, Select, type Column } from '../../../components';
-import { Crest, DivisionGate, EmptyState, PlayerStatDetailTabs, ratingTone } from '../../components';
+import { DivisionGate, EmptyState, PlayerStatDetailTabs, ratingTone } from '../../components';
 import { useDivisionClubs, usePlayerStats } from '../../hooks';
-import type { ArenaClub, ArenaPlayerSeasonStats } from '../../../types';
+import type { ArenaPlayerSeasonStats } from '../../../types';
 
 const byGoals = (a: ArenaPlayerSeasonStats, b: ArenaPlayerSeasonStats) => b.goals - a.goals || b.assists - a.assists;
 
@@ -23,21 +23,20 @@ const squadColumns = (selectedId: string): Column<ArenaPlayerSeasonStats>[] => [
   { header: 'A', align: 'center', className: 'tabular font-bold text-sffl-navy dark:text-white', sortable: true, sortValue: (p) => p.assists, cell: (p) => p.assists },
 ];
 
-/** One club's squad for the season: a roster list on the left, and on the
- * right the selected player's season breakdown against the club's season
- * totals, across the same tabs EA FC shows in-game. */
-const SquadStats = ({ squad, club }: { squad: ArenaPlayerSeasonStats[]; club: Pick<ArenaClub, 'name' | 'short' | 'color' | 'crest_url'> }) => {
+/** A squad for the season — one club's, or every club's when browsing "All
+ * teams" — with a roster list on the left, and on the right the selected
+ * player's season breakdown against their own club's season totals, across
+ * the same tabs EA FC shows in-game. */
+const SquadStats = ({ squad }: { squad: ArenaPlayerSeasonStats[] }) => {
   const [playerId, setPlayerId] = useState(squad[0]?.player_id ?? '');
   const player = squad.find((p) => p.player_id === playerId) ?? squad[0];
   const columns = useMemo(() => squadColumns(player?.player_id ?? ''), [player?.player_id]);
+  // Compare against the player's own club, even when the list spans every club.
+  const teamRows = useMemo(() => (player ? squad.filter((p) => p.club_id === player.club_id) : squad), [squad, player]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
-        <div className="flex items-center gap-2 px-1">
-          <Crest club={club} size="sm" />
-          <span className="truncate font-extrabold text-sffl-navy dark:text-white">{club.name}</span>
-        </div>
         <DataTable
           data={squad}
           columns={columns}
@@ -65,12 +64,12 @@ const SquadStats = ({ squad, club }: { squad: ArenaPlayerSeasonStats[]; club: Pi
                 </Link>
                 <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                   {player.shirt_number ? `#${player.shirt_number} · ` : ''}
-                  {player.position} · {player.apps} apps{player.motms > 0 ? ` · ${player.motms} MOTM` : ''}
+                  {player.position} · {player.club_name} · {player.apps} apps{player.motms > 0 ? ` · ${player.motms} MOTM` : ''}
                 </p>
               </div>
             </div>
 
-            <PlayerStatDetailTabs key={player.player_id} playerRows={[player]} teamRows={squad} showGoalkeeping={player.position === 'GK'} />
+            <PlayerStatDetailTabs key={player.player_id} playerRows={[player]} teamRows={teamRows} showGoalkeeping={player.position === 'GK'} />
           </>
         ) : (
           <p className="p-4 text-sm text-gray-600 dark:text-gray-400">Pick a player on the left to see their stats.</p>
@@ -80,22 +79,22 @@ const SquadStats = ({ squad, club }: { squad: ArenaPlayerSeasonStats[]; club: Pi
   );
 };
 
-/** Every club's squad for the season: pick a club, see its roster on the
- * left and a selected player's full season breakdown on the right. */
+/** Every club's squad for the season, or every club's players at once: pick
+ * a club (or "All teams") and see its roster on the left and a selected
+ * player's full season breakdown on the right. */
 export const ArenaPlayers = () => {
   const [clubId, setClubId] = useState('');
   const clubs = useDivisionClubs();
-  // Default to the first club once the list loads, without picking one yet.
-  const activeClubId = clubId || clubs.data?.[0]?.id || '';
-  const query = usePlayerStats(activeClubId || undefined);
+  const query = usePlayerStats(clubId || undefined);
   const players = useMemo(() => [...(query.data?.players ?? [])].sort(byGoals), [query.data]);
-  const club = clubs.data?.find((c) => c.id === activeClubId);
+  const club = clubId ? clubs.data?.find((c) => c.id === clubId) : undefined;
 
   return (
     <div className="space-y-6">
       <div className="max-w-xs">
         <Field label="Club" htmlFor="player-club">
-          <Select shape="square" id="player-club" value={activeClubId} onChange={(e) => setClubId(e.target.value)}>
+          <Select shape="square" id="player-club" value={clubId} onChange={(e) => setClubId(e.target.value)}>
+            <option value="">All teams</option>
             {(clubs.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -105,11 +104,11 @@ export const ArenaPlayers = () => {
       <DivisionGate query={query}>
         {clubs.data?.length === 0 ? (
           <EmptyState icon={UserGroupIcon} title="No clubs yet" description="Players appear here once clubs have registered their squads." />
-        ) : club && (players.length === 0 ? (
-          <EmptyState icon={UserGroupIcon} title="No players found" description={`${club.name} hasn't registered any players yet.`} />
+        ) : players.length === 0 ? (
+          <EmptyState icon={UserGroupIcon} title="No players found" description={club ? `${club.name} hasn't registered any players yet.` : 'Players appear here once clubs have registered their squads.'} />
         ) : (
-          <SquadStats key={activeClubId} squad={players} club={club} />
-        ))}
+          <SquadStats key={clubId} squad={players} />
+        )}
       </DivisionGate>
     </div>
   );
