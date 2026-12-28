@@ -82,12 +82,22 @@ type Season struct {
 	// match is given its own slot in turn.
 	MatchSlots []MatchSlot `json:"match_slots"`
 	// PrizeCurrency is the symbol shown before every prize amount, e.g. "$".
-	PrizeCurrency string     `json:"prize_currency"`
-	Prizes        []Prize    `json:"prizes"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
-	Divisions     []Division `json:"divisions,omitempty"`
+	PrizeCurrency string  `json:"prize_currency"`
+	Prizes        []Prize `json:"prizes"`
+	// MaxManagers is how many managers each club may have while this is the
+	// current season. Lowering it removes nobody: a club over the limit just
+	// can't add more.
+	MaxManagers int        `json:"max_managers"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	Divisions   []Division `json:"divisions,omitempty"`
 }
+
+// DefaultMaxManagers and MaxManagersCap bound a season's managers-per-club limit.
+const (
+	DefaultMaxManagers = 1
+	MaxManagersCap     = 10
+)
 
 // Prize is something the organiser has put up for a season, for any place or
 // award they like ("Regular Season Winner", "Highest Goal Scorer"). Only listed
@@ -141,24 +151,46 @@ type RuleItem struct {
 }
 
 type Club struct {
-	ID            string  `json:"id"`
-	Slug          string  `json:"slug"`
-	Name          string  `json:"name"`
-	Short         string  `json:"short"`
-	Color         string  `json:"color"`
-	CrestURL      string  `json:"crest_url"`
-	FoundedYear   *int    `json:"founded_year"`
-	ManagerUserID *string `json:"manager_user_id"`
-	ManagerName   string  `json:"manager_name,omitempty"`
-	ManagerEmail  string  `json:"manager_email,omitempty"`
-	// PendingInvite is set for staff only: the manager has been emailed a sign-up link.
-	PendingInvite *Invite   `json:"pending_invite,omitempty"`
-	Status        string    `json:"status"`
-	DivisionID    *string   `json:"division_id,omitempty"`
-	DivisionName  string    `json:"division_name,omitempty"`
-	SquadSize     int       `json:"squad_size"`
-	HasPlayed     bool      `json:"has_played"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID          string `json:"id"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Short       string `json:"short"`
+	Color       string `json:"color"`
+	CrestURL    string `json:"crest_url"`
+	FoundedYear *int   `json:"founded_year"`
+	// Managers are the people who run the club, oldest first. All have the same
+	// powers. Left out of the public pages.
+	Managers []ClubManager `json:"managers,omitempty"`
+	// PendingInvites is set for staff only: people emailed a sign-up link to
+	// manage the club. Each one holds a manager seat.
+	PendingInvites []Invite `json:"pending_invites,omitempty"`
+	// ManagerLimit is set for staff only: how many managers the current season
+	// allows each club.
+	ManagerLimit int       `json:"manager_limit,omitempty"`
+	Status       string    `json:"status"`
+	DivisionID   *string   `json:"division_id,omitempty"`
+	DivisionName string    `json:"division_name,omitempty"`
+	SquadSize    int       `json:"squad_size"`
+	HasPlayed    bool      `json:"has_played"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// ClubManager is one person who manages a club.
+type ClubManager struct {
+	UserID  string    `json:"user_id"`
+	Name    string    `json:"name"`
+	Email   string    `json:"email"`
+	AddedAt time.Time `json:"added_at"`
+}
+
+// HasManager reports whether the user is one of the club's managers.
+func (c *Club) HasManager(userID string) bool {
+	for _, m := range c.Managers {
+		if m.UserID == userID {
+			return true
+		}
+	}
+	return false
 }
 
 type Player struct {

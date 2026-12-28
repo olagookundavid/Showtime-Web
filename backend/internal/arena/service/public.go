@@ -10,12 +10,11 @@ import (
 )
 
 // publicClub removes what only a club's own people and staff should see: the
-// manager's name, email and account id.
+// managers' names, emails and account ids, open invites and the manager limit.
 func publicClub(c domain.Club) domain.Club {
-	c.ManagerUserID = nil
-	c.ManagerName = ""
-	c.ManagerEmail = ""
-	c.PendingInvite = nil
+	c.Managers = nil
+	c.PendingInvites = nil
+	c.ManagerLimit = 0
 	return c
 }
 

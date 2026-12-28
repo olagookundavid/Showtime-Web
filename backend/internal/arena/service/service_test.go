@@ -113,7 +113,7 @@ func TestTournamentLifecycle(t *testing.T) {
 		email := fmt.Sprintf("manager%d@example.com", i)
 		uid := newUser(t, pool, email)
 		c := must(svc.CreateClub(ctx, ClubInput{Name: n, Short: strings.ToLower(shorts[i]), Color: "#284D40", DivisionID: div.ID, ManagerEmail: email}))
-		if c.Short != shorts[i] || c.Color != "#284d40" || c.ManagerUserID == nil || *c.ManagerUserID != uid || c.DivisionID == nil {
+		if c.Short != shorts[i] || c.Color != "#284d40" || len(c.Managers) != 1 || c.Managers[0].UserID != uid || c.DivisionID == nil {
 			t.Fatalf("club not set up as expected: %+v", c)
 		}
 		clubs = append(clubs, c)
@@ -741,14 +741,22 @@ func TestAdminRegistrationRules(t *testing.T) {
 	}
 
 	// Manager and account linking.
-	newUser(t, pool, "boss@example.com")
-	c := must(svc.SetClubManager(ctx, a.ID, Invitee{Email: "boss@example.com"}, ""))
-	if c.ManagerEmail != "boss@example.com" {
+	boss := newUser(t, pool, "boss@example.com")
+	c := must(svc.AddClubManager(ctx, a.ID, Invitee{Email: "boss@example.com"}, ""))
+	if len(c.Managers) != 1 || c.Managers[0].Email != "boss@example.com" {
 		t.Fatalf("manager: %+v", c)
 	}
-	c = must(svc.SetClubManager(ctx, a.ID, Invitee{}, ""))
-	if c.ManagerUserID != nil {
-		t.Fatal("an empty email removes the manager")
+	if _, err := svc.AddClubManager(ctx, a.ID, Invitee{}, ""); err == nil {
+		t.Fatal("adding nobody should be refused")
+	}
+	c = must(svc.RemoveClubManager(ctx, a.ID, boss))
+	if len(c.Managers) != 0 {
+		t.Fatal("removing the manager leaves none")
+	}
+	if _, err := svc.RemoveClubManager(ctx, a.ID, boss); err == nil {
+		t.Fatal("removing someone who isn't a manager should fail")
+	} else {
+		status(t, err, http.StatusNotFound, "remove a non-manager")
 	}
 	if _, err := svc.LinkPlayerUser(ctx, p.ID, Invitee{UserID: "00000000-0000-0000-0000-000000000000"}, ""); err == nil {
 		t.Fatal("linking to an account that doesn't exist should fail")

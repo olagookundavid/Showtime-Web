@@ -10,13 +10,13 @@ import (
 )
 
 const seasonCols = `s.id, s.number, s.name, to_char(s.starts_on, 'YYYY-MM-DD'), to_char(s.ends_on, 'YYYY-MM-DD'),
-	s.status, s.match_slots, s.prize_currency, s.created_at, s.updated_at`
+	s.status, s.match_slots, s.prize_currency, s.max_managers, s.created_at, s.updated_at`
 
 func scanSeason(row pgx.Row) (*domain.Season, error) {
 	var s domain.Season
 	var slots []byte
 	var err error
-	if err = row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &slots, &s.PrizeCurrency, &s.CreatedAt, &s.UpdatedAt); err != nil {
+	if err = row.Scan(&s.ID, &s.Number, &s.Name, &s.StartsOn, &s.EndsOn, &s.Status, &slots, &s.PrizeCurrency, &s.MaxManagers, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, notFound(err)
 	}
 	if s.MatchSlots, err = decodeSlots(slots); err != nil {
@@ -37,7 +37,7 @@ func (s *Store) ListSeasons(ctx context.Context) ([]domain.Season, error) {
 	for rows.Next() {
 		var x domain.Season
 		var slots []byte
-		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &slots, &x.PrizeCurrency, &x.CreatedAt, &x.UpdatedAt); err != nil {
+		if err := rows.Scan(&x.ID, &x.Number, &x.Name, &x.StartsOn, &x.EndsOn, &x.Status, &slots, &x.PrizeCurrency, &x.MaxManagers, &x.CreatedAt, &x.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if x.MatchSlots, err = decodeSlots(slots); err != nil {
@@ -84,26 +84,35 @@ func encodeSlots(slots []domain.MatchSlot) (string, error) {
 	return string(b), err
 }
 
-func (s *Store) CreateSeason(ctx context.Context, number int, name string, startsOn, endsOn *string, slots []domain.MatchSlot) (*domain.Season, error) {
-	js, err := encodeSlots(slots)
+// SeasonFields are the parts of a season an organiser sets.
+type SeasonFields struct {
+	Name        string
+	StartsOn    *string
+	EndsOn      *string
+	Slots       []domain.MatchSlot
+	MaxManagers int
+}
+
+func (s *Store) CreateSeason(ctx context.Context, number int, f SeasonFields) (*domain.Season, error) {
+	js, err := encodeSlots(f.Slots)
 	if err != nil {
 		return nil, err
 	}
 	return scanSeason(s.db.QueryRow(ctx, `
-		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on, match_slots)
-		VALUES ($1, $2, $3::date, $4::date, $5::jsonb)
-		RETURNING `+seasonCols, number, name, startsOn, endsOn, js))
+		INSERT INTO arena_seasons AS s (number, name, starts_on, ends_on, match_slots, max_managers)
+		VALUES ($1, $2, $3::date, $4::date, $5::jsonb, $6)
+		RETURNING `+seasonCols, number, f.Name, f.StartsOn, f.EndsOn, js, f.MaxManagers))
 }
 
-func (s *Store) UpdateSeason(ctx context.Context, id, name string, startsOn, endsOn *string, slots []domain.MatchSlot) (*domain.Season, error) {
-	js, err := encodeSlots(slots)
+func (s *Store) UpdateSeason(ctx context.Context, id string, f SeasonFields) (*domain.Season, error) {
+	js, err := encodeSlots(f.Slots)
 	if err != nil {
 		return nil, err
 	}
 	return scanSeason(s.db.QueryRow(ctx, `
 		UPDATE arena_seasons s SET name = $2, starts_on = $3::date, ends_on = $4::date,
-			match_slots = $5::jsonb, updated_at = NOW()
-		WHERE s.id = $1 RETURNING `+seasonCols, id, name, startsOn, endsOn, js))
+			match_slots = $5::jsonb, max_managers = $6, updated_at = NOW()
+		WHERE s.id = $1 RETURNING `+seasonCols, id, f.Name, f.StartsOn, f.EndsOn, js, f.MaxManagers))
 }
 
 func (s *Store) SetSeasonStatus(ctx context.Context, id, status string) error {

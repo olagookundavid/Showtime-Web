@@ -44,7 +44,8 @@ export const ClubFormModal = ({ club, onClose }: ClubFormModalProps) => {
       setSaved(true);
       qc.invalidateQueries({ queryKey: ['arena'] });
       toast.success(editing ? `${result.name} updated.` : `${result.name} registered.`);
-      if (result.pending_invite) toast(inviteSentMessage(result.pending_invite.email, 'manager'), { duration: 10000 });
+      const invite = editing ? undefined : result.pending_invites?.[0];
+      if (invite) toast(inviteSentMessage(invite.email, 'manager'), { duration: 10000 });
       onClose();
     },
     onError: (err) => {

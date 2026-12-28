@@ -90,23 +90,35 @@ export const ArenaAdminClubs = () => {
         cell: (c) => (c.division_name ? c.division_name : <span className="text-gray-500 dark:text-gray-400">Not in a division</span>),
       },
       {
-        header: 'Manager',
-        sortValue: (c) => c.manager_name ?? c.manager_email ?? '',
+        header: 'Managers',
+        sortValue: (c) => (c.managers?.[0] ? c.managers[0].name || c.managers[0].email : ''),
         sortable: true,
-        cell: (c) =>
-          c.manager_user_id ? (
+        cell: (c) => {
+          const managers = c.managers ?? [];
+          const invited = c.pending_invites?.length ?? 0;
+          const first = managers[0];
+          if (!first && !invited) return <span className="text-gray-500 dark:text-gray-400">No manager</span>;
+          return (
             <span className="block max-w-56">
-              <span className="block truncate font-semibold">{c.manager_name || c.manager_email}</span>
-              {c.manager_name && c.manager_email && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{c.manager_email}</span>}
+              {first ? (
+                <>
+                  <span className="block truncate font-semibold">
+                    {first.name || first.email}
+                    {managers.length > 1 && <span className="font-normal text-gray-500 dark:text-gray-400"> +{managers.length - 1} more</span>}
+                  </span>
+                  {first.name && first.email && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{first.email}</span>}
+                </>
+              ) : (
+                <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{c.pending_invites?.[0]?.email}</span>
+              )}
+              {invited > 0 && (
+                <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  {invited} invited, waiting to sign up
+                </span>
+              )}
             </span>
-          ) : c.pending_invite ? (
-            <span className="block max-w-56">
-              <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{c.pending_invite.email}</span>
-              <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">Invited, waiting to sign up</span>
-            </span>
-          ) : (
-            <span className="text-gray-500 dark:text-gray-400">No manager</span>
-          ),
+          );
+        },
       },
       { header: 'Squad', accessor: 'squad_size', sortable: true, align: 'right', cell: (c) => <span className="tabular">{c.squad_size}</span> },
       {

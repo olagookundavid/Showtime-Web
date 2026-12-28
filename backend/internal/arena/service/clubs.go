@@ -98,7 +98,7 @@ func (s *Service) CreateClub(ctx context.Context, in ClubInput) (*domain.Club, e
 			return err
 		}
 		if who := (Invitee{UserID: in.ManagerUserID, Email: in.ManagerEmail}); !who.none() {
-			if notify, err = s.chooseManager(ctx, tx, id, who, in.InvitedBy); err != nil {
+			if notify, err = s.addManager(ctx, tx, id, who, in.InvitedBy); err != nil {
 				return err
 			}
 		}
@@ -152,7 +152,7 @@ func (s *Service) SetClubArchived(ctx context.Context, id string, archived bool)
 
 func (s *Service) DeleteClub(ctx context.Context, id string) error {
 	return s.wrap(s.store.InTx(ctx, func(tx *store.Store) error {
-		if err := tx.LockClubForDelete(ctx, id); err != nil {
+		if err := tx.LockClub(ctx, id); err != nil {
 			return err
 		}
 		has, err := tx.ClubHasAnyMatch(ctx, id)
@@ -173,16 +173,14 @@ func (s *Service) DeleteClub(ctx context.Context, id string) error {
 	}), "Club")
 }
 
-// SetClubManager gives a club a manager, or removes the manager when nobody is
-// chosen. A chosen email with no account is invited to sign up instead.
-func (s *Service) SetClubManager(ctx context.Context, clubID string, who Invitee, invitedBy string) (*domain.Club, error) {
+// AddClubManager gives a club another manager, if the current season's limit
+// leaves a seat. A chosen email with no account is invited to sign up instead,
+// and the invite holds the seat until they do.
+func (s *Service) AddClubManager(ctx context.Context, clubID string, who Invitee, invitedBy string) (*domain.Club, error) {
 	var notify func()
 	err := s.store.InTx(ctx, func(tx *store.Store) error {
-		if _, err := tx.GetClub(ctx, clubID, nil); err != nil {
-			return err
-		}
 		var err error
-		notify, err = s.chooseManager(ctx, tx, clubID, who, invitedBy)
+		notify, err = s.addManager(ctx, tx, clubID, who, invitedBy)
 		return err
 	})
 	if err != nil {
@@ -190,6 +188,29 @@ func (s *Service) SetClubManager(ctx context.Context, clubID string, who Invitee
 	}
 	if notify != nil {
 		notify()
+	}
+	return s.AdminClub(ctx, clubID)
+}
+
+// RemoveClubManager takes one person off a club's managers. They lose access
+// straight away; the others keep theirs.
+func (s *Service) RemoveClubManager(ctx context.Context, clubID, userID string) (*domain.Club, error) {
+	if _, err := s.store.GetClub(ctx, clubID, nil); err != nil {
+		return nil, s.wrap(err, "Club")
+	}
+	if err := s.store.RemoveClubManager(ctx, clubID, userID); err != nil {
+		return nil, s.wrap(err, "Manager")
+	}
+	return s.AdminClub(ctx, clubID)
+}
+
+// CancelManagerInvite withdraws an invite to manage a club, freeing its seat.
+func (s *Service) CancelManagerInvite(ctx context.Context, clubID, email string) (*domain.Club, error) {
+	if _, err := s.store.GetClub(ctx, clubID, nil); err != nil {
+		return nil, s.wrap(err, "Club")
+	}
+	if err := s.store.DeleteManagerInvite(ctx, clubID, email); err != nil {
+		return nil, s.wrap(err, "Invite")
 	}
 	return s.AdminClub(ctx, clubID)
 }

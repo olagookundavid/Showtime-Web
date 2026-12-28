@@ -19,6 +19,7 @@ interface SeasonFormModalProps {
 
 const FORM_ID = 'arena-season-form';
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const MAX_MANAGERS = 10;
 const DEFAULT_SLOTS: ArenaMatchSlot[] = [
   { day: 0, time: '20:00' },
   { day: 0, time: '20:30' },
@@ -34,7 +35,7 @@ const nextSlot = (slots: ArenaMatchSlot[]): ArenaMatchSlot => {
   return { day: last.day, time: `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}` };
 };
 
-/** Create a season, or edit one's name and dates. Mount it when needed so it always starts fresh. */
+/** Create a season, or edit one's name, dates, manager limit and schedule. Mount it when needed so it always starts fresh. */
 export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved }: SeasonFormModalProps) => {
   const qc = useQueryClient();
   const editing = Boolean(season);
@@ -44,16 +45,21 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
   const [startsOn, setStartsOn] = useState(dateValue(season?.starts_on));
   const [endsOn, setEndsOn] = useState(dateValue(season?.ends_on));
   const [slots, setSlots] = useState<ArenaMatchSlot[]>(season?.match_slots?.length ? season.match_slots : DEFAULT_SLOTS);
+  const [maxManagers, setMaxManagers] = useState(String(season?.max_managers ?? 1));
   const [submitted, setSubmitted] = useState(false);
+  const completed = season?.status === 'completed';
 
   const numberValue = Number(number);
+  const maxManagersValue = Number(maxManagers);
   const errors = {
     number: !editing && (!Number.isInteger(numberValue) || numberValue < 1 || numberValue > 999) ? 'Use a whole number from 1 to 999.' : '',
     name: name.trim().length < 2 || name.trim().length > 60 ? 'Give the season a name of 2 to 60 characters.' : '',
     dates: startsOn && endsOn && endsOn < startsOn ? "The season can't end before it starts." : '',
     slots: slots.length === 0 || slots.some((sl) => !TIME_PATTERN.test(sl.time)) ? 'Add at least one kick-off slot, and fill in every time.' : '',
+    maxManagers:
+      !Number.isInteger(maxManagersValue) || maxManagersValue < 1 || maxManagersValue > MAX_MANAGERS ? `Use a whole number from 1 to ${MAX_MANAGERS}.` : '',
   };
-  const hasErrors = Boolean(errors.number || errors.name || errors.dates || errors.slots);
+  const hasErrors = Boolean(errors.number || errors.name || errors.dates || errors.slots || errors.maxManagers);
 
   const setSlot = (index: number, patch: Partial<ArenaMatchSlot>) => setSlots((prev) => prev.map((sl, i) => (i === index ? { ...sl, ...patch } : sl)));
 
@@ -65,6 +71,7 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
         starts_on: startsOn,
         ends_on: endsOn,
         match_slots: slots,
+        max_managers: maxManagersValue,
       };
       return season ? arenaApi.updateSeason(season.id, body) : arenaApi.createSeason(body);
     },
@@ -146,6 +153,38 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
         </Field>
         <Field label="End date" htmlFor="season-end" hint="Optional." error={submitted ? errors.dates : undefined}>
           <Input shape="square" id="season-end" type="date" value={endsOn} min={startsOn || undefined} invalid={submitted && Boolean(errors.dates)} onChange={(e) => setEndsOn(e.target.value)} />
+        </Field>
+
+        <div className="border-t border-gray-200 pt-4 dark:border-white/10 sm:col-span-2">
+          <h3 className="text-sm font-extrabold text-sffl-navy dark:text-white">Club managers</h3>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            Managers pick team sheets, make contract offers, answer release requests and report results. Every manager of a club can do all of it.
+          </p>
+        </div>
+        <Field
+          label="Managers per club"
+          htmlFor="season-max-managers"
+          hint={
+            completed
+              ? "This season is completed, so its manager limit can't be changed."
+              : editing
+                ? `1 to ${MAX_MANAGERS}. Lowering it removes nobody: clubs over the limit just can't add more.`
+                : `1 to ${MAX_MANAGERS}. You can change it later.`
+          }
+          error={submitted ? errors.maxManagers : undefined}
+        >
+          <Input
+            shape="square"
+            id="season-max-managers"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_MANAGERS}
+            value={maxManagers}
+            disabled={completed}
+            invalid={submitted && Boolean(errors.maxManagers)}
+            onChange={(e) => setMaxManagers(e.target.value)}
+          />
         </Field>
 
         <div className="border-t border-gray-200 pt-4 dark:border-white/10 sm:col-span-2">

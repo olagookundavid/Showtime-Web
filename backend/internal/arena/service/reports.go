@@ -54,7 +54,7 @@ func (s *Service) reporterClub(ctx context.Context, tx *store.Store, userID stri
 	if id := s.userClub(ctx, tx, userID, *m.HomeClubID, *m.AwayClubID); id != "" {
 		return id, nil
 	}
-	return "", forbidden("Only the players and the manager of %s or %s can report this result.", m.Home.Name, m.Away.Name)
+	return "", forbidden("Only the players and managers of %s or %s can report this result.", m.Home.Name, m.Away.Name)
 }
 
 // reportLock says why a result can't be reported yet, or "" if it can.

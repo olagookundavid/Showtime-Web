@@ -213,7 +213,7 @@ export const ArenaAdminSeasonDetail = () => {
 
       <Panel title="Season">
           <div className="flex flex-col gap-5">
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <Fact label="Status">
               <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
             </Fact>
@@ -222,6 +222,9 @@ export const ArenaAdminSeasonDetail = () => {
               {divisions.length} {divisions.length === 1 ? 'division' : 'divisions'}, {clubTotal} {clubTotal === 1 ? 'club' : 'clubs'}
             </Fact>
             <Fact label="Match schedule">{describeSchedule(season)}</Fact>
+            <Fact label="Managers per club">
+              Up to {season.max_managers} {season.max_managers === 1 ? 'manager' : 'managers'}
+            </Fact>
           </dl>
           <p className="text-sm text-gray-600 dark:text-gray-400">{status.blurb}</p>
 

@@ -226,16 +226,35 @@ func (h *Handler) AdminDeleteClub(c *gin.Context) {
 	done(c, h.svc.DeleteClub(c.Request.Context(), c.Param("id")))
 }
 
-// AdminClubManager names a club's manager: an account found by search (user_id)
-// or an email, which is invited to sign up if it has no account. Sending neither
-// removes the manager.
-func (h *Handler) AdminClubManager(c *gin.Context) {
+// AdminAddClubManager gives a club another manager: an account found by search
+// (user_id) or an email, which is invited to sign up if it has no account. The
+// current season's managers-per-club limit applies.
+func (h *Handler) AdminAddClubManager(c *gin.Context) {
 	var in service.Invitee
 	if !bind(c, &in) {
 		return
 	}
 	uid, _ := userID(c)
-	v, err := h.svc.SetClubManager(c.Request.Context(), c.Param("id"), in, uid)
+	v, err := h.svc.AddClubManager(c.Request.Context(), c.Param("id"), in, uid)
+	reply(c, v, err)
+}
+
+// AdminRemoveClubManager takes one person off a club's managers.
+func (h *Handler) AdminRemoveClubManager(c *gin.Context) {
+	v, err := h.svc.RemoveClubManager(c.Request.Context(), c.Param("id"), c.Param("userId"))
+	reply(c, v, err)
+}
+
+// AdminCancelManagerInvite withdraws an emailed invite to manage a club. The
+// address is sent in the body so it stays out of URLs and access logs.
+func (h *Handler) AdminCancelManagerInvite(c *gin.Context) {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if !bind(c, &in) {
+		return
+	}
+	v, err := h.svc.CancelManagerInvite(c.Request.Context(), c.Param("id"), in.Email)
 	reply(c, v, err)
 }
 

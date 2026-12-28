@@ -47,6 +47,8 @@ export interface ArenaSeason extends ArenaSchedule {
   status: ArenaSeasonStatus;
   /** Currency symbol shown before each prize amount. */
   prize_currency: string;
+  /** How many managers each club may have while this is the current season (1 to 10). */
+  max_managers: number;
   /** Always present on a single season and on the public scope; may be missing on the seasons list. */
   prizes?: ArenaPrize[];
   created_at: string;
@@ -120,17 +122,26 @@ export interface ArenaClub {
   color: string;
   crest_url: string;
   founded_year: number | null;
-  manager_user_id: string | null;
-  manager_name?: string;
-  manager_email?: string;
-  /** Staff only: the manager was emailed a sign-up link and is not set up yet. */
-  pending_invite?: ArenaInvite | null;
+  /** The club's managers, oldest first. All have the same powers. Missing on the public pages. */
+  managers?: ArenaClubManager[];
+  /** Staff only: people emailed a sign-up link to manage the club. Each holds a manager seat. */
+  pending_invites?: ArenaInvite[];
+  /** Staff only: how many managers the current season allows each club. */
+  manager_limit?: number;
   status: "active" | "archived";
   division_id?: string | null;
   division_name?: string;
   squad_size: number;
   has_played: boolean;
   created_at: string;
+}
+
+/** One person who manages a club. */
+export interface ArenaClubManager {
+  user_id: string;
+  name: string;
+  email: string;
+  added_at: string;
 }
 
 /** Someone staff chose who has no Showtime account yet, so was emailed a sign-up link. */
@@ -573,6 +584,8 @@ export interface ArenaSeasonInput extends ArenaSchedule {
   name: string;
   starts_on: string;
   ends_on: string;
+  /** Managers per club, 1 to 10. */
+  max_managers: number;
 }
 
 export interface ArenaPrizesInput {
@@ -598,6 +611,7 @@ export interface ArenaClubInput {
   crest_url: string;
   founded_year: number | null;
   division_id?: string;
+  /** Create only: the club's first manager, as a found account or an email to invite. */
   manager_user_id?: string;
   manager_email?: string;
 }

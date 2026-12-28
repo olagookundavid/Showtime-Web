@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"showtime-backend/internal/arena/domain"
@@ -9,26 +10,33 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// clubSelect lists a club with its manager, its division in the given season and
-// the size of its current squad. $1 is the season id (may be NULL).
+// clubSelect lists a club with its managers, its division in the given season
+// and the size of its current squad. $1 is the season id (may be NULL).
 const clubSelect = `
-	SELECT c.id, c.slug, c.name, c.short, c.color, c.crest_url, c.founded_year, c.manager_user_id::text,
-	       COALESCE(u.full_name, ''), COALESCE(u.email, ''), c.status,
+	SELECT c.id, c.slug, c.name, c.short, c.color, c.crest_url, c.founded_year,
+	       COALESCE((SELECT json_agg(json_build_object('user_id', u.id::text, 'name', u.full_name, 'email', u.email, 'added_at', cm.created_at)
+	                         ORDER BY cm.created_at, u.id)
+	                 FROM arena_club_managers cm JOIN users u ON u.id = cm.user_id WHERE cm.club_id = c.id), '[]'),
+	       c.status,
 	       dc.division_id::text, COALESCE(d.name, ''),
 	       (SELECT COUNT(*) FROM arena_registrations r WHERE r.club_id = c.id AND r.ended_at IS NULL),
 	       EXISTS (SELECT 1 FROM arena_matches m WHERE (m.home_club_id = c.id OR m.away_club_id = c.id) AND m.status IN ('completed', 'forfeit')
 	               AND ($1::uuid IS NULL OR m.season_id = $1::uuid)),
 	       c.created_at
 	FROM arena_clubs c
-	LEFT JOIN users u ON u.id = c.manager_user_id
 	LEFT JOIN arena_division_clubs dc ON dc.club_id = c.id AND dc.season_id = $1::uuid
 	LEFT JOIN arena_divisions d ON d.id = dc.division_id`
 
 func scanClub(row pgx.Row) (*domain.Club, error) {
 	var c domain.Club
-	if err := row.Scan(&c.ID, &c.Slug, &c.Name, &c.Short, &c.Color, &c.CrestURL, &c.FoundedYear, &c.ManagerUserID,
-		&c.ManagerName, &c.ManagerEmail, &c.Status, &c.DivisionID, &c.DivisionName, &c.SquadSize, &c.HasPlayed, &c.CreatedAt); err != nil {
+	var managers []byte
+	if err := row.Scan(&c.ID, &c.Slug, &c.Name, &c.Short, &c.Color, &c.CrestURL, &c.FoundedYear, &managers,
+		&c.Status, &c.DivisionID, &c.DivisionName, &c.SquadSize, &c.HasPlayed, &c.CreatedAt); err != nil {
 		return nil, notFound(err)
+	}
+	c.Managers = []domain.ClubManager{}
+	if err := json.Unmarshal(managers, &c.Managers); err != nil {
+		return nil, err
 	}
 	return &c, nil
 }
@@ -88,9 +96,10 @@ func (s *Store) GetClubBySlug(ctx context.Context, slug string, seasonID *string
 	return scanClub(s.db.QueryRow(ctx, clubSelect+` WHERE c.slug = $2`, seasonID, slug))
 }
 
-// GetClubByManager is the club a user manages.
+// GetClubByManager is the club a user manages (one of its managers).
 func (s *Store) GetClubByManager(ctx context.Context, userID string, seasonID *string) (*domain.Club, error) {
-	return scanClub(s.db.QueryRow(ctx, clubSelect+` WHERE c.manager_user_id = $2 AND c.status = 'active'`, seasonID, userID))
+	return scanClub(s.db.QueryRow(ctx, clubSelect+`
+		WHERE EXISTS (SELECT 1 FROM arena_club_managers cm WHERE cm.club_id = c.id AND cm.user_id = $2) AND c.status = 'active'`, seasonID, userID))
 }
 
 type ClubInput struct {
@@ -145,8 +154,17 @@ func (s *Store) SetClubStatus(ctx context.Context, id, status string) error {
 	return nil
 }
 
-func (s *Store) SetClubManager(ctx context.Context, clubID string, userID *string) error {
-	tag, err := s.db.Exec(ctx, `UPDATE arena_clubs SET manager_user_id = $2, updated_at = NOW() WHERE id = $1`, clubID, userID)
+// AddClubManager makes the user one of the club's managers. The database refuses
+// someone who already manages another club (idx_arena_club_managers_user).
+// Adding someone who already manages this club changes nothing.
+func (s *Store) AddClubManager(ctx context.Context, clubID, userID string) error {
+	_, err := s.db.Exec(ctx, `INSERT INTO arena_club_managers (club_id, user_id) VALUES ($1, $2) ON CONFLICT (club_id, user_id) DO NOTHING`, clubID, userID)
+	return err
+}
+
+// RemoveClubManager takes the user off the club's managers.
+func (s *Store) RemoveClubManager(ctx context.Context, clubID, userID string) error {
+	tag, err := s.db.Exec(ctx, `DELETE FROM arena_club_managers WHERE club_id = $1 AND user_id = $2`, clubID, userID)
 	if err != nil {
 		return err
 	}
@@ -163,9 +181,10 @@ func (s *Store) ClubHasAnyMatch(ctx context.Context, clubID string) (bool, error
 	return b, err
 }
 
-// LockClubForDelete locks the club row so a registration or fixture can't appear
-// between the checks and the delete.
-func (s *Store) LockClubForDelete(ctx context.Context, id string) error {
+// LockClub locks the club row for the length of the transaction, so checks and
+// the change they guard can't interleave with another request (a delete racing a
+// new fixture, or two staff filling the last manager seat at once).
+func (s *Store) LockClub(ctx context.Context, id string) error {
 	var x string
 	return notFound(s.db.QueryRow(ctx, `SELECT id::text FROM arena_clubs WHERE id = $1 FOR UPDATE`, id).Scan(&x))
 }

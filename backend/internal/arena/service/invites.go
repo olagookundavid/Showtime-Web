@@ -20,7 +20,7 @@ import (
 // applied the first time that account, once its email is verified, opens Arena.
 
 // Invitee is who staff chose: an account they found by search (UserID) or just an
-// email. Both empty means "nobody", which removes the current manager or link.
+// email. Both empty means "nobody", which unlinks a player's account.
 type Invitee struct {
 	UserID string `json:"user_id"`
 	Email  string `json:"email"`
@@ -77,39 +77,110 @@ func (s *Service) SearchAccounts(ctx context.Context, q string) ([]store.Account
 
 // ---- applying a choice -----------------------------------------------------
 
-// chooseManager gives the club the chosen manager, or invites them. It returns
-// what to send once the transaction has committed.
-func (s *Service) chooseManager(ctx context.Context, tx *store.Store, clubID string, who Invitee, invitedBy string) (func(), error) {
-	target := store.InviteTarget{Kind: "manager", ClubID: clubID}
-	if who.none() {
-		if err := tx.SetClubManager(ctx, clubID, nil); err != nil {
-			return nil, err
-		}
-		return nil, tx.DeleteInvite(ctx, target)
+// managerLimit is how many managers each club may have: the current season's
+// setting, or the default when there is no season yet.
+func managerLimit(ctx context.Context, tx *store.Store) (int, error) {
+	season, err := tx.CurrentSeason(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return domain.DefaultMaxManagers, nil
 	}
-	r, err := s.resolve(ctx, tx, who)
 	if err != nil {
+		return 0, err
+	}
+	return season.MaxManagers, nil
+}
+
+// addManager makes the chosen person one of the club's managers, or invites
+// them. Every manager and every open invite holds a seat, and there are only as
+// many seats as the current season allows. It returns what to send once the
+// transaction has committed.
+func (s *Service) addManager(ctx context.Context, tx *store.Store, clubID string, who Invitee, invitedBy string) (func(), error) {
+	if who.none() {
+		return nil, badRequest("Choose a manager.")
+	}
+	if err := tx.LockClub(ctx, clubID); err != nil {
 		return nil, err
 	}
 	club, err := tx.GetClub(ctx, clubID, nil)
 	if err != nil {
 		return nil, err
 	}
+	invites, err := tx.ManagerInvites(ctx, clubID)
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.resolve(ctx, tx, who)
+	if err != nil {
+		return nil, err
+	}
+	if r.user != nil && club.HasManager(r.user.ID) {
+		return nil, conflict("%s already manages %s.", displayName(r.user), club.Name)
+	}
+	for _, inv := range invites {
+		if inv.Email == r.email && r.user == nil {
+			return nil, conflict("%s has already been invited to manage %s.", r.email, club.Name)
+		}
+	}
+	limit, err := managerLimit(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	// An account whose address was invited takes that invite's seat.
+	used := len(club.Managers) + len(invites)
+	if r.user != nil && hasInvite(invites, r.email) {
+		used--
+	}
+	if used >= limit {
+		counting := ""
+		if used > len(club.Managers) {
+			counting = ", counting open invites"
+		}
+		return nil, conflict("This season allows %d %s per club, and %s already has %d%s. Remove one first, or raise the limit in the season settings.",
+			limit, plural(limit, "manager", "managers"), club.Name, used, counting)
+	}
+	target := store.InviteTarget{Kind: "manager", ClubID: clubID}
 	if r.user != nil {
-		if err := tx.SetClubManager(ctx, clubID, &r.user.ID); err != nil {
+		if err := tx.AddClubManager(ctx, clubID, r.user.ID); err != nil {
+			if name, ok := store.IsUniqueViolation(err); ok && name == "idx_arena_club_managers_user" {
+				return nil, conflict("%s already manages another club.", displayName(r.user))
+			}
 			return nil, err
 		}
-		if err := tx.DeleteInvite(ctx, target); err != nil {
+		if err := tx.DeleteManagerInvite(ctx, clubID, r.email); err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, err
 		}
 		return s.managerAssignedEmail(r.user, club), nil
 	}
-	// No account yet: the current manager (if any) stays until this person registers.
+	// No account yet: the seat is held for them until they sign up.
 	if err := tx.SaveInvite(ctx, target, r.email, invitedBy); err != nil {
 		return nil, err
 	}
 	return s.inviteEmail(ctx, tx, r.email, invitedBy,
 		"to manage <strong>"+esc(club.Name)+"</strong> in Clubs Arena", "/esports/manage"), nil
+}
+
+func hasInvite(invites []domain.Invite, email string) bool {
+	for _, inv := range invites {
+		if inv.Email == email {
+			return true
+		}
+	}
+	return false
+}
+
+// displayName is how an account is named in a message: its name, else its email.
+func displayName(u *store.UserRef) string {
+	if n := strings.TrimSpace(u.Name); n != "" {
+		return n
+	}
+	return u.Email
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // choosePlayerAccount links the player to the chosen account, or invites them.
@@ -198,7 +269,8 @@ func (s *Service) ClaimInvites(ctx context.Context, userID string) {
 		err := s.store.InTx(ctx, func(tx *store.Store) error {
 			var err error
 			if inv.Kind == "manager" {
-				err = tx.SetClubManager(ctx, inv.ClubID, &userID)
+				// The seat was taken when the invite was sent, so the limit isn't checked again.
+				err = tx.AddClubManager(ctx, inv.ClubID, userID)
 			} else {
 				err = tx.SetPlayerUser(ctx, inv.PlayerID, &userID)
 			}
@@ -219,34 +291,40 @@ func (s *Service) ClaimInvites(ctx context.Context, userID string) {
 
 // ---- what staff see --------------------------------------------------------
 
-// AdminClub is a club with its pending manager invite, for staff.
+// AdminClub is a club with its pending manager invites and the season's
+// managers-per-club limit, for staff.
 func (s *Service) AdminClub(ctx context.Context, id string) (*domain.Club, error) {
 	c, err := s.GetClub(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	inv, err := s.store.PendingInvite(ctx, store.InviteTarget{Kind: "manager", ClubID: id})
-	if err != nil {
-		return nil, s.wrap(err, "invite")
+	if c.PendingInvites, err = s.store.ManagerInvites(ctx, id); err != nil {
+		return nil, s.wrap(err, "invites")
 	}
-	c.PendingInvite = inv
+	if c.ManagerLimit, err = managerLimit(ctx, s.store); err != nil {
+		return nil, s.wrap(err, "season")
+	}
 	return c, nil
 }
 
-// AdminClubs lists clubs with their pending manager invites, for staff.
+// AdminClubs lists clubs with their pending manager invites and the season's
+// managers-per-club limit, for staff.
 func (s *Service) AdminClubs(ctx context.Context, f ClubFilter) ([]domain.Club, error) {
 	clubs, err := s.ListClubs(ctx, f)
 	if err != nil {
 		return nil, err
 	}
-	invites, err := s.store.PendingInvites(ctx, "manager")
+	invites, err := s.store.AllManagerInvites(ctx)
 	if err != nil {
 		return nil, s.wrap(err, "invites")
 	}
+	limit, err := managerLimit(ctx, s.store)
+	if err != nil {
+		return nil, s.wrap(err, "season")
+	}
 	for i := range clubs {
-		if inv, ok := invites[clubs[i].ID]; ok {
-			clubs[i].PendingInvite = &inv
-		}
+		clubs[i].PendingInvites = invites[clubs[i].ID]
+		clubs[i].ManagerLimit = limit
 	}
 	return clubs, nil
 }
@@ -271,7 +349,7 @@ func (s *Service) AdminPlayers(ctx context.Context, f store.PlayerFilter) ([]dom
 	if err != nil {
 		return nil, err
 	}
-	invites, err := s.store.PendingInvites(ctx, "player")
+	invites, err := s.store.PendingPlayerInvites(ctx)
 	if err != nil {
 		return nil, s.wrap(err, "invites")
 	}

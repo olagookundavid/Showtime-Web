@@ -16,7 +16,7 @@ func TestSchemaAndQueries(t *testing.T) {
 	ctx := context.Background()
 	s := New(pool)
 
-	season, err := s.CreateSeason(ctx, 4, "Season 04", nil, nil, []domain.MatchSlot{{Day: 0, Time: "20:00"}, {Day: 0, Time: "20:30"}})
+	season, err := s.CreateSeason(ctx, 4, SeasonFields{Name: "Season 04", Slots: []domain.MatchSlot{{Day: 0, Time: "20:00"}, {Day: 0, Time: "20:30"}}, MaxManagers: 2})
 	if err != nil {
 		t.Fatalf("create season: %v", err)
 	}
@@ -218,15 +218,41 @@ func TestSchemaAndQueries(t *testing.T) {
 	if got, _ := s.GetFollow(ctx, uid); got != clubIDs[2] {
 		t.Errorf("follow = %q", got)
 	}
-	if err := s.SetClubManager(ctx, clubIDs[0], &uid); err != nil {
+	if season.MaxManagers != 2 {
+		t.Errorf("max managers = %d", season.MaxManagers)
+	}
+	if err := s.AddClubManager(ctx, clubIDs[0], uid); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetClubManager(ctx, clubIDs[1], &uid); err == nil {
-		t.Error("a user can manage only one club")
+	if err := s.AddClubManager(ctx, clubIDs[0], uid); err != nil {
+		t.Errorf("adding the same manager again should change nothing: %v", err)
 	}
-	mc, err := s.GetClubByManager(ctx, uid, &season.ID)
-	if err != nil || mc.ID != clubIDs[0] || mc.SquadSize != 1 || mc.DivisionName != "Premier" || !mc.HasPlayed {
-		t.Fatalf("managed club: %+v %v", mc, err)
+	if err := s.AddClubManager(ctx, clubIDs[1], uid); err == nil {
+		t.Error("a user can manage only one club")
+	} else if name, ok := IsUniqueViolation(err); !ok || name != "idx_arena_club_managers_user" {
+		t.Errorf("unexpected error for a second club: %v", err)
+	}
+	co := insertUser(t, pool, "co.boss@example.com")
+	if err := s.AddClubManager(ctx, clubIDs[0], co); err != nil {
+		t.Fatalf("a club can have a second manager: %v", err)
+	}
+	for _, who := range []string{uid, co} {
+		mc, err := s.GetClubByManager(ctx, who, &season.ID)
+		if err != nil || mc.ID != clubIDs[0] || mc.SquadSize != 1 || mc.DivisionName != "Premier" || !mc.HasPlayed {
+			t.Fatalf("managed club: %+v %v", mc, err)
+		}
+		if len(mc.Managers) != 2 || mc.Managers[0].UserID != uid || mc.Managers[1].UserID != co || mc.Managers[1].Email != "co.boss@example.com" {
+			t.Fatalf("managers, oldest first: %+v", mc.Managers)
+		}
+	}
+	if err := s.RemoveClubManager(ctx, clubIDs[0], co); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveClubManager(ctx, clubIDs[0], co); err != ErrNotFound {
+		t.Errorf("removing someone who isn't a manager: %v", err)
+	}
+	if _, err := s.GetClubByManager(ctx, co, &season.ID); err != ErrNotFound {
+		t.Errorf("a removed manager manages nothing: %v", err)
 	}
 	clubs, err := s.ListClubs(ctx, ClubFilter{SeasonID: &season.ID, DivisionID: div.ID})
 	if err != nil || len(clubs) != 4 {
@@ -242,7 +268,7 @@ func TestSchemaAndQueries(t *testing.T) {
 	if err := s.SetSeasonStatus(ctx, season.ID, domain.SeasonActive); err != nil {
 		t.Fatal(err)
 	}
-	s2, err := s.CreateSeason(ctx, 5, "Season 05", nil, nil, []domain.MatchSlot{{Day: 0, Time: "20:00"}})
+	s2, err := s.CreateSeason(ctx, 5, SeasonFields{Name: "Season 05", Slots: []domain.MatchSlot{{Day: 0, Time: "20:00"}}, MaxManagers: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

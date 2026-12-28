@@ -158,7 +158,8 @@ export const ArenaManageClub = () => {
           <h2 className="wrap-break-word text-2xl font-black text-sffl-navy dark:text-white">{club.name}</h2>
           <p className="text-sm text-gray-600 dark:text-gray-400">{club.division_name || 'Not in a division yet'}</p>
           <p className="mt-0.5 truncate text-sm text-gray-600 dark:text-gray-400">
-            Manager: <span className="font-bold text-sffl-navy dark:text-white">{club.manager_name || 'You'}</span>
+            {(club.managers?.length ?? 0) > 1 ? 'Managers' : 'Manager'}:{' '}
+            <span className="font-bold text-sffl-navy dark:text-white">{club.managers?.map((m) => m.name || m.email).join(', ') || 'You'}</span>
           </p>
         </div>
         <ButtonLink shape="square" to="/esports/manage/teamsheets" icon={ClipboardDocumentListIcon}>

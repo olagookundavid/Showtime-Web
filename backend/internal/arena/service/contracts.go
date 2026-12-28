@@ -136,14 +136,16 @@ func (s *Service) MakeOffer(ctx context.Context, userID string, in OfferInput) (
 func (s *Service) offerEmails(ctx context.Context, tx *store.Store, club *domain.Club, player *domain.Player, status string) func() {
 	if status == domain.ContractAwaitingRelease && player.ClubID != nil {
 		from, err := tx.GetClub(ctx, *player.ClubID, nil)
-		if err != nil || from.ManagerEmail == "" {
+		if err != nil || len(from.Managers) == 0 {
 			return nil
 		}
-		to := from.ManagerEmail
+		to := managerEmails(from)
 		return func() {
-			s.sendSite(to, club.Name+" wants to sign "+player.Gamertag, "Release request",
-				fmt.Sprintf("%s has offered %s a contract. As %s's manager, you need to approve or decline the release first.", esc(club.Name), esc(player.Gamertag), esc(from.Name)),
-				"/esports/manage/transfers", "Review the request")
+			for _, addr := range to {
+				s.sendSite(addr, club.Name+" wants to sign "+player.Gamertag, "Release request",
+					fmt.Sprintf("%s has offered %s a contract. As a manager of %s, you need to approve or decline the release first.", esc(club.Name), esc(player.Gamertag), esc(from.Name)),
+					"/esports/manage/transfers", "Review the request")
+			}
 		}
 	}
 	if player.UserID == nil {
@@ -476,14 +478,29 @@ func (s *Service) playerEmail(ctx context.Context, tx *store.Store, playerID, su
 	return func() { s.sendSite(u.Email, subject, heading, body, "/esports/me/contracts", "View the offer") }
 }
 
-// managerEmailByClub prepares an email to a club's manager, if it has one.
+// managerEmailByClub prepares an email to every manager of a club, if it has any.
 func (s *Service) managerEmailByClub(ctx context.Context, tx *store.Store, clubID, heading, subject, body string) func() {
 	c, err := tx.GetClub(ctx, clubID, nil)
-	if err != nil || c.ManagerEmail == "" {
+	if err != nil || len(c.Managers) == 0 {
 		return nil
 	}
-	to := c.ManagerEmail
-	return func() { s.sendSite(to, subject, heading, body, "/esports/manage/transfers", "Open transfers") }
+	to := managerEmails(c)
+	return func() {
+		for _, addr := range to {
+			s.sendSite(addr, subject, heading, body, "/esports/manage/transfers", "Open transfers")
+		}
+	}
+}
+
+// managerEmails are the addresses of a club's managers.
+func managerEmails(c *domain.Club) []string {
+	out := make([]string, 0, len(c.Managers))
+	for _, m := range c.Managers {
+		if m.Email != "" {
+			out = append(out, m.Email)
+		}
+	}
+	return out
 }
 
 // ---- reading contracts -------------------------------------------------------

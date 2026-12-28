@@ -20,6 +20,25 @@ type SeasonInput struct {
 	// time. Left out, a new season plays Sundays at 20:00 and 20:30 and an edited
 	// season keeps what it had.
 	MatchSlots []domain.MatchSlot `json:"match_slots"`
+	// MaxManagers is how many managers each club may have while this is the
+	// current season, 1 to 10. Left out (0), a new season allows 1 and an
+	// edited season keeps what it had.
+	MaxManagers int `json:"max_managers"`
+}
+
+// validateMaxManagers checks the managers-per-club limit, falling back to
+// current (or the default) when none was sent.
+func validateMaxManagers(in SeasonInput, current int) (int, error) {
+	if in.MaxManagers == 0 {
+		if current == 0 {
+			return domain.DefaultMaxManagers, nil
+		}
+		return current, nil
+	}
+	if in.MaxManagers < 1 || in.MaxManagers > domain.MaxManagersCap {
+		return 0, badRequest("Allow 1 to %d managers per club.", domain.MaxManagersCap)
+	}
+	return in.MaxManagers, nil
 }
 
 // maxMatchSlots is only a guard against a runaway request, not a rule: nobody
@@ -103,7 +122,13 @@ func (s *Service) CreateSeason(ctx context.Context, in SeasonInput) (*domain.Sea
 	if err != nil {
 		return nil, err
 	}
-	season, err := s.store.CreateSeason(ctx, in.Number, name, starts, ends, sched)
+	maxManagers, err := validateMaxManagers(in, 0)
+	if err != nil {
+		return nil, err
+	}
+	season, err := s.store.CreateSeason(ctx, in.Number, store.SeasonFields{
+		Name: name, StartsOn: starts, EndsOn: ends, Slots: sched, MaxManagers: maxManagers,
+	})
 	if err != nil {
 		return nil, s.wrap(err, "season")
 	}
@@ -124,7 +149,16 @@ func (s *Service) UpdateSeason(ctx context.Context, id string, in SeasonInput) (
 	if err != nil {
 		return nil, err
 	}
-	season, err := s.store.UpdateSeason(ctx, id, name, starts, ends, sched)
+	maxManagers, err := validateMaxManagers(in, current.MaxManagers)
+	if err != nil {
+		return nil, err
+	}
+	if maxManagers != current.MaxManagers && current.Status == domain.SeasonCompleted {
+		return nil, badRequest("A completed season's manager limit can't be changed.")
+	}
+	season, err := s.store.UpdateSeason(ctx, id, store.SeasonFields{
+		Name: name, StartsOn: starts, EndsOn: ends, Slots: sched, MaxManagers: maxManagers,
+	})
 	if err != nil {
 		return nil, s.wrap(err, "Season")
 	}

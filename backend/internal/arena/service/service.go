@@ -88,8 +88,10 @@ func (s *Service) wrap(err error, what string) error {
 			return conflict("A club with that name already exists.")
 		case "idx_arena_clubs_short":
 			return conflict("That abbreviation is already used by another club.")
-		case "idx_arena_clubs_manager":
+		case "idx_arena_club_managers_user":
 			return conflict("That person already manages another club.")
+		case "idx_arena_invites_club_email":
+			return conflict("That email has already been invited to manage this club.")
 		case "idx_arena_players_gamertag":
 			return conflict("That gamertag is already registered.")
 		case "arena_players_user_id_key":
