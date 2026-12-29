@@ -16,7 +16,7 @@ export const ArenaStandings = () => {
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatTile label="Current leaders" value={leader && leader.played > 0 ? leader.club.name : 'To be decided'} note={leader ? `${leader.points} points from ${leader.played} matches` : undefined} icon={TrophyIcon} accent="gold" />
-              <StatTile label="Matchweek" value={data.metrics.total_matchweeks ? `${data.metrics.last_matchweek} / ${data.metrics.total_matchweeks}` : 'None yet'} note="Matchweeks played" icon={CalendarDaysIcon} accent="gold" />
+              <StatTile label="Gameweek" value={data.metrics.total_matchweeks ? `${data.metrics.last_matchweek} / ${data.metrics.total_matchweeks}` : 'None yet'} note="Gameweeks played" icon={CalendarDaysIcon} accent="gold" />
               <StatTile label="Playoff places" value={data.playoff_spots || 'None'} note={data.playoff_spots ? `Top ${data.playoff_spots} qualify` : 'Table only, no playoffs'} icon={UserGroupIcon} accent="gold" />
               <StatTile label="Clubs" value={data.rows.length} note="One takes the crown" icon={ShieldCheckIcon} accent="gold" />
             </div>

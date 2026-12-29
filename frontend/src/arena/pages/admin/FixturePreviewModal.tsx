@@ -43,7 +43,7 @@ const columns: Column<ArenaPlannedFixture>[] = [
       </span>
     ),
   },
-  { header: 'Matchweek', accessor: 'matchweek', cell: (f) => <span className="tabular">{f.matchweek}</span> },
+  { header: 'Gameweek', accessor: 'matchweek', cell: (f) => <span className="tabular">{f.matchweek}</span> },
   { header: 'Kick-off (WAT)', cell: (f) => <span className="whitespace-nowrap">{`${formatMatchDate(f.kickoff_at)}, ${formatKickoffTime(f.kickoff_at)}`}</span> },
 ];
 
@@ -132,7 +132,7 @@ export const FixturePreviewModal = ({ division, season, onClose }: FixturePrevie
           <div className="flex flex-col gap-4">
             <p className="text-sm text-gray-700 dark:text-gray-300">
               <span className="font-bold text-sffl-navy dark:text-white">
-                {fixtures.length} matches over {preview.plan.matchweeks} matchweeks
+                {fixtures.length} matches over {preview.plan.matchweeks} gameweeks
               </span>
               , from {formatMatchDate(first)} to {formatMatchDate(last)}. This is only a preview: nothing is saved until you press Create fixtures.
             </p>
@@ -143,13 +143,13 @@ export const FixturePreviewModal = ({ division, season, onClose }: FixturePrevie
               searchable={false}
               itemsPerPage={10}
               getRowId={rowId}
-              emptyMessage="No matches in this matchweek."
+              emptyMessage="No matches in this gameweek."
               headerActions={
-                <Select shape="square" aria-label="Show matchweek" value={week} onChange={(e) => setWeek(e.target.value)} className="w-full sm:w-52">
-                  <option value="">All matchweeks</option>
+                <Select shape="square" aria-label="Show gameweek" value={week} onChange={(e) => setWeek(e.target.value)} className="w-full sm:w-52">
+                  <option value="">All gameweeks</option>
                   {weeks.map((w) => (
                     <option key={w} value={w}>
-                      Matchweek {w}
+                      Gameweek {w}
                     </option>
                   ))}
                 </Select>
@@ -198,7 +198,7 @@ export const FixturePreviewModal = ({ division, season, onClose }: FixturePrevie
             rows={[
               ['Division', division.name],
               ['Matches', String(fixtures.length)],
-              ['Matchweeks', String(preview?.plan.matchweeks ?? '')],
+              ['Gameweeks', String(preview?.plan.matchweeks ?? '')],
               ['First match', first ? `${formatMatchDate(first)}, ${formatKickoffTime(first)} WAT` : ''],
             ]}
           />

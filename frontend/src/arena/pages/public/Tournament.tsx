@@ -67,7 +67,7 @@ export const ArenaTournament = () => {
                         ? 'Semi-finals pair 1st against 4th and 2nd against 3rd. One bad week and the season is over.'
                         : division.playoff_spots === 2
                           ? 'Top two, one final, winner takes all.'
-                          : 'Every match counts all the way to the last matchweek — there is no second chance.',
+                          : 'Every match counts all the way to the last gameweek — there is no second chance.',
                 },
                 {
                   icon: TrophyIcon,

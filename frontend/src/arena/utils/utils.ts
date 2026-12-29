@@ -97,9 +97,9 @@ export const CONTRACT_STATUS_LABEL: Record<ArenaContractStatus, string> = {
 
 export const STAGE_LABEL: Record<string, string> = { league: 'League', quarter: 'Quarter-final', semi: 'Semi-final', final: 'Final' };
 
-/** "Matchweek 12", "Semi-final" or "Final". */
+/** "Gameweek 12", "Semi-final" or "Final". */
 export const matchRound = (m: Pick<ArenaMatch, 'stage' | 'matchweek'>): string =>
-  m.stage === 'league' ? `Matchweek ${m.matchweek}` : STAGE_LABEL[m.stage];
+  m.stage === 'league' ? `Gameweek ${m.matchweek}` : STAGE_LABEL[m.stage];
 
 export const formatNaira = (n: number): string => `₦${n.toLocaleString('en-NG')}`;
 

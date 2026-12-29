@@ -18,7 +18,7 @@ import { HeroPitchArt } from '../../components';
 const HOW_IT_WORKS: { icon: HeroIcon; title: string; body: string; to: string }[] = [
   { icon: UserGroupIcon, title: 'Clubs & Squads', body: 'Follow a club or sign for one, and watch its squad take shape over the season.', to: '/esports/clubs' },
   { icon: CalendarDaysIcon, title: 'Fixtures & Match Centre', body: "Every match is scheduled and tracked, with results landing in the match centre as soon as they're confirmed.", to: '/esports/matches' },
-  { icon: TableCellsIcon, title: 'Live Standings', body: 'A real-time league table, updated after every matchweek, with promotion, relegation and playoff spots on the line.', to: '/esports/standings' },
+  { icon: TableCellsIcon, title: 'Live Standings', body: 'A real-time league table, updated after every gameweek, with promotion, relegation and playoff spots on the line.', to: '/esports/standings' },
   { icon: ChartBarIcon, title: 'Stats & Top Scorers', body: 'Goals, assists and ratings tracked for every player, all season long.', to: '/esports/players' },
   { icon: ScaleIcon, title: 'Rules', body: 'Eligibility, gameplay, restarts and disputes — every rule explained.', to: '/esports/rules' },
   { icon: TrophyIcon, title: 'Cup & Tournament', body: 'A knockout bracket runs alongside the league, for one more shot at a trophy.', to: '/esports/tournament' },
@@ -108,7 +108,7 @@ export const ArenaLanding = () => (
               What is the <span className="normal-case">e</span>-League?
             </h2>
             <p className="mt-4 text-base leading-relaxed text-gray-700 dark:text-gray-300">
-              It's Showtime's competitive EA FC Pro Clubs competition — clubs built from real managers and players, playing out a full season of scheduled fixtures. Every match counts toward a live league table, with promotion, relegation and playoff places on the line all the way to the final matchweek. A knockout cup runs alongside it, for one more shot at silverware.
+              It's Showtime's competitive EA FC Pro Clubs competition — clubs built from real managers and players, playing out a full season of scheduled fixtures. Every match counts toward a live league table, with promotion, relegation and playoff places on the line all the way to the final gameweek. A knockout cup runs alongside it, for one more shot at silverware.
             </p>
 
             <h3 className="mt-6 text-lg font-extrabold uppercase text-sffl-navy dark:text-white">
@@ -133,7 +133,7 @@ export const ArenaLanding = () => (
               className="aspect-16/10 w-full object-cover sm:aspect-video lg:aspect-4/3"
             />
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-sffl-navy/80 to-transparent p-4 pt-10">
-              <p className="text-xs font-bold uppercase tracking-widest text-white/90">Every matchweek. Every club.</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/90">Every gameweek. Every club.</p>
             </div>
           </div>
         </div>

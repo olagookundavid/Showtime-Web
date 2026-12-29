@@ -248,7 +248,7 @@ export const ArenaAdminResults = () => {
           columns={columns}
           loading={isLoading || scopeLoading}
           getRowId={(m) => m.id}
-          searchPlaceholder="Search by club or matchweek"
+          searchPlaceholder="Search by club or gameweek"
           emptyMessage={filter === 'needs' ? 'Nothing is waiting for a result. All caught up.' : filter === 'played' ? 'No results have been entered yet.' : 'No matches found.'}
           itemsPerPage={20}
         />

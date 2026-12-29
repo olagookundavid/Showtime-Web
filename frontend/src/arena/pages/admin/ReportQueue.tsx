@@ -163,7 +163,7 @@ export const ReportQueue = () => {
         columns={columns}
         loading={isLoading}
         getRowId={(r) => r.id}
-        searchPlaceholder="Search by club or matchweek"
+        searchPlaceholder="Search by club or gameweek"
         emptyMessage="No reports are waiting."
         itemsPerPage={20}
       />
