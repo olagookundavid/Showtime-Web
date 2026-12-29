@@ -52,7 +52,6 @@ export const ArenaMatches = () => {
         ) : (
           groups.map((g) => (
             <Panel key={g.key} title={g.title} flush>
-              <p className="-mt-2 px-4 pb-2 text-xs text-gray-500 sm:px-5 dark:text-gray-400">{g.matches.length} {g.matches.length === 1 ? 'match' : 'matches'}</p>
               {g.matches.map((m) => (
                 <MatchRow key={m.id} match={m} showRound={false} />
               ))}
