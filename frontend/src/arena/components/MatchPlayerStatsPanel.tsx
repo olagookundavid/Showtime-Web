@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DataTable, Tabs, type Column } from '../../components';
 import type { ArenaClubRef, ArenaPlayerStat } from '../../types';
+import { positionRank } from '../utils';
 import { PlayerStatDetailTabs } from './PlayerStatDetailTabs';
 import { ratingTone } from './ratingTone';
 import { StatusBadge } from './StatusBadge';
@@ -9,6 +10,7 @@ import { StatusBadge } from './StatusBadge';
 type Side = 'home' | 'away';
 
 const listColumns = (selectedId: string): Column<ArenaPlayerStat>[] => [
+  { header: 'Pos', align: 'center', sortable: true, sortValue: (s) => positionRank(s.position ?? ''), cell: (s) => s.position || '—' },
   {
     header: 'Player',
     cell: (s) => (
@@ -81,6 +83,7 @@ export const MatchPlayerStatsPanel = ({ stats, home, away }: MatchPlayerStatsPan
             searchable={false}
             paginated={false}
             compact
+            shape="square"
             onRowClick={(s) => setPlayerId(s.player_id)}
             rowClassName={(s) => (s.player_id === player?.player_id ? 'bg-sffl-red/5 dark:bg-sffl-red/10' : 'bg-white dark:bg-gray-800')}
           />

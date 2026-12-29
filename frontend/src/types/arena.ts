@@ -250,6 +250,8 @@ export interface ArenaPlayerStat {
   player_id: string;
   club_id: string;
   gamertag?: string;
+  /** The player's main position, not the slot they filled that match. */
+  position?: string;
   started: boolean;
   goals: number;
   assists: number;

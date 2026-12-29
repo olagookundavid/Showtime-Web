@@ -267,6 +267,7 @@ type PlayerStat struct {
 	PlayerID string            `json:"player_id"`
 	ClubID   string            `json:"club_id"`
 	Gamertag string            `json:"gamertag,omitempty"`
+	Position string            `json:"position,omitempty"` // the player's main position, not the slot they filled that match
 	Started  bool              `json:"started"`
 	Goals    int               `json:"goals"`
 	Assists  int               `json:"assists"`

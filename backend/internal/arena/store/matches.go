@@ -213,7 +213,7 @@ func (s *Store) SetMatchClub(ctx context.Context, id, slot string, clubID *strin
 
 func (s *Store) ListMatchStats(ctx context.Context, matchID string) ([]domain.PlayerStat, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT st.match_id, st.player_id, st.club_id, p.gamertag, st.started, st.goals, st.assists, st.rating::float8, st.motm, st.detail
+		SELECT st.match_id, st.player_id, st.club_id, p.gamertag, p.primary_position, st.started, st.goals, st.assists, st.rating::float8, st.motm, st.detail
 		FROM arena_match_player_stats st JOIN arena_players p ON p.id = st.player_id
 		WHERE st.match_id = $1 ORDER BY st.started DESC, LOWER(p.gamertag)`, matchID)
 	if err != nil {
@@ -224,7 +224,7 @@ func (s *Store) ListMatchStats(ctx context.Context, matchID string) ([]domain.Pl
 	for rows.Next() {
 		var x domain.PlayerStat
 		var raw []byte
-		if err := rows.Scan(&x.MatchID, &x.PlayerID, &x.ClubID, &x.Gamertag, &x.Started, &x.Goals, &x.Assists, &x.Rating, &x.MOTM, &raw); err != nil {
+		if err := rows.Scan(&x.MatchID, &x.PlayerID, &x.ClubID, &x.Gamertag, &x.Position, &x.Started, &x.Goals, &x.Assists, &x.Rating, &x.MOTM, &raw); err != nil {
 			return nil, err
 		}
 		if detail, err := unmarshalDetail(raw); err != nil {
