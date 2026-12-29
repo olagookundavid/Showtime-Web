@@ -131,14 +131,15 @@ func TestHTTPPermissionsAndFlow(t *testing.T) {
 	clubA := e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Alpha FC", "short": "AL", "division_id": did, "manager_email": "mgr-a@example.com"})
 	clubB := e.expect(201, "POST", "/admin/clubs", admin, map[string]any{"name": "Bravo FC", "short": "BR", "division_id": did, "manager_email": "mgr-b@example.com"})
 	e.expect(409, "POST", "/admin/clubs", admin, map[string]any{"name": "alpha fc", "short": "AX"})
-	if season["max_managers"].(float64) != 1 {
-		t.Fatalf("a new season allows one manager per club: %v", season["max_managers"])
+	if season["max_managers"].(float64) != 4 {
+		t.Fatalf("a new season allows four managers per club: %v", season["max_managers"])
 	}
-	if ms, _ := clubA["managers"].([]any); len(ms) != 1 || clubA["manager_limit"].(float64) != 1 {
+	if ms, _ := clubA["managers"].([]any); len(ms) != 1 || clubA["manager_limit"].(float64) != 4 {
 		t.Fatalf("staff see the club's managers and the limit: %v", clubA)
 	}
 	// Managers: staff only, and the season's limit applies.
 	e.expect(403, "POST", "/admin/clubs/"+str(clubA, "id")+"/managers", fan, map[string]any{"email": "extra@example.com"})
+	e.expect(200, "PUT", "/admin/seasons/"+sid, admin, map[string]any{"name": "Season 04", "ends_on": "2099-12-31", "max_managers": 1})
 	e.expect(409, "POST", "/admin/clubs/"+str(clubA, "id")+"/managers", admin, map[string]any{"email": "extra@example.com"})
 	e.expect(200, "PUT", "/admin/seasons/"+sid, admin, map[string]any{"name": "Season 04", "ends_on": "2099-12-31", "max_managers": 2})
 	e.expect(200, "POST", "/admin/clubs/"+str(clubA, "id")+"/managers", admin, map[string]any{"email": "extra@example.com"})

@@ -95,7 +95,7 @@ type Season struct {
 
 // DefaultMaxManagers and MaxManagersCap bound a season's managers-per-club limit.
 const (
-	DefaultMaxManagers = 1
+	DefaultMaxManagers = 4
 	MaxManagersCap     = 10
 )
 

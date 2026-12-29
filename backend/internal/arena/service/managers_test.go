@@ -20,8 +20,8 @@ func TestManagerLimit(t *testing.T) {
 
 	// ---- the setting --------------------------------------------------------
 	sea := must(svc.CreateSeason(ctx, SeasonInput{Number: 1, Name: "Season 01"}))
-	if sea.MaxManagers != 1 {
-		t.Fatalf("a new season allows one manager per club, got %d", sea.MaxManagers)
+	if sea.MaxManagers != 4 {
+		t.Fatalf("a new season allows four managers per club, got %d", sea.MaxManagers)
 	}
 	for _, n := range []int{-1, 11} {
 		if _, err := svc.CreateSeason(ctx, SeasonInput{Number: 2, Name: "Bad", MaxManagers: n}); err == nil {
@@ -96,15 +96,37 @@ func TestManagerLimit(t *testing.T) {
 		t.Fatalf("the invited address takes its own seat: %+v", c)
 	}
 
-	// ---- a completed season's limit is fixed ----------------------------------
+	// ---- once live, the name, dates and limit are fixed ------------------------
+	must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Season 01", StartsOn: "2026-10-01", EndsOn: "2026-12-31", MaxManagers: 1}))
 	must(svc.SetSeasonStatus(ctx, sea.ID, domain.SeasonActive))
+	assertSeasonLocked(t, svc, sea.ID, "live")
 	must(svc.SetSeasonStatus(ctx, sea.ID, domain.SeasonCompleted))
-	if _, err := svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Season 01", MaxManagers: 3}); err == nil {
-		t.Fatal("a completed season's limit can't change")
-	} else {
-		status(t, err, http.StatusBadRequest, "completed season limit")
+	assertSeasonLocked(t, svc, sea.ID, "completed")
+}
+
+// assertSeasonLocked checks that a started season ("Season 01", 2026-10-01 to
+// 2026-12-31, one manager per club) refuses any change to those, and still
+// takes a new schedule.
+func assertSeasonLocked(t *testing.T, svc *Service, id, label string) {
+	t.Helper()
+	ctx := context.Background()
+	same := SeasonInput{Name: "Season 01", StartsOn: "2026-10-01", EndsOn: "2026-12-31", MaxManagers: 1}
+	for what, in := range map[string]SeasonInput{
+		"name":       {Name: "Season One", StartsOn: same.StartsOn, EndsOn: same.EndsOn, MaxManagers: same.MaxManagers},
+		"start date": {Name: same.Name, StartsOn: "2026-10-02", EndsOn: same.EndsOn, MaxManagers: same.MaxManagers},
+		"end date":   {Name: same.Name, StartsOn: same.StartsOn, EndsOn: "", MaxManagers: same.MaxManagers},
+		"limit":      {Name: same.Name, StartsOn: same.StartsOn, EndsOn: same.EndsOn, MaxManagers: 3},
+	} {
+		if _, err := svc.UpdateSeason(ctx, id, in); err == nil {
+			t.Errorf("a %s season's %s can't change", label, what)
+		} else {
+			status(t, err, http.StatusBadRequest, label+" season "+what)
+		}
 	}
-	if up := must(svc.UpdateSeason(ctx, sea.ID, SeasonInput{Name: "Season One", MaxManagers: 1})); up.Name != "Season One" || up.MaxManagers != 1 {
-		t.Fatalf("other edits still work, with the limit unchanged: %+v", up)
+	in := same
+	in.MatchSlots = []domain.MatchSlot{{Day: 6, Time: "18:00"}}
+	up := must(svc.UpdateSeason(ctx, id, in))
+	if up.Name != same.Name || *up.StartsOn != same.StartsOn || *up.EndsOn != same.EndsOn || up.MaxManagers != 1 || len(up.MatchSlots) != 1 {
+		t.Fatalf("a %s season still takes a new schedule, the rest unchanged: %+v", label, up)
 	}
 }

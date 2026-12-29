@@ -20,6 +20,7 @@ interface SeasonFormModalProps {
 const FORM_ID = 'arena-season-form';
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
 const MAX_MANAGERS = 10;
+const DEFAULT_MANAGERS = 4;
 const DEFAULT_SLOTS: ArenaMatchSlot[] = [
   { day: 0, time: '20:00' },
   { day: 0, time: '20:30' },
@@ -35,7 +36,8 @@ const nextSlot = (slots: ArenaMatchSlot[]): ArenaMatchSlot => {
   return { day: last.day, time: `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}` };
 };
 
-/** Create a season, or edit one's name, dates, manager limit and schedule. Mount it when needed so it always starts fresh. */
+/** Create a season, or edit one's name, dates, manager limit and schedule. Once the season has started only the schedule can change.
+ * Mount it when needed so it always starts fresh. */
 export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved }: SeasonFormModalProps) => {
   const qc = useQueryClient();
   const editing = Boolean(season);
@@ -45,9 +47,11 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
   const [startsOn, setStartsOn] = useState(dateValue(season?.starts_on));
   const [endsOn, setEndsOn] = useState(dateValue(season?.ends_on));
   const [slots, setSlots] = useState<ArenaMatchSlot[]>(season?.match_slots?.length ? season.match_slots : DEFAULT_SLOTS);
-  const [maxManagers, setMaxManagers] = useState(String(season?.max_managers ?? 1));
+  const [maxManagers, setMaxManagers] = useState(String(season?.max_managers ?? DEFAULT_MANAGERS));
   const [submitted, setSubmitted] = useState(false);
-  const completed = season?.status === 'completed';
+  // A season that is live, in its playoffs or completed keeps its name, dates and manager limit.
+  const locked = Boolean(season && season.status !== 'setup');
+  const lockedHint = season?.status === 'completed' ? "This season is completed, so this can't be changed." : "This season has started, so this can't be changed.";
 
   const numberValue = Number(number);
   const maxManagersValue = Number(maxManagers);
@@ -135,12 +139,13 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
             onChange={(e) => onNumberChange(e.target.value)}
           />
         </Field>
-        <Field label="Season name" htmlFor="season-name" error={submitted ? errors.name : undefined}>
+        <Field label="Season name" htmlFor="season-name" hint={locked ? lockedHint : undefined} error={submitted ? errors.name : undefined}>
           <Input shape="square"
             id="season-name"
             value={name}
             maxLength={60}
             placeholder="Season 1"
+            disabled={locked}
             invalid={submitted && Boolean(errors.name)}
             onChange={(e) => {
               setName(e.target.value);
@@ -148,11 +153,20 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
             }}
           />
         </Field>
-        <Field label="Start date" htmlFor="season-start" hint="Optional. Fixtures begin on or after this date.">
-          <Input shape="square" id="season-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+        <Field label="Start date" htmlFor="season-start" hint={locked ? lockedHint : 'Optional. Fixtures begin on or after this date.'}>
+          <Input shape="square" id="season-start" type="date" value={startsOn} disabled={locked} onChange={(e) => setStartsOn(e.target.value)} />
         </Field>
-        <Field label="End date" htmlFor="season-end" hint="Optional." error={submitted ? errors.dates : undefined}>
-          <Input shape="square" id="season-end" type="date" value={endsOn} min={startsOn || undefined} invalid={submitted && Boolean(errors.dates)} onChange={(e) => setEndsOn(e.target.value)} />
+        <Field label="End date" htmlFor="season-end" hint={locked ? lockedHint : 'Optional.'} error={submitted ? errors.dates : undefined}>
+          <Input
+            shape="square"
+            id="season-end"
+            type="date"
+            value={endsOn}
+            min={startsOn || undefined}
+            disabled={locked}
+            invalid={submitted && Boolean(errors.dates)}
+            onChange={(e) => setEndsOn(e.target.value)}
+          />
         </Field>
 
         <div className="border-t border-gray-200 pt-4 dark:border-white/10 sm:col-span-2">
@@ -165,11 +179,11 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
           label="Managers per club"
           htmlFor="season-max-managers"
           hint={
-            completed
-              ? "This season is completed, so its manager limit can't be changed."
+            locked
+              ? lockedHint
               : editing
                 ? `1 to ${MAX_MANAGERS}. Lowering it removes nobody: clubs over the limit just can't add more.`
-                : `1 to ${MAX_MANAGERS}. You can change it later.`
+                : `1 to ${MAX_MANAGERS}. You can change it until the season starts.`
           }
           error={submitted ? errors.maxManagers : undefined}
         >
@@ -181,7 +195,7 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
             min={1}
             max={MAX_MANAGERS}
             value={maxManagers}
-            disabled={completed}
+            disabled={locked}
             invalid={submitted && Boolean(errors.maxManagers)}
             onChange={(e) => setMaxManagers(e.target.value)}
           />

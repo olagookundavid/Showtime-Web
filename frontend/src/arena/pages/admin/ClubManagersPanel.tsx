@@ -104,7 +104,7 @@ export const ClubManagersPanel = ({ club }: { club: ArenaClub }) => {
 
   const managers = club.managers ?? NO_MANAGERS;
   const invites = club.pending_invites ?? NO_INVITES;
-  const limit = club.manager_limit ?? 1;
+  const limit = club.manager_limit ?? 4;
   const used = managers.length + invites.length;
   const full = used >= limit;
   const over = used > limit;

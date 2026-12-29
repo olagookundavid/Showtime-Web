@@ -21,7 +21,7 @@ type SeasonInput struct {
 	// season keeps what it had.
 	MatchSlots []domain.MatchSlot `json:"match_slots"`
 	// MaxManagers is how many managers each club may have while this is the
-	// current season, 1 to 10. Left out (0), a new season allows 1 and an
+	// current season, 1 to 10. Left out (0), a new season allows 4 and an
 	// edited season keeps what it had.
 	MaxManagers int `json:"max_managers"`
 }
@@ -82,6 +82,14 @@ func validateSeason(in SeasonInput) (name string, starts, ends *string, err erro
 		return "", nil, nil, badRequest("The season can't end before it starts.")
 	}
 	return name, starts, ends, nil
+}
+
+// sameDate reports whether two optional dates are the same; two unset dates are.
+func sameDate(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (s *Service) ListSeasons(ctx context.Context) ([]domain.Season, error) {
@@ -153,8 +161,15 @@ func (s *Service) UpdateSeason(ctx context.Context, id string, in SeasonInput) (
 	if err != nil {
 		return nil, err
 	}
-	if maxManagers != current.MaxManagers && current.Status == domain.SeasonCompleted {
-		return nil, badRequest("A completed season's manager limit can't be changed.")
+	// Once a season is live its name, dates and manager limit are fixed; only the
+	// schedule can still change.
+	if current.Status != domain.SeasonSetup &&
+		(name != current.Name || !sameDate(starts, current.StartsOn) || !sameDate(ends, current.EndsOn) || maxManagers != current.MaxManagers) {
+		when := "has started"
+		if current.Status == domain.SeasonCompleted {
+			when = "is completed"
+		}
+		return nil, badRequest("This season %s, so its name, dates and managers per club can't be changed.", when)
 	}
 	season, err := s.store.UpdateSeason(ctx, id, store.SeasonFields{
 		Name: name, StartsOn: starts, EndsOn: ends, Slots: sched, MaxManagers: maxManagers,
