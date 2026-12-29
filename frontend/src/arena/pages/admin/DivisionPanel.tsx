@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
   CalendarDaysIcon,
+  ChevronDownIcon,
   ClipboardDocumentListIcon,
   ClockIcon,
   PencilSquareIcon,
@@ -11,9 +14,9 @@ import {
   TrashIcon,
   TrophyIcon,
 } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, ConfirmSummary, DataTable, RowActions, Select, Spinner, type Column, type RowAction } from '../../../components';
+import { Button, ConfirmDialog, ConfirmSummary, DataTable, RowActions, Spinner, type Column, type RowAction } from '../../../components';
 import { arenaApi } from '../../../services';
-import type { ArenaClub, ArenaClubRef, ArenaDivision, ArenaMatch, ArenaSeason } from '../../../types';
+import type { ArenaClub, ArenaClubRef, ArenaDivision, ArenaMatch, ArenaMatchStage, ArenaSeason } from '../../../types';
 import { Crest, EmptyState, Panel, StatusBadge } from '../../components';
 import { describeSchedule, errorMessage, formatKickoffTime, formatMatchDate, matchRound } from '../../utils';
 import { DivisionClubsModal } from './DivisionClubsModal';
@@ -53,6 +56,53 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
+const STAGE_ORDER: Record<ArenaMatchStage, number> = { league: 0, quarter: 1, semi: 2, final: 3 };
+const PLAYOFF_TITLE: Record<Exclude<ArenaMatchStage, 'league'>, string> = { quarter: 'Quarter-finals', semi: 'Semi-finals', final: 'Final' };
+
+interface RoundGroup {
+  key: string;
+  stage: ArenaMatchStage;
+  matchweek: number;
+  title: string;
+  /** "Sun 18 Oct", or "Sun 18 Oct to Sun 25 Oct" when the round spans days. */
+  dates: string;
+  matches: ArenaMatch[];
+  played: number;
+  postponed: number;
+}
+
+/** One group per gameweek, then one per playoff round, in playing order. Matches keep the order they came in (by kick-off). */
+const groupByRound = (matches: ArenaMatch[]): RoundGroup[] => {
+  const byKey = new Map<string, ArenaMatch[]>();
+  for (const m of matches) {
+    const key = `${m.stage}-${m.matchweek}`;
+    const list = byKey.get(key);
+    if (list) list.push(m);
+    else byKey.set(key, [m]);
+  }
+  return [...byKey.entries()]
+    .map(([key, list]) => {
+      const first = list[0];
+      const kickoffs = list
+        .map((m) => m.kickoff_at)
+        .filter((k): k is string => Boolean(k))
+        .sort((a, b) => Date.parse(a) - Date.parse(b));
+      const from = formatMatchDate(kickoffs[0] ?? null);
+      const to = formatMatchDate(kickoffs[kickoffs.length - 1] ?? null);
+      return {
+        key,
+        stage: first.stage,
+        matchweek: first.matchweek,
+        title: first.stage === 'league' ? matchRound(first) : PLAYOFF_TITLE[first.stage],
+        dates: kickoffs.length === 0 ? 'Dates to be confirmed' : from === to ? from : `${from} to ${to}`,
+        matches: list,
+        played: list.filter(isPlayed).length,
+        postponed: list.filter((m) => m.status === 'postponed').length,
+      };
+    })
+    .sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.matchweek - b.matchweek);
+};
+
 interface DivisionPanelProps {
   season: ArenaSeason;
   division: ArenaDivision;
@@ -73,7 +123,9 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
   const [makingFixtures, setMakingFixtures] = useState(false);
   const [rescheduling, setRescheduling] = useState<ArenaMatch | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [round, setRound] = useState('');
+  // Which rounds are open. Until the organiser opens or closes one, the first
+  // round still waiting for a result is open (or the last, once all are played).
+  const [openKeys, setOpenKeys] = useState<Set<string> | null>(null);
 
   const readOnly = season.status === 'completed';
   const matchesQuery = useQuery({
@@ -89,8 +141,20 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
   const hasFixtures = league.length > 0;
   const allPlayed = hasFixtures && leaguePlayed === league.length;
 
-  const rounds = useMemo(() => [...new Set(matches.map(matchRound))], [matches]);
-  const rows = useMemo(() => (round ? matches.filter((m) => matchRound(m) === round) : matches), [matches, round]);
+  const groups = useMemo(() => groupByRound(matches), [matches]);
+  const defaultOpen = useMemo(() => {
+    const next = groups.find((g) => g.played < g.matches.length) ?? groups[groups.length - 1];
+    return new Set(next ? [next.key] : []);
+  }, [groups]);
+  const open = openKeys ?? defaultOpen;
+  const allOpen = groups.length > 0 && groups.every((g) => open.has(g.key));
+  const toggleRound = (key: string) =>
+    setOpenKeys((prev) => {
+      const next = new Set(prev ?? defaultOpen);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const done = () => {
     invalidateArena(qc);
@@ -147,7 +211,6 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
           </span>
         ),
       },
-      { header: 'Round', cell: (m) => <span className="whitespace-nowrap">{matchRound(m)}</span> },
       {
         header: 'Kick-off (WAT)',
         sortValue: (m) => m.kickoff_at ?? '',
@@ -329,9 +392,22 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
             />
           ) : (
             <div className="mt-2 flex flex-col gap-4">
-              <p className="text-sm text-gray-600 dark:text-gray-400" aria-live="polite">
-                {leaguePlayed} of {league.length} league matches played.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-gray-600 dark:text-gray-400" aria-live="polite">
+                  {leaguePlayed} of {league.length} league matches played.
+                </p>
+                {groups.length > 1 && (
+                  <Button
+                    shape="square"
+                    variant="ghost"
+                    size="sm"
+                    icon={allOpen ? ArrowsPointingInIcon : ArrowsPointingOutIcon}
+                    onClick={() => setOpenKeys(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}
+                  >
+                    {allOpen ? 'Collapse all' : 'Expand all'}
+                  </Button>
+                )}
+              </div>
 
               {division.playoff_spots > 0 && (
                 <div className="flex flex-col gap-3 border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5 sm:flex-row sm:items-center sm:justify-between">
@@ -359,26 +435,43 @@ export const DivisionPanel = ({ season, division, divisions, clubsById, canManag
                 </div>
               )}
 
-              <DataTable
-                data={rows}
-                columns={columns}
-                getRowId={(m) => m.id}
-                searchable={false}
-                itemsPerPage={10}
-                emptyMessage="No matches in this round."
-                headerActions={
-                  rounds.length > 1 ? (
-                    <Select shape="square" aria-label={`Show round in ${division.name}`} value={round} onChange={(e) => setRound(e.target.value)} className="w-full sm:w-52">
-                      <option value="">All rounds</option>
-                      {rounds.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : undefined
-                }
-              />
+              <div className="divide-y divide-gray-200 border border-gray-200 dark:divide-white/10 dark:border-white/10">
+                {groups.map((g) => {
+                  const isOpen = open.has(g.key);
+                  const bodyId = `fixtures-${division.id}-${g.key}`;
+                  const complete = g.played === g.matches.length;
+                  return (
+                    <section key={g.key}>
+                      <h4>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? bodyId : undefined}
+                          onClick={() => toggleRound(g.key)}
+                          className="flex min-h-11 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-gray-50 dark:hover:bg-white/5 sm:px-4"
+                        >
+                          <ChevronDownIcon className={`h-5 w-5 shrink-0 text-gray-500 transition-transform dark:text-gray-400 ${isOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-extrabold text-sffl-navy dark:text-white">{g.title}</span>
+                              <span className="block text-xs text-gray-500 dark:text-gray-400">{g.dates}</span>
+                            </span>
+                            <span className={`shrink-0 text-xs font-bold ${complete ? 'text-green-700 dark:text-green-400' : 'text-gray-600 dark:text-gray-300'}`}>
+                              {g.played} of {g.matches.length} played
+                              {g.postponed > 0 && `, ${g.postponed} postponed`}
+                            </span>
+                          </span>
+                        </button>
+                      </h4>
+                      {isOpen && (
+                        <div id={bodyId} className="border-t border-gray-200 bg-gray-50 p-2 dark:border-white/10 dark:bg-white/5 sm:p-3">
+                          <DataTable shape="square" data={g.matches} columns={columns} getRowId={(m) => m.id} searchable={false} paginated={false} />
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
