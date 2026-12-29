@@ -11,6 +11,7 @@ export {
   describeSchedule,
   formatPrize,
   POSITIONS,
+  positionRank,
   PLATFORMS,
   SQUAD_ROLES,
   squadRoleLabel,

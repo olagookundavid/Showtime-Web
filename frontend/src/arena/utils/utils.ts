@@ -72,6 +72,16 @@ export const formatPrize = (amount: number, currency: string): string => `${curr
 
 export const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST'] as const;
 
+/** Positions back to front, left to right, as a squad list reads (the owner's order;
+ * each wing-back follows its full-back, and CAM, LM and RM sit between CM and the wingers). */
+const POSITION_ORDER: readonly string[] = ['GK', 'LB', 'LWB', 'CB', 'RB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST'];
+
+/** Sort key for a position: GK lowest, ST highest, anything unknown last. */
+export const positionRank = (position: string): number => {
+  const i = POSITION_ORDER.indexOf(position);
+  return i === -1 ? POSITION_ORDER.length : i;
+};
+
 export const PLATFORMS = [
   { value: 'PS', label: 'PlayStation' },
   { value: 'XBOX', label: 'Xbox' },
