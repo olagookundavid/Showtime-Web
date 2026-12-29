@@ -211,6 +211,80 @@ func TestGenerateFixturesAnyNumberOfSlots(t *testing.T) {
 	}
 }
 
+// Four matches can kick off at once, but four clubs only make two matches. The
+// next matchweek must not start in the spare slots while its clubs are still
+// playing: it waits for the next Sunday, and the spare slots stay empty.
+func TestGenerateFixturesSameTimeSlotsDontDoubleBook(t *testing.T) {
+	in := input(4, 2) // 12 matches, 2 a matchweek
+	in.Slots = []MatchSlot{{0, "20:00"}, {0, "20:00"}, {0, "20:00"}, {0, "20:00"}}
+	fx, err := GenerateFixtures(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fx) != 12 {
+		t.Fatalf("%d fixtures, want 12", len(fx))
+	}
+	perDay := map[string]int{}
+	for _, f := range fx {
+		perDay[f.KickoffAt.In(Lagos).Format("Mon 2 Jan 15:04")]++
+	}
+	want := []string{"Sun 18 Oct 20:00", "Sun 25 Oct 20:00", "Sun 1 Nov 20:00", "Sun 8 Nov 20:00", "Sun 15 Nov 20:00", "Sun 22 Nov 20:00"}
+	if len(perDay) != len(want) {
+		t.Errorf("matches fall on %v, want two on each of %v", perDay, want)
+	}
+	for _, d := range want {
+		if perDay[d] != 2 {
+			t.Errorf("%d matches on %s, want 2", perDay[d], d)
+		}
+	}
+}
+
+// Whatever the calendar, no club is ever booked into two matches at the same
+// moment, the list stays in kick-off order, and each club plays its matchweeks
+// in order.
+func TestGenerateFixturesNeverDoubleBooksAClub(t *testing.T) {
+	layouts := map[string][]MatchSlot{
+		"default":           {{0, "20:00"}, {0, "20:30"}},
+		"one time, 4 times": {{0, "20:00"}, {0, "20:00"}, {0, "20:00"}, {0, "20:00"}},
+		"pairs of times":    {{0, "20:00"}, {0, "20:00"}, {0, "21:00"}, {0, "21:00"}},
+		"busy weekend":      {{5, "19:00"}, {5, "19:00"}, {5, "19:00"}, {6, "18:00"}, {6, "18:00"}, {6, "20:00"}},
+		"one slot a week":   {{3, "21:00"}},
+	}
+	for name, slots := range layouts {
+		for _, n := range []int{2, 3, 4, 5, 6, 7, 8, 10} {
+			for _, legs := range []int{1, 2} {
+				in := input(n, legs)
+				in.Slots = slots
+				fx, err := GenerateFixtures(in)
+				if err != nil {
+					t.Fatalf("%s n=%d legs=%d: %v", name, n, legs, err)
+				}
+				if want := n * (n - 1) / 2 * legs; len(fx) != want {
+					t.Errorf("%s n=%d legs=%d: %d fixtures, want %d", name, n, legs, len(fx), want)
+				}
+				booked := map[string]bool{}
+				last := map[string]Fixture{}
+				for i, f := range fx {
+					if i > 0 && f.KickoffAt.Before(fx[i-1].KickoffAt) {
+						t.Errorf("%s n=%d legs=%d: match %d kicks off before match %d", name, n, legs, i, i-1)
+					}
+					for _, c := range []string{f.HomeClubID, f.AwayClubID} {
+						at := c + " at " + f.KickoffAt.Format(time.RFC3339)
+						if booked[at] {
+							t.Errorf("%s n=%d legs=%d: %s twice", name, n, legs, at)
+						}
+						booked[at] = true
+						if p, ok := last[c]; ok && (f.Matchweek <= p.Matchweek || !f.KickoffAt.After(p.KickoffAt)) {
+							t.Errorf("%s n=%d legs=%d: %s plays matchweek %d at %v after matchweek %d at %v", name, n, legs, c, f.Matchweek, f.KickoffAt, p.Matchweek, p.KickoffAt)
+						}
+						last[c] = f
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestDealKickoffsStartsOnTheFirstSlotOnOrAfter(t *testing.T) {
 	slots := []MatchSlot{{1, "22:00"}, {3, "09:30"}}
 	// Tue 13 Oct: the next slot is Wed 14 09:30, then Mon 19 22:00.

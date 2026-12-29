@@ -198,7 +198,7 @@ export const SeasonFormModal = ({ season, suggestedNumber = 1, onClose, onSaved 
         <div className="sm:col-span-2">
           <Field
             label={`Kick-off slots (${slots.length} ${slots.length === 1 ? 'match' : 'matches'} a week)`}
-            hint="Times are in West Africa Time (WAT). Add as many as you like. Add the same day and time twice to play two matches at once."
+            hint="Times are in West Africa Time (WAT). Add as many as you like. Add the same day and time twice to play two matches at once. A club is never put in two matches at the same time, so a slot that would do that is left empty."
             error={submitted ? errors.slots : undefined}
           >
             <ul className="flex flex-col gap-2">

@@ -17,7 +17,8 @@ type FixtureInput struct {
 	// first slot on or after this date.
 	FirstDate time.Time
 	// Slots are the weekly kick-off slots (a weekday and a time each). Matches are
-	// dealt into them in order, one per slot, week after week.
+	// dealt into them in order, one per slot, week after week, skipping any slot
+	// that would put a club in two matches at the same time.
 	Slots []MatchSlot
 	// Legs is 1 (everyone plays everyone once) or 2 (home and away).
 	Legs int
@@ -110,13 +111,26 @@ func GenerateFixtures(in FixtureInput) ([]Fixture, error) {
 			}
 		}
 	}
-	kickoffs, err := DealKickoffs(in.Slots, in.FirstDate, len(flat))
+	// A club can't play two matches at once. When the organiser lists the same
+	// time more than once, the next slot can kick off at the very moment one of
+	// the two clubs is already playing (the end of one matchweek meeting the start
+	// of the next). That match moves on to the first later slot that's free for
+	// both, and the matches after it follow on from there. The skipped slot stays
+	// empty, so the list stays in kick-off order and every club plays its
+	// matchweeks in order.
+	clock, err := newSlotClock(in.Slots, in.FirstDate)
 	if err != nil {
 		return nil, err
 	}
+	lastKickoff := make(map[string]time.Time, n)
 	out := make([]Fixture, len(flat))
 	for i, f := range flat {
-		out[i] = Fixture{Matchweek: f.week, HomeClubID: f.home, AwayClubID: f.away, KickoffAt: kickoffs[i]}
+		ko := clock.next()
+		for !ko.After(lastKickoff[f.home]) || !ko.After(lastKickoff[f.away]) {
+			ko = clock.next()
+		}
+		lastKickoff[f.home], lastKickoff[f.away] = ko, ko
+		out[i] = Fixture{Matchweek: f.week, HomeClubID: f.home, AwayClubID: f.away, KickoffAt: ko}
 	}
 	return out, nil
 }

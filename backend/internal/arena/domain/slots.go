@@ -50,26 +50,46 @@ func CheckSlots(slots []MatchSlot) error {
 // calendar repeats week after week for as long as it takes, so every match has
 // its own slot until the weekly list runs out and then the next week begins.
 func DealKickoffs(slots []MatchSlot, from time.Time, n int) ([]time.Time, error) {
+	clock, err := newSlotClock(slots, from)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]time.Time, n)
+	for i := range out {
+		out[i] = clock.next()
+	}
+	return out, nil
+}
+
+// slotClock walks the weekly calendar one kick-off at a time, from the start of
+// a day (Lagos) onwards, repeating the week for as long as it is asked.
+type slotClock struct {
+	byDay map[time.Weekday][]MatchSlot
+	day   time.Time // midnight (Lagos) of the day being dealt
+	idx   int       // the next of that day's slots
+}
+
+func newSlotClock(slots []MatchSlot, from time.Time) (*slotClock, error) {
 	if err := CheckSlots(slots); err != nil {
 		return nil, err
 	}
-	sorted := SortSlots(slots)
-	byDay := map[int][]MatchSlot{}
-	for _, s := range sorted {
-		byDay[s.Day] = append(byDay[s.Day], s)
+	byDay := map[time.Weekday][]MatchSlot{}
+	for _, s := range SortSlots(slots) {
+		byDay[time.Weekday(s.Day)] = append(byDay[time.Weekday(s.Day)], s)
 	}
 	f := from.In(Lagos)
-	day := time.Date(f.Year(), f.Month(), f.Day(), 0, 0, 0, 0, Lagos)
-	out := make([]time.Time, 0, n)
-	for len(out) < n {
-		for _, s := range byDay[int(day.Weekday())] {
-			if len(out) == n {
-				break
-			}
-			h, m, _ := ParseSlot(s.Time)
-			out = append(out, time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, Lagos))
-		}
-		day = day.AddDate(0, 0, 1)
+	return &slotClock{byDay: byDay, day: time.Date(f.Year(), f.Month(), f.Day(), 0, 0, 0, 0, Lagos)}, nil
+}
+
+// next returns the next kick-off. CheckSlots guarantees at least one slot a
+// week, so it always finds one within seven days.
+func (c *slotClock) next() time.Time {
+	for c.idx >= len(c.byDay[c.day.Weekday()]) {
+		c.day = c.day.AddDate(0, 0, 1)
+		c.idx = 0
 	}
-	return out, nil
+	s := c.byDay[c.day.Weekday()][c.idx]
+	c.idx++
+	h, m, _ := ParseSlot(s.Time)
+	return time.Date(c.day.Year(), c.day.Month(), c.day.Day(), h, m, 0, 0, Lagos)
 }
